@@ -11,6 +11,7 @@ import com.drdisagree.teledrive.core.telegram.TelegramException
 import com.drdisagree.teledrive.data.local.dao.StorageChannelDao
 import com.drdisagree.teledrive.data.local.entity.StorageChannelEntity
 import com.drdisagree.teledrive.domain.model.DriveChannel
+import com.drdisagree.teledrive.data.repository.TopicImporter
 import com.drdisagree.teledrive.domain.repository.ChannelRepository
 import com.drdisagree.teledrive.domain.repository.ExclusionRepository
 import com.drdisagree.teledrive.domain.repository.SettingsRepository
@@ -35,7 +36,8 @@ class ChannelRepositoryImpl(
     private val channelOwnership: ChannelOwnership,
     private val exclusionRepository: ExclusionRepository,
     private val photoPreparer: ChannelPhotoPreparer,
-    private val storagePaths: AppStoragePaths
+    private val storagePaths: AppStoragePaths,
+    private val topicImporter: TopicImporter
 ) : ChannelRepository {
 
     override fun observeChannels(): Flow<List<DriveChannel>> = combine(
@@ -172,6 +174,11 @@ class ChannelRepositoryImpl(
         channelDao.touch(chatId, System.currentTimeMillis())
         channelOwnership.claimUnowned(chatId)
         seedDefaultsOnce(chatId)
+
+        // Import topics from the supergroup as folders
+        topicImporter.importTopicsForChat(chatId)
+        topicImporter.mergeGalleryFoldersWithTopics(chatId)
+        topicImporter.hideEmptyFolders(chatId)
 
         if (!index) return AppResult.Success(Unit)
 

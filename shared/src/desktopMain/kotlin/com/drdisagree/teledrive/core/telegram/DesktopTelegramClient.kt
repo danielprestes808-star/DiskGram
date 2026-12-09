@@ -503,7 +503,7 @@ class DesktopTelegramClient(
             val chat = send(
                 TdApi.CreateNewSupergroupChat(
                     STORAGE_CHAT_TITLE,
-                    false,
+                    true,
                     true,
                     STORAGE_CHAT_MARKER,
                     null,
@@ -521,7 +521,7 @@ class DesktopTelegramClient(
         val chat = send(
             TdApi.CreateNewSupergroupChat(
                 title,
-                false,
+                true,
                 true,
                 STORAGE_CHAT_MARKER,
                 null,
@@ -531,6 +531,26 @@ class DesktopTelegramClient(
         )
         SafeLog.d(TAG, "Created an additional storage channel")
         return StorageChannel(chatId = chat.id, title = title, documentCount = 0)
+    }
+
+    override suspend fun createTopic(chatId: Long, name: String): Long {
+        awaitAuthorized()
+        val info = send(TdApi.CreateForumTopic(chatId, name, false, null))
+        return info.forumTopicId.toLong()
+    }
+
+    override suspend fun listTopics(chatId: Long): List<TopicInfo> {
+        awaitAuthorized()
+        val response: TdApi.ForumTopics = send(TdApi.GetForumTopics(chatId, "", 0, 0, 0, 100))
+        return response.topics.map { topic ->
+            TopicInfo(
+                topicId = topic.info.forumTopicId.toLong(),
+                name = topic.info.name,
+                hasUnreadComments = topic.unreadCount > 0,
+                lastPinnedMessageId = topic.lastMessage?.id,
+                messageCount = topic.unreadCount
+            )
+        }
     }
 
     override suspend fun editDocument(
@@ -698,9 +718,6 @@ class DesktopTelegramClient(
                 val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatchingCancellable null
                 if (!type.isChannel) return@runCatchingCancellable null
                 if (!isOwnPrivateChannel(type.supergroupId)) return@runCatchingCancellable null
-                if (!isDriveTitle(chat.title) && !hasStorageMarker(type.supergroupId)) {
-                    return@runCatchingCancellable null
-                }
                 StorageChannel(
                     chatId = chatId,
                     title = chat.title,
@@ -735,11 +752,8 @@ class DesktopTelegramClient(
         SafeLog.d(TAG, "Validating stored storage chat")
         val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatchingCancellable false
         if (!type.isChannel) return@runCatchingCancellable false
-        val fullInfo = send(TdApi.GetSupergroupFullInfo(type.supergroupId))
-        if (fullInfo.description.contains(STORAGE_CHAT_MARKER)) return@runCatchingCancellable true
-        if (!isDriveTitle(chat.title)) return@runCatchingCancellable false
         if (!isOwnPrivateChannel(type.supergroupId)) return@runCatchingCancellable false
-        writeMarker(chatId, fullInfo.description)
+        // Remove the marker check and title check
         true
     }.onFailure { SafeLog.d(TAG, "Stored storage chat rejected: ${it.message}") }
         .getOrDefault(false)
@@ -863,6 +877,7 @@ class DesktopTelegramClient(
 
     override fun uploadDocument(
         chatId: Long,
+        topicId: Long?,
         localPath: String,
         fileName: String,
         mimeType: String,
@@ -876,6 +891,7 @@ class DesktopTelegramClient(
             TdApi.InputDocument(TdApi.InputFileLocal(localPath), thumbnail, true),
             TdApi.FormattedText(caption, emptyArray())
         )
+        val topic = topicId?.let { TdApi.MessageTopicForum(it.toInt()) }
         var finished = false
         var sentMessageId: Long
         val subscribed = CompletableDeferred<Unit>()
@@ -931,7 +947,7 @@ class DesktopTelegramClient(
 
         subscribed.await()
         val pending: TdApi.Message =
-            paced { send(TdApi.SendMessage(chatId, null, null, null, null, content)) }
+            paced { send(TdApi.SendMessage(chatId, topic, null, null, null, content)) }
         sentMessageId = pending.id
         pendingFile.complete((pending.content as? TdApi.MessageDocument)?.document?.document?.id)
         pendingMessageId.complete(pending.id)
@@ -949,6 +965,7 @@ class DesktopTelegramClient(
 
     override suspend fun copyDocument(
         chatId: Long,
+        topicId: Long?,
         remoteFileId: String,
         fileName: String,
         mimeType: String,
@@ -958,6 +975,7 @@ class DesktopTelegramClient(
             TdApi.InputDocument(TdApi.InputFileRemote(remoteFileId), null, false),
             TdApi.FormattedText(caption, emptyArray())
         )
+        val topic = topicId?.let { TdApi.MessageTopicForum(it.toInt()) }
         val subscribed = CompletableDeferred<Unit>()
         val pendingMessageId = CompletableDeferred<Long>()
 
@@ -975,7 +993,7 @@ class DesktopTelegramClient(
             }
             subscribed.await()
             val pending: TdApi.Message =
-                paced { send(TdApi.SendMessage(chatId, null, null, null, null, content)) }
+                paced { send(TdApi.SendMessage(chatId, topic, null, null, null, content)) }
             pendingMessageId.complete(pending.id)
             outcome.await() ?: pending
         }
