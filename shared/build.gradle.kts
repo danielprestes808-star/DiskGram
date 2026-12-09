@@ -13,7 +13,7 @@ kotlin {
     }
 
     android {
-        namespace = "com.drdisagree.teledrive.shared"
+        namespace = "com.drdisagree.diskgram.shared"
         compileSdk = 37
         minSdk = 26
     }

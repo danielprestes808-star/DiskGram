@@ -7,13 +7,13 @@ plugins {
 }
 
 android {
-    namespace = "com.drdisagree.teledrive"
+    namespace = "com.drdisagree.diskgram"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.drdisagree.teledrive"
+        applicationId = "com.drdisagree.diskgram"
         minSdk = 26
         targetSdk = 37
         versionCode = libs.versions.appVersionCode.get().toInt()

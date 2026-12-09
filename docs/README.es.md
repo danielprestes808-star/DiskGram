@@ -2,9 +2,9 @@
 
 <div align="center">
 
-<img src="../android/src/main/res/mipmap-xxxhdpi/ic_launcher.webp" width="120" alt="TeleDrive icon">
+<img src="../android/src/main/res/mipmap-xxxhdpi/ic_launcher.webp" width="120" alt="DiskGram icon">
 
-# TeleDrive
+# DiskGram
 
 Respalda y explora tus archivos usando un canal privado de Telegram como almacenamiento.
 
@@ -14,8 +14,8 @@ Respalda y explora tus archivos usando un canal privado de Telegram como almacen
 [![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon-111111?style=for-the-badge&logo=apple&logoColor=white)](#requisitos)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Compose](https://img.shields.io/badge/Compose%20Multiplatform-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://www.jetbrains.com/compose-multiplatform/)
-[![Release](https://img.shields.io/github/v/release/Mahmud0808/TeleDrive?style=for-the-badge&logo=github&logoColor=white&color=1F883D)](https://github.com/Mahmud0808/TeleDrive/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/Mahmud0808/TeleDrive/total?style=for-the-badge&logo=github&logoColor=white&color=D97706)](https://github.com/Mahmud0808/TeleDrive/releases)
+[![Release](https://img.shields.io/github/v/release/danielprestes808-star/DiskGram?style=for-the-badge&logo=github&logoColor=white&color=1F883D)](https://github.com/danielprestes808-star/DiskGram/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/danielprestes808-star/DiskGram/total?style=for-the-badge&logo=github&logoColor=white&color=D97706)](https://github.com/danielprestes808-star/DiskGram/releases)
 [![License](https://img.shields.io/badge/license-Apache%202.0-6750A4?style=for-the-badge&logo=apache&logoColor=white)](../LICENSE)
 <br><br>
 <a href="https://www.buymeacoffee.com/DrDisagree"><img src="https://raw.githubusercontent.com/Mahmud0808/ColorBlendr/master/.github/resources/bmc-button.png" width="30%" alt="Buy me a coffee" /></a>
@@ -36,8 +36,8 @@ Respalda y explora tus archivos usando un canal privado de Telegram como almacen
 
 ## Acerca de
 
-TeleDrive guarda tus archivos en un canal privado de Telegram de tu propia cuenta.
-No hay servidor de TeleDrive ni cuenta que crear con nosotros. La app mantiene un
+DiskGram guarda tus archivos en un canal privado de Telegram de tu propia cuenta.
+No hay servidor de DiskGram ni cuenta que crear con nosotros. La app mantiene un
 índice local para que explorar y buscar sigan siendo rápidos y funcionen sin conexión.
 
 Una sola base de código con Compose Multiplatform compila la app de Android y las
@@ -69,10 +69,10 @@ exploran la misma unidad.
 
 ### Windows
 
-Descarga `TeleDrive-<version>.msi` desde la [página de releases](../../../releases) y
+Descarga `DiskGram-<version>.msi` desde la [página de releases](../../../releases) y
 ejecútalo. Se instala por usuario sin pedir permisos de administrador, agrega
 accesos directos al menú Inicio y al escritorio, y se desinstala desde
-Configuración de Windows. Tu sesión y tus ajustes viven en `%APPDATA%\TeleDrive`
+Configuración de Windows. Tu sesión y tus ajustes viven en `%APPDATA%\DiskGram`
 y sobreviven a las reinstalaciones.
 
 ### Linux (x86_64)
@@ -82,25 +82,25 @@ no hay nada más que instalar.
 
 **AppImage** (la mayoría de las distros desde 2022 o más nuevas)
 
-1. Descarga `TeleDrive-<version>-x86_64.AppImage`.
+1. Descarga `DiskGram-<version>-x86_64.AppImage`.
 2. Dale permiso de ejecución: clic derecho → **Propiedades** → **Permitir ejecutar como
-   programa**, o `chmod +x TeleDrive-<version>-x86_64.AppImage`.
+   programa**, o `chmod +x DiskGram-<version>-x86_64.AppImage`.
 3. Haz doble clic sobre él.
 
 **.deb** (Ubuntu 24.04, Debian 13 o más nuevas)
 
 ```bash
-sudo apt install ./teledrive_<version>_amd64.deb
+sudo apt install ./diskgram_<version>_amd64.deb
 ```
 
-Luego abre TeleDrive desde el menú de aplicaciones.
+Luego abre DiskGram desde el menú de aplicaciones.
 
-Tu sesión y tus ajustes viven en `~/.local/share/TeleDrive`.
+Tu sesión y tus ajustes viven en `~/.local/share/DiskGram`.
 
 ### macOS (Apple Silicon)
 
-Descarga `TeleDrive-<version>.dmg` desde la [página de releases](../../../releases),
-ábrelo y arrastra TeleDrive a Aplicaciones. La compilación es solo para Apple
+Descarga `DiskGram-<version>.dmg` desde la [página de releases](../../../releases),
+ábrelo y arrastra DiskGram a Aplicaciones. La compilación es solo para Apple
 Silicon, porque la librería nativa de Telegram que usa la app no tiene versión
 para Mac Intel.
 
@@ -109,10 +109,10 @@ en el primer arranque. Quita la marca de cuarentena una vez y de ahí en adelant
 abre normalmente:
 
 ```bash
-xattr -dr com.apple.quarantine /Applications/TeleDrive.app
+xattr -dr com.apple.quarantine /Applications/DiskGram.app
 ```
 
-Tu sesión y tus ajustes viven en `~/Library/Application Support/TeleDrive`.
+Tu sesión y tus ajustes viven en `~/Library/Application Support/DiskGram`.
 
 La vista previa de medios funciona de fábrica. Igual que en Windows, la app
 incluye su propia copia de libVLC, así que no hay nada más que instalar. Si
@@ -127,11 +127,11 @@ separadas por arquitectura de CPU, así que elige la que coincida con tu disposi
 
 | APK | Úsalo cuando |
 | --- | --- |
-| `TeleDrive-<version>-arm64-v8a-release.apk` | Casi cualquier teléfono de los últimos años |
-| `TeleDrive-<version>-armeabi-v7a-release.apk` | Dispositivos de 32 bits más viejos |
-| `TeleDrive-<version>-x86_64-release.apk` | Emuladores de 64 bits y Chromebooks con x86 |
-| `TeleDrive-<version>-x86-release.apk` | x86 de 32 bits, raro fuera de emuladores viejos |
-| `TeleDrive-<version>-universal-release.apk` | No estás seguro, o haces sideload en algo atípico |
+| `DiskGram-<version>-arm64-v8a-release.apk` | Casi cualquier teléfono de los últimos años |
+| `DiskGram-<version>-armeabi-v7a-release.apk` | Dispositivos de 32 bits más viejos |
+| `DiskGram-<version>-x86_64-release.apk` | Emuladores de 64 bits y Chromebooks con x86 |
+| `DiskGram-<version>-x86-release.apk` | x86 de 32 bits, raro fuera de emuladores viejos |
+| `DiskGram-<version>-universal-release.apk` | No estás seguro, o haces sideload en algo atípico |
 
 El universal lleva todas las arquitecturas a la vez, así que prefiere una
 compilación específica salvo que necesites la alternativa. La mayor parte de ese
@@ -149,7 +149,7 @@ Para obtener las credenciales: inicia sesión en
 [my.telegram.org](https://my.telegram.org), abre *API development tools* y
 completa un nombre de app y un nombre corto. Cualquier cosa razonable sirve, y
 la plataforma y la descripción no importan. La página después muestra un
-**api_id** y un **api_hash**, que es lo que TeleDrive pide en el primer arranque.
+**api_id** y un **api_hash**, que es lo que DiskGram pide en el primer arranque.
 
 Escribes el ID y el hash de la API al momento y quedan cifrados en el
 dispositivo. No van incluidos dentro de la app, ni van a los registros, ni se
@@ -160,8 +160,8 @@ no puede afectarte.
 ## Primeros pasos
 
 ```bash
-git clone https://github.com/Mahmud0808/TeleDrive.git
-cd TeleDrive
+git clone https://github.com/danielprestes808-star/DiskGram.git
+cd DiskGram
 ./gradlew :android:installDebug  # Android
 ./gradlew :desktop:run           # Escritorio de Windows, Linux y macOS
 ```
@@ -198,14 +198,14 @@ tu `~/.gradle/gradle.properties` global, y luego:
 ./gradlew :desktop:createDistributable  # carpeta de app portable
 ```
 
-`packageDebUser` genera `desktop/build/deb/teledrive_<version>_amd64.deb`.
+`packageDebUser` genera `desktop/build/deb/diskgram_<version>_amd64.deb`.
 Incrusta un runtime JVM vía jlink y declara sus dependencias de Debian, así que
 para el usuario final solo hace falta `sudo apt install
-./teledrive_<version>_amd64.deb`. libVLC no va incluido en Linux: se trae como
+./diskgram_<version>_amd64.deb`. libVLC no va incluido en Linux: se trae como
 dependencia del paquete.
 
 `packageAppImage` genera
-`desktop/build/appimage/TeleDrive-<version>-x86_64.AppImage` desde la misma
+`desktop/build/appimage/DiskGram-<version>-x86_64.AppImage` desde la misma
 carpeta de app y empaca el libVLC instalado en la máquina de compilación junto
 con las librerías que sus plugins necesitan. Ejecuta
 [`desktop/packaging/linux/build-appimage.sh`](../desktop/packaging/linux/build-appimage.sh),
@@ -221,20 +221,20 @@ compilaciones de release usan Ubuntu 22.04.
 ## Traer archivos existentes
 
 ¿Ya tienes archivos en un canal, un grupo o Mensajes guardados? Reenvíalos a la
-unidad que creó TeleDrive y aparecerán en la app después de la próxima
+unidad que creó DiskGram y aparecerán en la app después de la próxima
 sincronización. El reenvío ocurre en los servidores de Telegram, así que no se
 descarga ni se sube nada de nuevo, y los archivos de cualquier tamaño llegan en
 segundos.
 
 Selecciona los mensajes en la app de Telegram, reenvíalos a tu canal de
-TeleDrive y luego desliza hacia abajo para actualizar en TeleDrive.
+DiskGram y luego desliza hacia abajo para actualizar en DiskGram.
 
 Qué esperar de los archivos reenviados:
 
 - Solo se toman los mensajes enviados **como documentos**. Una foto o un video
   enviado de la forma normal fue comprimido por Telegram en un mensaje de
   multimedia, y esos se omiten. Reenvía la versión de archivo original.
-- **Los pies de foto se reemplazan.** TeleDrive guarda el nombre, la carpeta y
+- **Los pies de foto se reemplazan.** DiskGram guarda el nombre, la carpeta y
   las marcas de cada archivo en el pie de foto, así que el primer cambio de
   nombre, movimiento o paso por la papelera sobrescribe el texto que traía el
   mensaje.
@@ -288,7 +288,7 @@ incluyas la frase dentro de la pista.
 
 - Un archivo que pasa el límite por archivo de Telegram se guarda como varios
   mensajes, así que abrirlo en la app de Telegram muestra las partes en vez del
-  archivo completo. Solo TeleDrive lo vuelve a unir.
+  archivo completo. Solo DiskGram lo vuelve a unir.
 - El streaming autentica los cuadros que reproduce, no el archivo completo.
   Descargar verifica todo, así que úsalo cuando la integridad importa más que
   empezar rápido.
@@ -324,5 +324,5 @@ TDLib es BSL-1.0. El envoltorio de Android precompilado (`tdlibx/td`) es Apache-
 ---
 
 <div align="center">
-<sub>TeleDrive es un proyecto independiente, sin afiliación con Telegram ni respaldo de Telegram.</sub>
+<sub>DiskGram es un proyecto independiente, sin afiliación con Telegram ni respaldo de Telegram.</sub>
 </div>

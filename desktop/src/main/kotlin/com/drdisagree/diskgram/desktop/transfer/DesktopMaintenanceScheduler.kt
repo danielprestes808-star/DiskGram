@@ -1,0 +1,107 @@
+package com.drdisagree.diskgram.desktop.transfer
+
+import com.drdisagree.diskgram.core.dispatchers.DispatcherProvider
+import com.drdisagree.diskgram.core.telegram.TelegramAuthState
+import com.drdisagree.diskgram.core.transfer.MaintenanceScheduler
+import com.drdisagree.diskgram.domain.model.BackupTrigger
+import com.drdisagree.diskgram.domain.repository.BackupRepository
+import com.drdisagree.diskgram.domain.repository.ChannelRepository
+import com.drdisagree.diskgram.domain.repository.SettingsRepository
+import com.drdisagree.diskgram.domain.repository.TelegramAuthRepository
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+class DesktopMaintenanceScheduler(
+    private val backupRepository: BackupRepository,
+    private val telegramAuthRepository: TelegramAuthRepository,
+    private val settingsRepository: SettingsRepository,
+    private val channelRepository: ChannelRepository,
+    private val folderWatcher: DesktopFolderWatcher,
+    dispatchers: DispatcherProvider
+) : MaintenanceScheduler {
+
+    private val scope = CoroutineScope(SupervisorJob() + dispatchers.io)
+    private val jobs = mutableListOf<Job>()
+
+    override fun scheduleUpdateCheck(enabled: Boolean) {
+    }
+
+    @Synchronized
+    override fun scheduleAll(
+        backupEnabled: Boolean,
+        backupIntervalHours: Int,
+        wifiOnly: Boolean,
+        chargingOnly: Boolean,
+        instantBackup: Boolean,
+        updateChecks: Boolean
+    ) {
+        jobs.forEach { it.cancel() }
+        jobs.clear()
+        if (!backupEnabled) return
+
+        val interval = backupIntervalHours.coerceAtLeast(1).hours
+        jobs += scope.launch {
+            while (isActive) {
+                delay(interval)
+                backUp(BackupTrigger.SCHEDULED)
+            }
+        }
+        jobs += scope.launch {
+            while (isActive) {
+                delay(SWEEP_INTERVAL_MINUTES.minutes)
+                backUp(BackupTrigger.AUTOMATIC)
+            }
+        }
+        if (instantBackup) {
+            jobs += scope.launch {
+                backupFolders()
+                    .flatMapLatest { folderWatcher.changes(it) }
+                    .debounce(INSTANT_DELAY_SECONDS.seconds)
+                    .collect { backUp(BackupTrigger.AUTOMATIC) }
+            }
+        }
+    }
+
+    private fun backupFolders(): Flow<Set<String>> = settingsRepository.preferences
+        .map { it.storageChatId }
+        .distinctUntilChanged()
+        .flatMapLatest { chatId ->
+            channelRepository.observeChannels().map { channels ->
+                channels.firstOrNull { it.chatId == chatId }?.activeBackupFolders.orEmpty()
+            }
+        }
+        .distinctUntilChanged()
+
+    private suspend fun backUp(trigger: BackupTrigger) {
+        val prefs = settingsRepository.preferences.first()
+        if (!prefs.onboardingComplete || !prefs.autoBackupEnabled) return
+        val ready = withTimeoutOrNull(AUTH_TIMEOUT_SECONDS.seconds) {
+            telegramAuthRepository.authState.first { it == TelegramAuthState.Ready }
+        } != null
+        if (!ready) return
+        backupRepository.startBackup(trigger)
+    }
+
+    private companion object {
+        const val SWEEP_INTERVAL_MINUTES = 60
+        const val INSTANT_DELAY_SECONDS = 30
+        const val AUTH_TIMEOUT_SECONDS = 45
+    }
+}

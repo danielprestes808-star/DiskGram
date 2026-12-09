@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=DiskGram
+Comment=Cloud storage backed by your Telegram account
+Exec=DiskGram
+Icon=diskgram
+Categories=Network;FileTransfer;
+Terminal=false

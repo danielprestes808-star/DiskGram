@@ -13,7 +13,7 @@ kotlin {
     }
 
     android {
-        namespace = "com.drdisagree.teledrive.ui"
+        namespace = "com.drdisagree.diskgram.ui"
         compileSdk = 37
         minSdk = 26
         experimentalProperties["android.experimental.kmp.enableAndroidResources"] = true
@@ -80,7 +80,7 @@ val composeResourcesWithLegacyCodes = tasks.register<Sync>("composeResourcesWith
 }
 
 compose.resources {
-    packageOfResClass = "com.drdisagree.teledrive.resources"
+    packageOfResClass = "com.drdisagree.diskgram.resources"
     publicResClass = true
     customDirectory(
         sourceSetName = "commonMain",
