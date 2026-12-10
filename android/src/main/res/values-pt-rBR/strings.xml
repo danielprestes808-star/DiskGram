@@ -68,4 +68,6 @@
     <string name="notification_channel_streaming_desc">Aparece enquanto um vídeo é reproduzido em outro app</string>
     <string name="notification_uploading_many">Enviando %1$d de %2$d arquivos</string>
     <string name="notification_uploading_one">Enviando um arquivo</string>
+    <string name="update_confirm_install">Toque para concluir a atualização do DiskGram.</string>
+    <string name="update_install_failed">Falha na instalação. Abra o DiskGram para tentar de novo.</string>
 </resources>

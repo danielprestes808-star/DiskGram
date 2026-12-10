@@ -12,30 +12,64 @@ import java.net.URL
  * page.
  */
 class UpdateChecker(
-    private val currentVersion: String
+    private val currentVersion: String,
+    private val installer: UpdateInstaller? = null
 ) {
 
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun newerRelease(): AppRelease? = withContext(Dispatchers.IO) {
-        val payload = runCatching { fetchLatest() }
-            .onFailure { SafeLog.w(TAG, "Update check failed", it) }
-            .getOrNull()
-            ?: return@withContext null
+        parseRelease(fetchLatest())
+    }
 
-        val release = runCatching {
-            json.decodeFromString(GitHubRelease.serializer(), payload)
-        }.getOrNull() ?: return@withContext null
-
-        if (release.draft || release.preRelease) return@withContext null
+    internal fun parseRelease(payload: String): AppRelease? {
+        val release = json.decodeFromString(GitHubRelease.serializer(), payload)
+        if (release.draft || release.preRelease) return null
         val latest = release.tag.removePrefix("v").trim()
-        if (!isNewer(latest, currentVersion)) return@withContext null
+        if (!latest.matches(Regex("[0-9]+(?:[.][0-9]+){1,3}")) || !isNewer(latest, currentVersion)) return null
 
-        AppRelease(
+        return AppRelease(
             version = latest,
             notes = release.body.orEmpty().trim(),
-            pageUrl = release.pageUrl
+            pageUrl = "${AppLinks.RELEASES}/tag/${release.tag}",
+            assets = release.assets.mapNotNull { asset ->
+                val digest = asset.digest?.takeIf { it.matches(Regex("sha256:[0-9a-f]{64}")) } ?: return@mapNotNull null
+                if (asset.url != "${AppLinks.RELEASES}/download/${release.tag}/${asset.name}" || asset.size <= 0) return@mapNotNull null
+                UpdateAsset(asset.name, asset.url, asset.size, digest.removePrefix("sha256:"))
+            }
         )
+    }
+
+    val progress = kotlinx.coroutines.flow.MutableStateFlow(UpdateProgress.IDLE)
+    @Volatile private var scheduled: String? = null
+    private val installLock = kotlinx.coroutines.sync.Mutex()
+
+    suspend fun install(release: AppRelease, manual: Boolean, allowed: suspend () -> Boolean = { true }): Boolean =
+        withContext(Dispatchers.IO) {
+            val target = installer ?: return@withContext false
+            installLock.lock()
+            try {
+                if (scheduled == release.version && !manual) return@withContext true
+                val asset = target.names(release.version).firstNotNullOfOrNull { name -> release.assets.singleOrNull { it.name == name } }
+                    ?: return@withContext false
+                if (!allowed()) return@withContext false
+                progress.value = UpdateProgress.DOWNLOADING
+                val file = downloadVerified(asset, target.directory)
+                val accepted = allowed() && target.install(file, asset, manual)
+                if (accepted) {
+                    if (target.acceptedState == UpdateProgress.INSTALL_ON_EXIT) scheduled = release.version
+                    progress.value = target.acceptedState
+                }
+                accepted
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { SafeLog.w(TAG, "Update installation failed", e); false }
+            finally { if (progress.value == UpdateProgress.DOWNLOADING) progress.value = UpdateProgress.IDLE; installLock.unlock() }
+        }
+
+    fun cancelAutomatic() {
+        installer?.cancelAutomatic()
+        scheduled = null
+        progress.value = UpdateProgress.IDLE
     }
 
     private fun fetchLatest(): String {

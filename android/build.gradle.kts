@@ -53,11 +53,6 @@ android {
         }
     }
     buildTypes {
-        debug {
-            if (ciKeystore != null) {
-                signingConfig = signingConfigs.getByName("release")
-            }
-        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

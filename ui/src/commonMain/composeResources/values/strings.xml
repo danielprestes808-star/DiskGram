@@ -907,8 +907,8 @@
     <string name="picker_use_saf">Use System SAF Picker</string>
 
     <!-- About -->
-    <string name="about_auto_check">Check automatically</string>
-    <string name="about_auto_check_summary">Looks for a new release once a day</string>
+    <string name="about_auto_check">Automatic updates</string>
+    <string name="about_auto_check_summary">Checks GitHub daily and downloads compatible updates. On Windows they install when you quit DiskGram.</string>
     <string name="about_check_updates">Check for updates</string>
     <string name="about_check_updates_summary">Compares this build with the latest release</string>
     <string name="about_checking">Checking…</string>
@@ -922,7 +922,7 @@
     <string name="about_tagline">Your own cloud drive, stored in a private Telegram channel.</string>
     <string name="about_telegram">Telegram channel</string>
     <string name="about_telegram_summary">Release announcements and discussion</string>
-    <string name="about_update_download">Download</string>
+    <string name="about_update_download">Update</string>
     <string name="about_update_from">Installed %1$s, available %2$s</string>
     <string name="about_update_later">Later</string>
     <string name="about_update_ready">Version %1$s is ready to download</string>
@@ -1082,4 +1082,8 @@
     <string name="onboarding_new_supergroup_hint">Enter a name and confirm to create a private supergroup on Telegram.</string>
     <string name="onboarding_supergroup_name">Supergroup name</string>
     <string name="onboarding_no_supergroups">No eligible supergroups found.</string>
+    <string name="about_update_downloading">Downloading and verifying the update</string>
+    <string name="about_update_on_exit">Update ready. Quit DiskGram to install it.</string>
+    <string name="about_update_sent">Update sent to the system installer</string>
+    <string name="about_update_check_failed">Could not check GitHub. Try again.</string>
 </resources>

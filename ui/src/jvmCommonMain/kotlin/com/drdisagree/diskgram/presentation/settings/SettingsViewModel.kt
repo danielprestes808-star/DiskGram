@@ -1,5 +1,6 @@
 package com.drdisagree.diskgram.presentation.settings
 
+import com.drdisagree.diskgram.resources.about_update_check_failed
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.drdisagree.diskgram.core.common.AppResult
@@ -138,6 +139,7 @@ class SettingsViewModel(
             }
             if (current.updateCheckEnabled != previous.updateCheckEnabled) {
                 maintenanceScheduler.scheduleUpdateCheck(current.updateCheckEnabled)
+                if (!current.updateCheckEnabled) updateChecker.cancelAutomatic()
             }
             backupRepository.syncActiveSessionWithSelection()
             rescheduleWork()
@@ -350,11 +352,23 @@ class SettingsViewModel(
         }
     }
 
+    val updateProgress = updateChecker.progress
+    fun installUpdate(release: com.drdisagree.diskgram.core.update.AppRelease, fallback: () -> Unit) {
+        dismissUpdate()
+        viewModelScope.launch { if (!updateChecker.install(release, manual = true)) fallback() }
+    }
+
     fun checkForUpdates() {
         if (_updateState.value is UpdateState.Checking) return
         viewModelScope.launch {
             _updateState.value = UpdateState.Checking
-            val release = updateChecker.newerRelease()
+            val release = try { updateChecker.newerRelease() }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) {
+                _messages.tryEmit(UiText.Resource(com.drdisagree.diskgram.resources.Res.string.about_update_check_failed))
+                _updateState.value = UpdateState.Idle
+                return@launch
+            }
             settingsRepository.update { it.copy(notifiedUpdateVersion = release?.version ?: "") }
             settingsRepository.update { it.copy(lastUpdateCheckAt = System.currentTimeMillis()) }
             _updateState.value = if (release == null) {

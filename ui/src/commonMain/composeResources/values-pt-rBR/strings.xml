@@ -904,8 +904,8 @@
     <string name="picker_use_saf">Usar seletor SAF do sistema</string>
 
     <!-- About -->
-    <string name="about_auto_check">Verificar automaticamente</string>
-    <string name="about_auto_check_summary">Verifica se há uma nova versão uma vez por dia</string>
+    <string name="about_auto_check">Atualizações automáticas</string>
+    <string name="about_auto_check_summary">Consulta o GitHub diariamente e baixa atualizações compatíveis. No Windows, elas são instaladas ao sair do DiskGram.</string>
     <string name="about_check_updates">Verificar se há atualizações</string>
     <string name="about_check_updates_summary">Compara esta compilação com a versão mais recente</string>
     <string name="about_checking">Verificando…</string>
@@ -919,7 +919,7 @@
     <string name="about_tagline">Seu próprio drive em nuvem, armazenado em um canal privado do Telegram.</string>
     <string name="about_telegram">Canal do Telegram</string>
     <string name="about_telegram_summary">Anúncios de versões e discussões</string>
-    <string name="about_update_download">Baixar</string>
+    <string name="about_update_download">Atualizar</string>
     <string name="about_update_from">Instalada: %1$s; disponível: %2$s</string>
     <string name="about_update_later">Depois</string>
     <string name="about_update_ready">A versão %1$s está pronta para download</string>
@@ -1079,4 +1079,8 @@
     <string name="onboarding_new_supergroup_hint">Digite um nome e confirme para criar um supergrupo privado no Telegram.</string>
     <string name="onboarding_supergroup_name">Nome do supergrupo</string>
     <string name="onboarding_no_supergroups">Nenhum supergrupo privado seu foi encontrado.</string>
+    <string name="about_update_downloading">Baixando e verificando a atualização</string>
+    <string name="about_update_on_exit">Atualização pronta. Saia do DiskGram para instalar.</string>
+    <string name="about_update_sent">Atualização enviada ao instalador do sistema</string>
+    <string name="about_update_check_failed">Não foi possível consultar o GitHub. Tente novamente.</string>
 </resources>

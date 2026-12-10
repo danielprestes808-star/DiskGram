@@ -231,8 +231,7 @@ fun DiskGramApp(
                     onOpenUrl = urlOpener::open,
                     release = release,
                     onDownload = {
-                        viewModel.dismissUpdate()
-                        urlOpener.open(release.pageUrl)
+                        viewModel.installUpdate(release) { urlOpener.open(release.pageUrl) }
                     },
                     onDismiss = viewModel::dismissUpdate
                 )

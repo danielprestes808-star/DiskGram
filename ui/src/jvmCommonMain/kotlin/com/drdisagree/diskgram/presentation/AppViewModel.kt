@@ -102,7 +102,12 @@ class AppViewModel(
             val started = telegramAuthRepository.startFromStoredCredentials()
             if (started is AppResult.Failure) _sessionBroken.value = true
         }
-        checkForUpdate()
+        viewModelScope.launch {
+            while (true) {
+                checkForUpdate()
+                kotlinx.coroutines.delay(60L * 60 * 1000)
+            }
+        }
         telegramAuthRepository.sessionRevoked
             .onEach { if (uiState.value.onboardingComplete) _sessionRevoked.value = true }
             .launchIn(viewModelScope)
@@ -169,22 +174,25 @@ class AppViewModel(
         following = null
     }
 
-    /**
-     * Runs at most once a day whatever the notification setting says;
-     * [force] is for the notification tap, which asks for the answer now.
-     */
     fun checkForUpdate(force: Boolean = false) {
         viewModelScope.launch {
             val prefs = settingsRepository.preferences.first()
-            if (!prefs.onboardingComplete) return@launch
-            val elapsed = System.currentTimeMillis() - prefs.lastUpdateCheckAt
-            if (!force && elapsed < UPDATE_CHECK_INTERVAL_MS) return@launch
-
-            settingsRepository.update { it.copy(lastUpdateCheckAt = System.currentTimeMillis()) }
-            val release = updateChecker.newerRelease()
-            if (!force && release?.version == prefs.skippedUpdateVersion) return@launch
-            _pendingUpdate.value = release
+            if (!force && !prefs.updateCheckEnabled) return@launch
+            val now = System.currentTimeMillis()
+            if (!force && now - prefs.lastUpdateCheckAt in 0 until UPDATE_CHECK_INTERVAL_MS) return@launch
+            val release = try { updateChecker.newerRelease() }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: Exception) { return@launch }
+            settingsRepository.update { it.copy(lastUpdateCheckAt = now) }
+            if (release == null || (!force && release.version == prefs.skippedUpdateVersion)) return@launch
+            if (!force && updateChecker.install(release, manual = false) { settingsRepository.preferences.first().updateCheckEnabled }) return@launch
+            if (force || settingsRepository.preferences.first().updateCheckEnabled) _pendingUpdate.value = release
         }
+    }
+
+    fun installUpdate(release: AppRelease, fallback: () -> Unit) {
+        dismissUpdate()
+        viewModelScope.launch { if (!updateChecker.install(release, manual = true)) fallback() }
     }
 
     fun resetSession() {

@@ -27,6 +27,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.drdisagree.diskgram.resources.Res
+import com.drdisagree.diskgram.resources.about_update_downloading
+import com.drdisagree.diskgram.resources.about_update_sent
+import com.drdisagree.diskgram.resources.about_update_on_exit
 import com.drdisagree.diskgram.resources.about_auto_check
 import com.drdisagree.diskgram.resources.about_auto_check_summary
 import com.drdisagree.diskgram.resources.about_check_updates
@@ -55,6 +58,7 @@ import com.drdisagree.diskgram.presentation.components.UpdateDialog
 fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
     val urlOpener = LocalUrlOpener.current
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+    val progress by viewModel.updateProgress.collectAsStateWithLifecycle()
     val checking = updateState is UpdateState.Checking
 
     Column(
@@ -94,7 +98,11 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
             SettingsClickRow(
                 title = stringResource(Res.string.about_check_updates),
                 icon = Icons.Filled.Update,
-                subtitle = when (val current = updateState) {
+                subtitle = when (progress) {
+                    com.drdisagree.diskgram.core.update.UpdateProgress.DOWNLOADING -> stringResource(Res.string.about_update_downloading)
+                    com.drdisagree.diskgram.core.update.UpdateProgress.INSTALL_ON_EXIT -> stringResource(Res.string.about_update_on_exit)
+                    com.drdisagree.diskgram.core.update.UpdateProgress.SENT_TO_SYSTEM -> stringResource(Res.string.about_update_sent)
+                    else -> when (val current = updateState) {
                     is UpdateState.Available -> stringResource(
                         Res.string.about_update_ready,
                         current.release.version
@@ -102,6 +110,7 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
 
                     UpdateState.Checking -> stringResource(Res.string.about_checking)
                     UpdateState.Idle -> stringResource(Res.string.about_check_updates_summary)
+                    }
                 },
                 onClick = { if (!checking) viewModel.checkForUpdates() },
                 trailing = if (checking) {
@@ -156,8 +165,7 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
             onOpenUrl = urlOpener::open,
             release = available.release,
             onDownload = {
-                viewModel.dismissUpdate()
-                urlOpener.open(available.release.pageUrl)
+                viewModel.installUpdate(available.release) { urlOpener.open(available.release.pageUrl) }
             },
             onDismiss = viewModel::dismissUpdate
         )
