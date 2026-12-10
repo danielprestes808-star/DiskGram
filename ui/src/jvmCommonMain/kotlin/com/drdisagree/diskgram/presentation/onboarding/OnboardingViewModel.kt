@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.drdisagree.diskgram.core.common.AppError
 import com.drdisagree.diskgram.core.common.AppResult
 import com.drdisagree.diskgram.core.telegram.CodeDeliveryChannel
+import com.drdisagree.diskgram.core.telegram.StorageChannel
 import com.drdisagree.diskgram.core.telegram.TelegramAuthState
 import com.drdisagree.diskgram.core.telegram.TelegramCredentials
 import com.drdisagree.diskgram.core.transfer.MaintenanceScheduler
@@ -300,32 +301,76 @@ class OnboardingViewModel(
             return
         }
 
-        var channels = refreshed.getOrNull().orEmpty()
-        var created = false
-        var failure: UiText? = null
-        if (channels.isEmpty()) {
-            when (val result = channelRepository.create(DEFAULT_DRIVE_LABEL)) {
-                is AppResult.Success -> created = true
-                is AppResult.Failure -> failure = result.error.toUiText()
+        val channels = refreshed.getOrNull().orEmpty()
+        if (channels.isNotEmpty()) {
+            _uiState.update {
+                it.copy(
+                    step = OnboardingStep.CHANNEL_SELECT,
+                    channels = channels,
+                    selectedChatId = channels.firstOrNull { channel -> channel.isActive }?.chatId
+                        ?: channels.firstOrNull()?.chatId
+                )
             }
-            val afterCreate = channelRepository.refresh()
-            afterCreate.errorOrNull()?.let { error ->
-                showDriveFailure(error)
-                return
-            }
-            channels = afterCreate.getOrNull().orEmpty()
+        } else {
+            showDiscSelection()
         }
+    }
+
+    private suspend fun showDiscSelection() {
+        val possibleDiscos = channelRepository.listPossibleDiscos()
         _uiState.update {
             it.copy(
-                step = OnboardingStep.CHANNEL_SELECT,
-                channels = channels,
-                channelCreated = created,
-                selectedChatId = channels.firstOrNull { channel -> channel.isActive }?.chatId
-                    ?: channels.firstOrNull()?.chatId,
-                error = failure.takeIf { channels.isEmpty() },
-                working = false
+                step = OnboardingStep.DISC_SELECTION,
+                possibleDiscos = possibleDiscos,
+                working = false,
+                error = null
             )
         }
+    }
+
+    fun createNewDisc(label: String) {
+        _uiState.update { it.copy(working = true, error = null) }
+        viewModelScope.launch {
+            when (val result = channelRepository.create(label)) {
+                is AppResult.Success -> {
+                    val channel = result.value
+                    _uiState.update {
+                        it.copy(
+                            step = OnboardingStep.CHANNEL_SELECT,
+                            channels = listOf(channel),
+                            selectedChatId = channel.chatId,
+                            working = false
+                        )
+                    }
+                }
+                is AppResult.Failure -> {
+                    _uiState.update {
+                        it.copy(working = false, error = result.error.toUiText())
+                    }
+                }
+            }
+        }
+    }
+
+    fun connectToDisc(chatId: Long) {
+        _uiState.update { it.copy(working = true, error = null) }
+        viewModelScope.launch {
+            channelRepository.switchTo(chatId, index = false)
+            val refreshed = channelRepository.refresh()
+            val channels = refreshed.getOrNull().orEmpty()
+            _uiState.update {
+                it.copy(
+                    step = OnboardingStep.CHANNEL_SELECT,
+                    channels = channels,
+                    selectedChatId = chatId,
+                    working = false
+                )
+            }
+        }
+    }
+
+    fun selectDisc(disco: StorageChannel) {
+        _uiState.update { it.copy(selectedChatId = disco.chatId) }
     }
 
     /**

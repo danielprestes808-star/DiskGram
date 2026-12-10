@@ -110,6 +110,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.drdisagree.diskgram.core.permissions.AppPermission
 import com.drdisagree.diskgram.core.permissions.PermissionChecker
 import com.drdisagree.diskgram.core.telegram.CodeDeliveryChannel
+import com.drdisagree.diskgram.core.telegram.StorageChannel
 import com.drdisagree.diskgram.domain.model.Country
 import com.drdisagree.diskgram.domain.model.DriveChannel
 import com.drdisagree.diskgram.presentation.common.UiText
@@ -181,6 +182,8 @@ import com.drdisagree.diskgram.resources.onboarding_password
 import com.drdisagree.diskgram.resources.onboarding_phone_number
 import com.drdisagree.diskgram.resources.onboarding_phone_number_telegram_account
 import com.drdisagree.diskgram.resources.onboarding_pick_drive_desc
+import com.drdisagree.diskgram.resources.channels_drive_name
+import com.drdisagree.diskgram.resources.channels_create_one_diskgram_store
 import com.drdisagree.diskgram.resources.onboarding_qr_code_description
 import com.drdisagree.diskgram.resources.onboarding_qr_confirm_instead
 import com.drdisagree.diskgram.resources.onboarding_qr_description
@@ -353,6 +356,13 @@ fun OnboardingScreen(
                                     onContinue = viewModel::confirmChannel
                                 )
 
+                                OnboardingStep.DISC_SELECTION -> DiscSelectionStep(
+                                    possibleDiscos = state.possibleDiscos,
+                                    onCreateNew = viewModel::createNewDisc,
+                                    onConnect = viewModel::connectToDisc,
+                                    onSelect = viewModel::selectDisc
+                                )
+
                                 OnboardingStep.BACKUP_SETUP -> BackupSetupStep(
                                     state = state,
                                     onDcim = viewModel::setBackupDcim,
@@ -475,6 +485,89 @@ private fun ChannelSelectStep(
             onClick = onContinue,
             enabled = selectedChatId != null && !working,
             loading = working
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun DiscSelectionStep(
+    possibleDiscos: List<StorageChannel>,
+    onCreateNew: (String) -> Unit,
+    onConnect: (Long) -> Unit,
+    onSelect: (StorageChannel) -> Unit
+) {
+    var newDiscLabel by rememberSaveable { mutableStateOf("") }
+    var selectedDisco by rememberSaveable { mutableStateOf<StorageChannel?>(null) }
+
+    OnboardingPage(
+        icon = Icons.Filled.CloudQueue,
+        title = stringResource(Res.string.onboarding_choose_drive),
+        description = if (possibleDiscos.isEmpty()) {
+            stringResource(Res.string.onboarding_pick_drive_desc)
+        } else {
+            stringResource(Res.string.onboarding_choose_drive)
+        }
+    ) {
+        possibleDiscos.forEach { disco ->
+            val selected = disco == selectedDisco
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.large)
+                    .background(
+                        if (selected) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        }
+                    )
+                    .clickable { onSelect(disco) }
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            ) {
+                RadioButton(selected = selected, onClick = { onSelect(disco) })
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = disco.title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(Res.string.onboarding_channel_files_in_channel, disco.documentCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        if (possibleDiscos.isEmpty()) {
+            Spacer(Modifier.height(20.dp))
+            OutlinedTextField(
+                value = newDiscLabel,
+                onValueChange = { newDiscLabel = it },
+                label = { Text(stringResource(Res.string.channels_drive_name)) },
+                enabled = true,
+                singleLine = true
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        BigButton(
+            label = stringResource(if (possibleDiscos.isEmpty()) Res.string.channels_create_one_diskgram_store else Res.string.onboarding_continue),
+            onClick = {
+                if (possibleDiscos.isEmpty()) {
+                    onCreateNew(newDiscLabel)
+                } else {
+                    selectedDisco?.let { disco ->
+                        onConnect(disco.chatId)
+                    }
+                }
+            },
+            enabled = possibleDiscos.isEmpty() || selectedDisco != null
         )
     }
 }

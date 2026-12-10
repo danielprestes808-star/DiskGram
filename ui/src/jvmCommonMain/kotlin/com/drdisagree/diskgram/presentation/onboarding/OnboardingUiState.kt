@@ -3,6 +3,7 @@ package com.drdisagree.diskgram.presentation.onboarding
 import com.drdisagree.diskgram.presentation.common.UiText
 
 import com.drdisagree.diskgram.core.telegram.CodeDeliveryChannel
+import com.drdisagree.diskgram.core.telegram.StorageChannel
 import com.drdisagree.diskgram.domain.model.Country
 import com.drdisagree.diskgram.domain.model.DriveChannel
 
@@ -24,6 +25,7 @@ data class OnboardingUiState(
     val channels: List<DriveChannel> = emptyList(),
     val selectedChatId: Long? = null,
     val channelCreated: Boolean = false,
+    val possibleDiscos: List<StorageChannel> = emptyList(),
     val backupDcim: Boolean = true,
     val cameraFolderAvailable: Boolean = true,
     val backupConditionsAvailable: Boolean = true,

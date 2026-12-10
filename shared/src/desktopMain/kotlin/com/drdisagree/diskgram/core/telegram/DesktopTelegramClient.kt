@@ -553,6 +553,39 @@ class DesktopTelegramClient(
         }
     }
 
+    override suspend fun listPossibleDiscos(): List<StorageChannel> {
+        awaitAuthorized()
+        val now = System.currentTimeMillis()
+        val candidates = LinkedHashSet<Long>()
+
+        for (chatList in listOf(TdApi.ChatListMain(), TdApi.ChatListArchive())) {
+            loadEveryChat(chatList)
+            runCatchingCancellable { send(TdApi.GetChats(chatList, CHAT_LIST_LIMIT)) }
+                .getOrNull()?.chatIds?.forEach { candidates.add(it) }
+        }
+
+        val discos = candidates.mapNotNull { chatId ->
+            runCatchingCancellable {
+                val chat = send<TdApi.Chat>(TdApi.GetChat(chatId))
+                val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatchingCancellable null
+                if (!type.isChannel) return@runCatchingCancellable null
+                val supergroup = send(TdApi.GetSupergroup(type.supergroupId))
+                if (supergroup.status !is TdApi.ChatMemberStatusCreator) return@runCatchingCancellable null
+                if (supergroup.usernames?.activeUsernames?.isNotEmpty() == true) return@runCatchingCancellable null
+                StorageChannel(
+                    chatId = chatId,
+                    title = chat.title,
+                    photoPath = chat.photo?.small?.local?.path?.takeIf { it.isNotEmpty() },
+                    documentCount = documentCount(chatId)
+                )
+            }.getOrNull()
+        }.filterNot { it.title == STORAGE_CHAT_TITLE }
+            .sortedByDescending { it.documentCount }
+
+        SafeLog.d(TAG, "Found ${discos.size} possible discos from existing supergroups")
+        return discos
+    }
+
     override suspend fun editDocument(
         chatId: Long,
         messageId: Long,

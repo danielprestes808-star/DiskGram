@@ -105,6 +105,12 @@ interface TelegramClient {
      */
     suspend fun listTopics(chatId: Long): List<TopicInfo>
 
+    /**
+     * Lista supergrupos existentes que o usuário criou e que podem ser usados como discos.
+     * Um supergrupo é válido se for um canal (não grupo regular) e possuir tópicos (fórum).
+     */
+    suspend fun listPossibleDiscos(): List<StorageChannel>
+
     /** Telegram stores one copy server side, so this costs no upload bandwidth. */
     suspend fun copyDocument(
         chatId: Long,

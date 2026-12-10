@@ -2,6 +2,7 @@ package com.drdisagree.diskgram.domain.repository
 
 import com.drdisagree.diskgram.core.common.AppResult
 import com.drdisagree.diskgram.domain.model.DriveChannel
+import com.drdisagree.diskgram.core.telegram.StorageChannel
 import kotlinx.coroutines.flow.Flow
 
 interface ChannelRepository {
@@ -14,6 +15,9 @@ interface ChannelRepository {
 
     /** True only when the active drive's channel is confirmed gone. */
     suspend fun activeDriveMissing(): Boolean
+
+    /** Lists existing supergroups that can be used as media storage drives. */
+    suspend fun listPossibleDiscos(): List<StorageChannel>
 
     suspend fun pruneDeleted(): AppResult<Int>
 

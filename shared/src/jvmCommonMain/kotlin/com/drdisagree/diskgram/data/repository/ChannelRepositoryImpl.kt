@@ -6,11 +6,11 @@ import com.drdisagree.diskgram.core.common.SafeLog
 import com.drdisagree.diskgram.core.files.AppStoragePaths
 import com.drdisagree.diskgram.core.media.ChannelPhotoPreparer
 import com.drdisagree.diskgram.core.telegram.StorageChannel
+import com.drdisagree.diskgram.domain.model.DriveChannel
 import com.drdisagree.diskgram.core.telegram.TelegramClient
 import com.drdisagree.diskgram.core.telegram.TelegramException
 import com.drdisagree.diskgram.data.local.dao.StorageChannelDao
 import com.drdisagree.diskgram.data.local.entity.StorageChannelEntity
-import com.drdisagree.diskgram.domain.model.DriveChannel
 import com.drdisagree.diskgram.data.repository.TopicImporter
 import com.drdisagree.diskgram.domain.repository.ChannelRepository
 import com.drdisagree.diskgram.domain.repository.ExclusionRepository
@@ -130,6 +130,9 @@ class ChannelRepositoryImpl(
         val activeId = settingsRepository.preferences.first().storageChatId ?: return false
         return runCatching { telegramClient.chatExists(activeId) }.getOrNull() == false
     }
+
+    override suspend fun listPossibleDiscos(): List<StorageChannel> =
+        telegramClient.listPossibleDiscos()
 
     override suspend fun pruneDeleted(): AppResult<Int> = runTelegram {
         var removed = 0

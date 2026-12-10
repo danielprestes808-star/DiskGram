@@ -7,6 +7,8 @@ import android.os.Build
 import android.util.Base64
 import com.drdisagree.diskgram.BuildConfig
 import com.drdisagree.diskgram.core.common.SafeLog
+import com.drdisagree.diskgram.core.telegram.StorageChannel
+import com.drdisagree.diskgram.core.telegram.TopicInfo
 import com.drdisagree.diskgram.domain.model.Country
 import com.drdisagree.diskgram.domain.model.LinkMetadata
 import java.io.File
@@ -533,6 +535,52 @@ class TdLibTelegramClient(
         awaitAuthorized()
         val info = send(TdApi.CreateForumTopic(chatId, name, false, null))
         return info.forumTopicId.toLong()
+    }
+
+    override suspend fun listTopics(chatId: Long): List<TopicInfo> {
+        awaitAuthorized()
+        val response: TdApi.ForumTopics = send(TdApi.GetForumTopics(chatId, "", 0, 0, 0, 100))
+        return response.topics.map { topic ->
+            TopicInfo(
+                topicId = topic.info.forumTopicId.toLong(),
+                name = topic.info.name,
+                hasUnreadComments = topic.unreadCount > 0,
+                lastPinnedMessageId = topic.lastMessage?.id,
+                messageCount = topic.unreadCount
+            )
+        }
+    }
+
+    override suspend fun listPossibleDiscos(): List<StorageChannel> {
+        awaitAuthorized()
+        val candidates = LinkedHashSet<Long>()
+
+        for (chatList in listOf(TdApi.ChatListMain(), TdApi.ChatListArchive())) {
+            loadEveryChat(chatList)
+            runCatching { send(TdApi.GetChats(chatList, CHAT_LIST_LIMIT)) }
+                .getOrNull()?.chatIds?.forEach { candidates.add(it) }
+        }
+
+        val discos = candidates.mapNotNull { chatId ->
+            runCatching {
+                val chat = send<TdApi.Chat>(TdApi.GetChat(chatId))
+                val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatching null
+                if (!type.isChannel) return@runCatching null
+                val supergroup = send(TdApi.GetSupergroup(type.supergroupId))
+                if (supergroup.status !is TdApi.ChatMemberStatusCreator) return@runCatching null
+                if (supergroup.usernames?.activeUsernames?.isNotEmpty() == true) return@runCatching null
+                if (chat.title == STORAGE_CHAT_TITLE) return@runCatching null
+                StorageChannel(
+                    chatId = chatId,
+                    title = chat.title,
+                    photoPath = chat.photo?.small?.local?.path?.takeIf { it.isNotEmpty() },
+                    documentCount = documentCount(chatId)
+                )
+            }.getOrNull()
+        }.sortedByDescending { it.documentCount }
+
+        SafeLog.d(TAG, "Found ${discos.size} possible discos from existing supergroups")
+        return discos
     }
 
     override suspend fun editDocument(

@@ -10,6 +10,7 @@ enum class OnboardingStep {
     PASSWORD,
     PERMISSIONS,
     CHANNEL_SELECT,
+    DISC_SELECTION,
     BACKUP_SETUP,
     DONE;
 
