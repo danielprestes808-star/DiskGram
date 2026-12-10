@@ -112,8 +112,8 @@ class DiskGramDocumentsProvider : DocumentsProvider(), KoinComponent {
             folders to files
         }
         return MatrixCursor(projection ?: DOCUMENT_PROJECTION).apply {
-            folders.forEach(::addDirectory)
-            files.forEach(::addFile)
+            folders.forEach { addDirectory(it) }
+            files.forEach { addFile(it) }
             context?.contentResolver?.let { resolver ->
                 setNotificationUri(
                     resolver,
