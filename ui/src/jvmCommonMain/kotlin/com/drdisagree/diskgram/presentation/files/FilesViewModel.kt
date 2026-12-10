@@ -36,6 +36,7 @@ import com.drdisagree.diskgram.presentation.components.SelectionCapabilities
 import com.drdisagree.diskgram.presentation.components.zoomedIn
 import com.drdisagree.diskgram.presentation.components.zoomedOut
 import com.drdisagree.diskgram.presentation.navigation.Route
+import com.drdisagree.diskgram.presentation.navigation.toFileOrigin
 import com.drdisagree.diskgram.resources.Res
 import com.drdisagree.diskgram.resources.files_copied_all
 import com.drdisagree.diskgram.resources.files_copied_partial
@@ -116,7 +117,7 @@ class FilesViewModel(
 
     private val selection = MutableStateFlow<Set<String>>(emptySet())
     private val folderSelection = MutableStateFlow<Set<String>>(emptySet())
-    private val _originFilter = MutableStateFlow(filesRoute.origin)
+    private val _originFilter = MutableStateFlow(filesRoute.origin.toFileOrigin())
 
     fun setOriginFilter(origin: FileOrigin?) {
         _originFilter.value = origin

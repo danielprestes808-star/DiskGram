@@ -15,7 +15,7 @@ sealed interface Route {
     data class Files(
         val folderId: String? = null,
         val focusFileId: String? = null,
-        val origin: FileOrigin? = null
+        val origin: String? = null
     ) : Route
 
     @Serializable
@@ -34,7 +34,7 @@ sealed interface Route {
         val mediaOnly: Boolean = false,
         val folderId: String? = null,
         val filterByFolder: Boolean = false,
-        val origin: FileOrigin? = null,
+        val origin: String? = null,
         val nameQuery: String? = null,
         val categories: String? = null,
         val favoritesOnly: Boolean = false,
@@ -80,3 +80,6 @@ sealed interface Route {
     @Serializable
     data object Proxy : Route
 }
+
+fun String?.toFileOrigin(): FileOrigin? =
+    this?.let { value -> FileOrigin.entries.firstOrNull { it.name == value } }

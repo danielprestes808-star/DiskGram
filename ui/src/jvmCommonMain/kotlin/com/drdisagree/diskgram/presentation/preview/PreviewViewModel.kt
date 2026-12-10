@@ -22,6 +22,7 @@ import com.drdisagree.diskgram.presentation.common.UiText
 import com.drdisagree.diskgram.presentation.common.UserNotices
 import com.drdisagree.diskgram.presentation.common.toUiText
 import com.drdisagree.diskgram.presentation.navigation.Route
+import com.drdisagree.diskgram.presentation.navigation.toFileOrigin
 import com.drdisagree.diskgram.resources.Res
 import com.drdisagree.diskgram.resources.message_download_queued
 import com.drdisagree.diskgram.resources.message_file_deleted
@@ -99,11 +100,12 @@ class PreviewViewModel(
                 .orEmpty()
             val sortField = route.sortField
                 ?.let { name -> runCatching { FileSortField.valueOf(name) }.getOrNull() }
+            val origin = route.origin.toFileOrigin()
             val spec = when {
                 sortField != null -> FileQuerySpec(
                     folderId = route.folderId,
                     filterByFolder = route.filterByFolder,
-                    origin = route.origin,
+                    origin = origin,
                     categories = categories,
                     nameQuery = route.nameQuery,
                     favoritesOnly = route.favoritesOnly,
@@ -121,7 +123,7 @@ class PreviewViewModel(
                 )
 
                 route.mediaOnly -> FileQuerySpec(
-                    origin = route.origin,
+                    origin = origin,
                     categories = listOf(FileCategory.IMAGE, FileCategory.VIDEO),
                     showHidden = target.isHidden,
                     showArchived = target.isArchived,
@@ -132,7 +134,7 @@ class PreviewViewModel(
                 else -> FileQuerySpec(
                     folderId = target.folderId,
                     filterByFolder = true,
-                    origin = route.origin,
+                    origin = origin,
                     showHidden = target.isHidden,
                     showArchived = target.isArchived,
                     sortField = prefs.sortField,

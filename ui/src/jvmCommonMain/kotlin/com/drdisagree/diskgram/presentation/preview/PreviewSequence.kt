@@ -25,7 +25,7 @@ data class PreviewSequence(
         fileId = fileId,
         folderId = folderId,
         filterByFolder = filterByFolder,
-        origin = origin,
+        origin = origin?.name,
         nameQuery = nameQuery,
         categories = categories.takeIf { it.isNotEmpty() }
             ?.joinToString(CATEGORY_SEPARATOR) { it.name },
