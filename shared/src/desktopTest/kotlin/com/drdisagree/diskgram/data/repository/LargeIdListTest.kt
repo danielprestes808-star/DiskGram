@@ -83,7 +83,8 @@ class LargeIdListTest {
         wrappedKeyRepository = unused(),
         settingsRepository = harness.settings,
         fileImporter = unused(),
-        mediaMetadataExtractor = unused()
+        mediaMetadataExtractor = unused(),
+        storagePaths = harness.storagePaths
     )
 
     private companion object {

@@ -6,6 +6,7 @@ import com.drdisagree.diskgram.core.files.LocalCleanup
 import com.drdisagree.diskgram.domain.model.DriveFile
 import com.drdisagree.diskgram.domain.model.DriveFolder
 import com.drdisagree.diskgram.domain.model.FileQuerySpec
+import com.drdisagree.diskgram.domain.model.FileOrigin
 import com.drdisagree.diskgram.domain.model.FileSortField
 import com.drdisagree.diskgram.domain.model.GalleryDay
 import com.drdisagree.diskgram.domain.model.GalleryEntry
@@ -45,7 +46,8 @@ interface FileRepository {
         showHidden: Boolean,
         showArchived: Boolean,
         sortField: FileSortField = FileSortField.NAME,
-        sortDirection: SortDirection = SortDirection.ASCENDING
+        sortDirection: SortDirection = SortDirection.ASCENDING,
+        origin: FileOrigin? = null
     ): Flow<List<DriveFolder>>
 
     fun searchFolders(

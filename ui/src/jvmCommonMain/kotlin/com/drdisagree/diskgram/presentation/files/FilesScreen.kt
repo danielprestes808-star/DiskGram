@@ -114,6 +114,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import com.drdisagree.diskgram.domain.model.DriveFile
 import com.drdisagree.diskgram.domain.model.DriveFolder
+import com.drdisagree.diskgram.domain.model.FileOrigin
 import com.drdisagree.diskgram.domain.model.FileSortField
 import com.drdisagree.diskgram.domain.model.SortDirection
 import com.drdisagree.diskgram.domain.model.ViewMode
@@ -211,18 +212,19 @@ import com.drdisagree.diskgram.resources.files_file_keep_both
 import com.drdisagree.diskgram.resources.files_file_replace
 import com.drdisagree.diskgram.resources.files_files_exist_message
 import com.drdisagree.diskgram.resources.files_files_exist_title
-import com.drdisagree.diskgram.resources.files_folder_exists_message
 import com.drdisagree.diskgram.resources.files_folder_exists_title
-import com.drdisagree.diskgram.resources.files_folder_keep_both
-import com.drdisagree.diskgram.resources.files_folder_merge
-import com.drdisagree.diskgram.resources.files_folders_exist_message
-import com.drdisagree.diskgram.resources.files_folders_exist_title
 import com.drdisagree.diskgram.resources.files_hide
 import com.drdisagree.diskgram.resources.files_move
 import com.drdisagree.diskgram.resources.files_move_here
 import com.drdisagree.diskgram.resources.files_move_to
 import com.drdisagree.diskgram.resources.files_new_folder
 import com.drdisagree.diskgram.resources.files_nothing_here_yet
+import com.drdisagree.diskgram.resources.files_origin_all
+import com.drdisagree.diskgram.resources.files_origin_channel
+import com.drdisagree.diskgram.resources.files_origin_computer
+import com.drdisagree.diskgram.resources.files_origin_filter
+import com.drdisagree.diskgram.resources.files_origin_phone
+import com.drdisagree.diskgram.resources.files_origin_unknown
 import com.drdisagree.diskgram.resources.files_only_files_verified_telegram
 import com.drdisagree.diskgram.resources.files_rename_file
 import com.drdisagree.diskgram.resources.files_rename_folder
@@ -254,14 +256,14 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun FilesScreen(
     focusFileId: String? = null,
-    onOpenFolder: (String) -> Unit,
-    onOpenCrumb: (String?) -> Unit,
+    onOpenFolder: (String, FileOrigin?) -> Unit,
+    onOpenCrumb: (String?, FileOrigin?) -> Unit,
     onOpenFile: (String, PreviewSequence) -> Unit,
     onOpenSearch: () -> Unit,
     onNewNote: (String?) -> Unit,
     onEditNote: (String, String) -> Unit,
     onBack: (() -> Unit)?,
-    onReplaceFolder: (String) -> Unit,
+    onReplaceFolder: (String, FileOrigin?) -> Unit,
     viewModel: FilesViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -273,6 +275,7 @@ fun FilesScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showCreateFolder by remember { mutableStateOf(false) }
+    var showOriginMenu by remember { mutableStateOf(false) }
     var confirmDeleteLocal by remember { mutableStateOf(false) }
     var showSortMenu by remember { mutableStateOf(false) }
     var showAddMenu by remember { mutableStateOf(false) }
@@ -301,7 +304,7 @@ fun FilesScreen(
         if (!state.folderGone) return@LaunchedEffect
         val survivor = viewModel.onFolderGone()
         lifecycleOwner.lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
-        if (survivor != null) onReplaceFolder(survivor) else onBack?.invoke()
+        if (survivor != null) onReplaceFolder(survivor, state.originFilter) else onBack?.invoke()
     }
     LaunchedEffect(Unit) {
         viewModel.deleteConsentRequests.collect { request ->
@@ -676,6 +679,41 @@ fun FilesScreen(
                                                     contentDescription = stringResource(Res.string.files_search)
                                                 )
                                             }
+                                            Box {
+                                                IconButton(onClick = { showOriginMenu = true }) {
+                                                    Icon(
+                                                        Icons.Filled.Storage,
+                                                        contentDescription = stringResource(Res.string.files_origin_filter),
+                                                        tint = if (state.originFilter == null) {
+                                                            MaterialTheme.colorScheme.onSurface
+                                                        } else {
+                                                            MaterialTheme.colorScheme.primary
+                                                        }
+                                                    )
+                                                }
+                                                GlassDropdownMenu(
+                                                    expanded = showOriginMenu,
+                                                    onDismissRequest = { showOriginMenu = false }
+                                                ) {
+                                                    FocusRingHost {
+                                                        listOf(
+                                                            null to Res.string.files_origin_all,
+                                                            FileOrigin.COMPUTER to Res.string.files_origin_computer,
+                                                            FileOrigin.PHONE to Res.string.files_origin_phone,
+                                                            FileOrigin.SYNC_CHANNEL to Res.string.files_origin_channel,
+                                                            FileOrigin.UNKNOWN to Res.string.files_origin_unknown
+                                                        ).forEach { (origin, label) ->
+                                                            DropdownMenuItem(
+                                                                text = { Text(stringResource(label)) },
+                                                                onClick = {
+                                                                    showOriginMenu = false
+                                                                    viewModel.setOriginFilter(origin)
+                                                                }
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
                                             IconButton(onClick = { showCreateFolder = true }) {
                                                 Icon(
                                                     Icons.Filled.CreateNewFolder,
@@ -708,7 +746,7 @@ fun FilesScreen(
                         if (state.breadcrumbs.size > 1) {
                             Breadcrumbs(
                                 crumbs = state.breadcrumbs,
-                                onOpen = onOpenCrumb
+                                onOpen = { id -> onOpenCrumb(id, state.originFilter) }
                             )
                         }
                     }
@@ -837,7 +875,7 @@ fun FilesScreen(
                                     bottom = padding.calculateBottomPadding() +
                                             LocalBottomBarInset.current
                                 ),
-                                onOpenFolder = onOpenFolder,
+                                onOpenFolder = { id -> onOpenFolder(id, state.originFilter) },
                                 onOpenFile = onOpenFile,
                                 onRequestTrash = { confirmTrash = true },
                                 onBack = onBack,
@@ -860,59 +898,6 @@ fun FilesScreen(
                 )
             }
         }
-    }
-
-    val folderConflict by viewModel.folderConflict.collectAsStateWithLifecycle()
-    folderConflict?.let { conflict ->
-        val single = conflict.names.singleOrNull()
-        AlertDialog(
-            onDismissRequest = viewModel::cancelFolderImport,
-            title = {
-                Text(
-                    if (single != null) {
-                        stringResource(Res.string.files_folder_exists_title, single)
-                    } else {
-                        stringResource(Res.string.files_folders_exist_title)
-                    }
-                )
-            },
-            text = {
-                FocusRingHost {
-                    Text(
-                        if (single != null) {
-                            stringResource(
-                                Res.string.files_folder_exists_message,
-                                conflict.renamed.getValue(single)
-                            )
-                        } else {
-                            stringResource(Res.string.files_folders_exist_message)
-                        }
-                    )
-                }
-            },
-            confirmButton = {
-                FocusRingHost {
-                    Button(
-                        onClick = viewModel::mergeIntoExistingFolders,
-                        shapes = ButtonDefaults.shapes()
-                    ) { Text(stringResource(Res.string.files_folder_merge)) }
-                }
-            },
-            dismissButton = {
-                FocusRingHost {
-                    Row {
-                        TextButton(
-                            onClick = viewModel::cancelFolderImport,
-                            shapes = ButtonDefaults.shapes()
-                        ) { Text(stringResource(Res.string.common_cancel)) }
-                        TextButton(
-                            onClick = viewModel::keepBothFolders,
-                            shapes = ButtonDefaults.shapes()
-                        ) { Text(stringResource(Res.string.files_folder_keep_both)) }
-                    }
-                }
-            }
-        )
     }
 
     val fileConflict by viewModel.fileConflict.collectAsStateWithLifecycle()
@@ -1248,6 +1233,7 @@ private fun FilesContent(
                     PreviewSequence(
                         folderId = state.folderId,
                         filterByFolder = true,
+                        origin = state.originFilter,
                         sortField = state.sortField,
                         sortDirection = state.sortDirection
                     )
@@ -1449,6 +1435,7 @@ private fun FilesContent(
                                 PreviewSequence(
                                     folderId = state.folderId,
                                     filterByFolder = true,
+                                    origin = state.originFilter,
                                     sortField = state.sortField,
                                     sortDirection = state.sortDirection
                                 )
@@ -1474,6 +1461,7 @@ private fun FilesContent(
                                 PreviewSequence(
                                     folderId = state.folderId,
                                     filterByFolder = true,
+                                    origin = state.originFilter,
                                     sortField = state.sortField,
                                     sortDirection = state.sortDirection
                                 )

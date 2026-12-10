@@ -1,5 +1,6 @@
 package com.drdisagree.diskgram.presentation.navigation
 
+import com.drdisagree.diskgram.domain.model.FileOrigin
 import kotlinx.serialization.Serializable
 
 sealed interface Route {
@@ -13,7 +14,8 @@ sealed interface Route {
     @Serializable
     data class Files(
         val folderId: String? = null,
-        val focusFileId: String? = null
+        val focusFileId: String? = null,
+        val origin: FileOrigin? = null
     ) : Route
 
     @Serializable
@@ -32,6 +34,7 @@ sealed interface Route {
         val mediaOnly: Boolean = false,
         val folderId: String? = null,
         val filterByFolder: Boolean = false,
+        val origin: FileOrigin? = null,
         val nameQuery: String? = null,
         val categories: String? = null,
         val favoritesOnly: Boolean = false,

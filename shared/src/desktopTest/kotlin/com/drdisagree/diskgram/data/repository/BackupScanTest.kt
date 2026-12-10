@@ -17,6 +17,7 @@ import com.drdisagree.diskgram.domain.model.BackupState
 import com.drdisagree.diskgram.domain.model.BackupTrigger
 import com.drdisagree.diskgram.domain.model.Exclusion
 import com.drdisagree.diskgram.domain.model.ExclusionType
+import com.drdisagree.diskgram.domain.model.FileOrigin
 import com.drdisagree.diskgram.domain.repository.ChannelRepository
 import com.drdisagree.diskgram.domain.repository.ExclusionRepository
 import com.drdisagree.diskgram.domain.repository.FileRepository
@@ -175,6 +176,7 @@ class BackupScanTest {
     )
 
     private val paths = object : AppStoragePaths by unused() {
+        override val fileOrigin = FileOrigin.UNKNOWN
         override val filesDir: File = root
         override val externalStorageRoot: File = root
     }

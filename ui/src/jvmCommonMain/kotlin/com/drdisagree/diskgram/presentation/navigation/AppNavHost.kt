@@ -119,9 +119,11 @@ fun AppNavHost(
                 val isRoot = filesRoute.folderId == null
                 FilesScreen(
                     focusFileId = filesRoute.focusFileId,
-                    onOpenFolder = { navController.navigateOnce(Route.Files(it)) },
-                    onOpenCrumb = { folderId ->
-                        val route = Route.Files(folderId)
+                    onOpenFolder = { folderId, origin ->
+                        navController.navigateOnce(Route.Files(folderId, origin = origin))
+                    },
+                    onOpenCrumb = { folderId, origin ->
+                        val route = Route.Files(folderId, origin = origin)
                         if (!navController.popBackStack(route, inclusive = false)) {
                             navController.navigateOnce(route)
                         }
@@ -139,8 +141,8 @@ fun AppNavHost(
                         )
                     },
                     onBack = if (isRoot) null else ({ navController.popBackStackOnce() }),
-                    onReplaceFolder = { survivorId ->
-                        navController.navigate(Route.Files(survivorId)) {
+                    onReplaceFolder = { survivorId, origin ->
+                        navController.navigate(Route.Files(survivorId, origin = origin)) {
                             popUpTo(filesRoute) { inclusive = true }
                         }
                     }

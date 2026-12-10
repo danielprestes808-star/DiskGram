@@ -173,6 +173,7 @@ class TransferExecutor(
             width = entity.width,
             height = entity.height,
             durationMs = entity.durationMs,
+            origin = entity.origin,
             iconFileId = iconFileId
         )
         val caption = manifestCodec.encode(manifest, encrypt)

@@ -1,6 +1,7 @@
 package com.drdisagree.diskgram.presentation.files
 
 import com.drdisagree.diskgram.domain.model.DriveFolder
+import com.drdisagree.diskgram.domain.model.FileOrigin
 import com.drdisagree.diskgram.domain.model.FileSortField
 import com.drdisagree.diskgram.domain.model.SortDirection
 import com.drdisagree.diskgram.domain.model.ViewMode
@@ -19,6 +20,7 @@ data class FilesUiState(
     val sortField: FileSortField = FileSortField.NAME,
     val sortDirection: SortDirection = SortDirection.ASCENDING,
     val showHidden: Boolean = false,
+    val originFilter: FileOrigin? = null,
     val loaded: Boolean = false,
     val folderGone: Boolean = false,
     val capabilities: SelectionCapabilities = SelectionCapabilities()

@@ -6,6 +6,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.drdisagree.diskgram.domain.model.BackupState
 import com.drdisagree.diskgram.domain.model.FileCategory
+import com.drdisagree.diskgram.domain.model.FileOrigin
 
 @Entity(
     tableName = "files",
@@ -60,5 +61,6 @@ data class FileEntity(
     val modifiedAt: Long,
     val addedAt: Long,
     val manifestExtra: String? = null,
-    val remoteBase: String? = null
+    val remoteBase: String? = null,
+    val origin: FileOrigin = FileOrigin.UNKNOWN
 )

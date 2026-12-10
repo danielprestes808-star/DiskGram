@@ -103,6 +103,7 @@ class PreviewViewModel(
                 sortField != null -> FileQuerySpec(
                     folderId = route.folderId,
                     filterByFolder = route.filterByFolder,
+                    origin = route.origin,
                     categories = categories,
                     nameQuery = route.nameQuery,
                     favoritesOnly = route.favoritesOnly,
@@ -120,6 +121,7 @@ class PreviewViewModel(
                 )
 
                 route.mediaOnly -> FileQuerySpec(
+                    origin = route.origin,
                     categories = listOf(FileCategory.IMAGE, FileCategory.VIDEO),
                     showHidden = target.isHidden,
                     showArchived = target.isArchived,
@@ -130,6 +132,7 @@ class PreviewViewModel(
                 else -> FileQuerySpec(
                     folderId = target.folderId,
                     filterByFolder = true,
+                    origin = route.origin,
                     showHidden = target.isHidden,
                     showArchived = target.isArchived,
                     sortField = prefs.sortField,

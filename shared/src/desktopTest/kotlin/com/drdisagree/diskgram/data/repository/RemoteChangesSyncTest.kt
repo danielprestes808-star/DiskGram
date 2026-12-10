@@ -6,6 +6,7 @@ import com.drdisagree.diskgram.data.remote.telegram.RemoteFolderEntry
 import com.drdisagree.diskgram.data.remote.telegram.RemoteFolderState
 import com.drdisagree.diskgram.domain.model.BackupState
 import com.drdisagree.diskgram.domain.model.FileCategory
+import com.drdisagree.diskgram.domain.model.FileOrigin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -49,6 +50,25 @@ class RemoteChangesSyncTest {
         assertEquals("b.jpg", row.name)
         assertEquals("trips", row.folderId)
         assertEquals("Trips", database.folderDao().byId("trips")!!.name)
+    }
+
+    @Test
+    fun `sync preserves declared origins and keeps older manifests unidentified`() = runBlocking {
+        telegram.documents = listOf(
+            document(
+                20,
+                harness.caption(manifest("phone", "phone.jpg").copy(origin = FileOrigin.PHONE))
+            ),
+            document(21, harness.caption(manifest("legacy", "legacy.jpg"))),
+            document(22, "uploaded from another Telegram channel")
+        )
+
+        harness.newSync().fullResync()
+
+        assertEquals(FileOrigin.PHONE, database.fileDao().byId("phone")!!.origin)
+        assertEquals(FileOrigin.UNKNOWN, database.fileDao().byId("legacy")!!.origin)
+        val channelFile = database.fileDao().byRemoteUniqueIds(listOf("unique-22")).single()
+        assertEquals(FileOrigin.SYNC_CHANNEL, channelFile.origin)
     }
 
     @Test

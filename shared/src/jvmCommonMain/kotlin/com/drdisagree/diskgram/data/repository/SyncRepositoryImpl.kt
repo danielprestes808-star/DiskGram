@@ -27,6 +27,7 @@ import com.drdisagree.diskgram.data.remote.telegram.RemoteFileManifest
 import com.drdisagree.diskgram.data.remote.telegram.RemoteFolderState
 import com.drdisagree.diskgram.domain.model.BackupState
 import com.drdisagree.diskgram.domain.model.FileCategory
+import com.drdisagree.diskgram.domain.model.FileOrigin
 import com.drdisagree.diskgram.domain.repository.SettingsRepository
 import com.drdisagree.diskgram.domain.repository.SyncRepository
 import com.drdisagree.diskgram.domain.repository.SyncStats
@@ -566,6 +567,14 @@ class SyncRepositoryImpl(
                 manifest?.modifiedAt ?: existing?.modifiedAt ?: (document.dateSeconds * 1000L)
             ),
             addedAt = existing?.addedAt ?: now,
+            origin = when {
+                local != null -> local.origin
+                manifest?.origin != null -> manifest.origin
+                manifest != null -> existing?.origin ?: FileOrigin.UNKNOWN
+                existing?.origin != null && existing.origin != FileOrigin.UNKNOWN ->
+                    existing.origin
+                else -> FileOrigin.SYNC_CHANNEL
+            },
             partCount = damagedSplitCount ?: manifest?.partCount ?: existing?.partCount ?: 0,
             iconFileId = manifest?.iconFileId ?: existing?.iconFileId,
             manifestExtra = if (manifest != null) {

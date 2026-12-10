@@ -4,6 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import kotlinx.serialization.json.JsonElement
+import com.drdisagree.diskgram.domain.model.FileOrigin
 
 /**
  * Keys are shortened to fit the caption limit; the captions alone can rebuild the local database.
@@ -28,6 +29,7 @@ data class RemoteFileManifest(
     @SerialName("w") val width: Int? = null,
     @SerialName("ht") val height: Int? = null,
     @SerialName("d") val durationMs: Long? = null,
+    @SerialName("src") val origin: FileOrigin? = null,
     @SerialName("pc") val partCount: Int = 0,
     @SerialName("pi") val partIndex: Int = 0,
     @SerialName("po") val partOffset: Long = 0,

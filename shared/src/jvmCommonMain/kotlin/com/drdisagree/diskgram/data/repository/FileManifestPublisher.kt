@@ -40,6 +40,7 @@ class FileManifestPublisher(
             width = entity.width,
             height = entity.height,
             durationMs = entity.durationMs,
+            origin = entity.origin,
             iconFileId = entity.iconFileId,
             extra = ExtraFields.fromText(entity.manifestExtra)
         )

@@ -44,7 +44,9 @@ class ExplorerWebDavTest {
         val files = object : FileRepository by unused() {
             override fun observeFiles(spec: FileQuerySpec) = flowOf(listOf(rootFile))
             override fun observeFolders(parentId: String?, showHidden: Boolean, showArchived: Boolean,
-                sortField: FileSortField, sortDirection: SortDirection) = flowOf(emptyList<DriveFolder>())
+                sortField: FileSortField, sortDirection: SortDirection,
+                origin: com.drdisagree.diskgram.domain.model.FileOrigin?
+            ) = flowOf(emptyList<DriveFolder>())
         }
         val storage = object : AppStoragePaths {
             override val filesDir = dir

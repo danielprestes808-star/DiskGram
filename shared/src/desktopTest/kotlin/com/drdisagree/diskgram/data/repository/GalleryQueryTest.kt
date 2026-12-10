@@ -5,6 +5,7 @@ import com.drdisagree.diskgram.data.local.FileQueryBuilder
 import com.drdisagree.diskgram.data.local.entity.FileEntity
 import com.drdisagree.diskgram.domain.model.BackupState
 import com.drdisagree.diskgram.domain.model.FileCategory
+import com.drdisagree.diskgram.domain.model.FileOrigin
 import com.drdisagree.diskgram.domain.model.FileQuerySpec
 import com.drdisagree.diskgram.domain.model.FileSortField
 import com.drdisagree.diskgram.domain.model.SortDirection
@@ -59,6 +60,24 @@ class GalleryQueryTest {
         val days = files.observeGalleryDays(query).first()
 
         assertEquals(listOf("2026-03-02" to 1, "2026-03-01" to 2), days.map { it.day to it.count })
+    }
+
+    @Test
+    fun `file origin is applied to paging and gallery queries`() = runBlocking {
+        files.upsert(photo("computer", at(2026, 3, 1, 9)).copy(origin = FileOrigin.COMPUTER))
+        files.upsert(photo("phone", at(2026, 3, 1, 10)).copy(origin = FileOrigin.PHONE))
+
+        val spec = FileQuerySpec(
+            categories = listOf(FileCategory.IMAGE),
+            chatId = TEST_CHAT,
+            origin = FileOrigin.PHONE
+        )
+        val result = files.pagingSource(FileQueryBuilder.build(spec)).load(
+            PagingSource.LoadParams.Refresh(key = null, loadSize = 10, placeholdersEnabled = true)
+        ) as PagingSource.LoadResult.Page
+
+        assertEquals(listOf("phone"), result.data.map { it.id })
+        assertEquals(listOf("phone"), files.idList(FileQueryBuilder.buildIds(spec)))
     }
 
     private fun spec(direction: SortDirection) = FileQuerySpec(

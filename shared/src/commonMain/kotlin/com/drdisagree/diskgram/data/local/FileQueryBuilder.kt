@@ -123,6 +123,10 @@ object FileQueryBuilder {
             where.append(" AND category IN (${spec.categories.joinToString(",") { "?" }})")
             args.addAll(spec.categories.map { it.name })
         }
+        spec.origin?.let {
+            where.append(" AND origin = ?")
+            args.add(it.name)
+        }
         spec.nameQuery?.takeIf { it.isNotBlank() }?.let {
             where.append(" AND name LIKE ? ESCAPE '\\'")
             args.add("%${escapeLike(it)}%")

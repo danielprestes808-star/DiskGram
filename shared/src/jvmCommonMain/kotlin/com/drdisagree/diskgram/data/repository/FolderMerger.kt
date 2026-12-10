@@ -38,10 +38,10 @@ class FolderMerger(
             for (group in groups) {
                 val ordered = group.sortedWith(compareBy<FolderEntity>({ it.createdAt }, { it.id }))
                 val survivor = ordered.first()
-                val topicIds = ordered.mapNotNull { it.topicId }.distinct()
-                if (topicIds.size > 1) continue
-                if (survivor.topicId == null && topicIds.isNotEmpty()) {
-                    folderDao.setTopicId(survivor.id, topicIds.single())
+                if (survivor.topicId == null) {
+                    ordered.firstNotNullOfOrNull { it.topicId }?.let {
+                        folderDao.setTopicId(survivor.id, it)
+                    }
                 }
                 ordered.drop(1).forEach { loser ->
                     fileDao.moveAllBetweenFolders(loser.id, survivor.id)

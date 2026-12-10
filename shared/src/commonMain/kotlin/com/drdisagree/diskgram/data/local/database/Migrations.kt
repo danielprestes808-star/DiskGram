@@ -6,6 +6,14 @@ import androidx.sqlite.execSQL
 import com.drdisagree.diskgram.core.files.MimeTypes
 import com.drdisagree.diskgram.domain.model.FileCategory
 
+val MIGRATION_20_21 = object : Migration(20, 21) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "ALTER TABLE `files` ADD COLUMN `origin` TEXT NOT NULL DEFAULT 'UNKNOWN'"
+        )
+    }
+}
+
 // Both schema variants shipped as version 19, depending on when the database was created.
 val MIGRATION_19_20 = object : Migration(19, 20) {
     override fun migrate(connection: SQLiteConnection) {

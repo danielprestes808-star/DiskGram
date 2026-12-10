@@ -320,6 +320,12 @@
 
     <!-- Files -->
     <string name="files">Files</string>
+    <string name="files_origin_filter">Filter by source</string>
+    <string name="files_origin_all">All sources</string>
+    <string name="files_origin_computer">Computer</string>
+    <string name="files_origin_phone">Phone</string>
+    <string name="files_origin_channel">Synchronized channels</string>
+    <string name="files_origin_unknown">Unidentified</string>
     <string name="files_add_files">Upload files</string>
     <string name="files_add_folder">Upload folder</string>
     <string name="files_archive">Archive</string>

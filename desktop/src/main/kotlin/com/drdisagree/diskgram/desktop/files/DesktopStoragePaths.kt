@@ -1,9 +1,12 @@
 package com.drdisagree.diskgram.desktop.files
 
 import com.drdisagree.diskgram.core.files.AppStoragePaths
+import com.drdisagree.diskgram.domain.model.FileOrigin
 import java.io.File
 
 class DesktopStoragePaths : AppStoragePaths {
+
+    override val fileOrigin = FileOrigin.COMPUTER
 
     private val root: File = run {
         val os = System.getProperty("os.name").orEmpty().lowercase()

@@ -47,6 +47,39 @@ class DuplicateFolderMergeTest {
     }
 
     @Test
+    fun `same-name folders with different topics merge and keep the older topic`() = runBlocking {
+        folders.upsert(folder("first", "Camera", createdAt = 1_000).copy(topicId = 101))
+        folders.upsert(folder("second", "camera", createdAt = 2_000).copy(topicId = 202))
+        files.upsert(file("photo", "second"))
+
+        assertEquals(1, harness.folderMerger.mergeDuplicates(TEST_CHAT))
+
+        assertNull(folders.byId("second"))
+        assertEquals(101L, folders.byId("first")!!.topicId)
+        assertEquals("first", files.byId("photo")!!.folderId)
+        assertNotNull(database.folderTombstoneDao().idIfDeleted("second"))
+    }
+
+    @Test
+    fun `files in a removed topic sync into the surviving same-name folder`() = runBlocking {
+        folders.upsert(folder("first", "Camera", createdAt = 1_000).copy(topicId = 101))
+        folders.upsert(folder("second", "camera", createdAt = 2_000).copy(topicId = 202))
+        harness.telegram.documents = listOf(
+            document(
+                40,
+                harness.caption(
+                    manifest("photo", "photo.jpg", folderPath = "Camera", folderId = "second")
+                )
+            )
+        )
+
+        harness.newSync().fullResync()
+
+        assertNull(folders.byId("second"))
+        assertEquals("first", files.byId("photo")!!.folderId)
+    }
+
+    @Test
     fun `a duplicate deleted on another device hands its files over instead of dropping them`() =
         runBlocking {
             folders.upsert(folder("local", "DCIM", createdAt = 2_000))

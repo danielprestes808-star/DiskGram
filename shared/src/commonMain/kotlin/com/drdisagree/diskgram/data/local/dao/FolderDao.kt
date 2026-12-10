@@ -45,7 +45,17 @@ interface FolderDao {
     fun observeById(id: String): Flow<FolderEntity?>
 
     @Query(
-        """SELECT folders.*,
+        """WITH RECURSIVE descendants(rootId, id) AS (
+               SELECT id, id FROM folders
+                WHERE chatId IS :chatId AND trashedAt IS NULL
+               UNION
+               SELECT descendants.rootId, child.id FROM folders AS child
+                 JOIN descendants ON child.parentId = descendants.id
+                WHERE child.chatId IS :chatId AND child.trashedAt IS NULL
+                  AND (:showHidden = 1 OR child.isHidden = 0)
+                  AND (:showArchived = 1 OR child.isArchived = 0)
+           )
+           SELECT folders.*,
                   (SELECT COUNT(*) FROM files
                     WHERE files.folderId = folders.id AND files.trashedAt IS NULL
                       AND files.chatId IS :chatId
@@ -60,13 +70,23 @@ interface FolderDao {
             WHERE parentId IS :parentId AND chatId IS :chatId AND trashedAt IS NULL
               AND (:showHidden = 1 OR isHidden = 0)
               AND (:showArchived = 1 OR isArchived = 0)
+              AND EXISTS (
+                  SELECT 1 FROM descendants
+                    JOIN files ON files.folderId = descendants.id
+                   WHERE descendants.rootId = folders.id
+                     AND files.chatId IS :chatId AND files.trashedAt IS NULL
+                     AND (:origin IS NULL OR files.origin = :origin)
+                     AND (:showHidden = 1 OR files.isHidden = 0)
+                     AND (:showArchived = 1 OR files.isArchived = 0)
+              )
             ORDER BY name COLLATE NOCASE ASC"""
     )
     fun observeChildrenWithCountsScoped(
         parentId: String?,
         chatId: Long?,
         showHidden: Boolean,
-        showArchived: Boolean
+        showArchived: Boolean,
+        origin: String?
     ): Flow<List<FolderWithCount>>
 
     @Query(

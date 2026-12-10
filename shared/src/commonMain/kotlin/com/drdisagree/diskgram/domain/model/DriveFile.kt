@@ -26,7 +26,8 @@ data class DriveFile(
     val iconFileId: String? = null,
     val createdAt: Long,
     val modifiedAt: Long,
-    val addedAt: Long
+    val addedAt: Long,
+    val origin: FileOrigin = FileOrigin.UNKNOWN
 ) {
     val hasLocalCopy: Boolean get() = localPath != null
     val hasRemoteCopy: Boolean get() = messageId != null && chatId != null

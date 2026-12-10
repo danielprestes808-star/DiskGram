@@ -16,6 +16,7 @@ import com.drdisagree.diskgram.core.files.MimeTypes
 import com.drdisagree.diskgram.core.files.PendingShare
 import com.drdisagree.diskgram.domain.model.DriveFile
 import com.drdisagree.diskgram.domain.model.DriveFolder
+import com.drdisagree.diskgram.domain.model.FileOrigin
 import com.drdisagree.diskgram.domain.model.FileQuerySpec
 import com.drdisagree.diskgram.domain.model.FileSortField
 import com.drdisagree.diskgram.domain.model.SortDirection
@@ -108,12 +109,18 @@ class FilesViewModel(
     private val mergedFolders: MergedFolders
 ) : ViewModel() {
 
-    private val folderId: String? = savedStateHandle.toRoute<Route.Files>().folderId
+    private val filesRoute = savedStateHandle.toRoute<Route.Files>()
+    private val folderId: String? = filesRoute.folderId
 
     val listPosition = ListPosition(savedStateHandle)
 
     private val selection = MutableStateFlow<Set<String>>(emptySet())
     private val folderSelection = MutableStateFlow<Set<String>>(emptySet())
+    private val _originFilter = MutableStateFlow(filesRoute.origin)
+
+    fun setOriginFilter(origin: FileOrigin?) {
+        _originFilter.value = origin
+    }
 
     private val _working = MutableStateFlow<UiText?>(null)
     val working: StateFlow<UiText?> = _working.asStateFlow()
@@ -175,10 +182,11 @@ class FilesViewModel(
     private val currentFolder: Flow<DriveFolder?> = folderFlow()
 
     private val querySpec: Flow<FileQuerySpec> =
-        combine(settingsRepository.preferences, currentFolder) { prefs, folder ->
+        combine(settingsRepository.preferences, currentFolder, _originFilter) { prefs, folder, origin ->
             FileQuerySpec(
                 folderId = folderId,
                 filterByFolder = true,
+                origin = origin,
                 showHidden = folder?.isHidden == true,
                 showArchived = folder?.isArchived == true,
                 sortField = prefs.sortField,
@@ -214,15 +222,16 @@ class FilesViewModel(
         selectionCapabilities,
         folderSelection,
         currentFolder,
-        combine(settingsRepository.preferences, currentFolder) { prefs, folder ->
-            prefs to folder
-        }.flatMapLatest { (prefs, folder) ->
+        combine(settingsRepository.preferences, currentFolder, _originFilter) { prefs, folder, origin ->
+            Triple(prefs, folder, origin)
+        }.flatMapLatest { (prefs, folder, origin) ->
             fileRepository.observeFolders(
                 parentId = folderId,
                 showHidden = folder?.isHidden == true,
                 showArchived = folder?.isArchived == true,
                 sortField = prefs.sortField,
-                sortDirection = prefs.sortDirection
+                sortDirection = prefs.sortDirection,
+                origin = origin
             )
         }
     ) { prefs: UserPreferences, selectionState, selectedFolders, folder, folders ->
@@ -240,6 +249,7 @@ class FilesViewModel(
             sortField = prefs.sortField,
             sortDirection = prefs.sortDirection,
             showHidden = prefs.showHiddenFiles,
+            originFilter = _originFilter.value,
             loaded = true,
             folderGone = folderId != null && (folder == null || folder.isTrashed),
             capabilities = capabilities
@@ -660,50 +670,12 @@ class FilesViewModel(
      */
     private val importScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val _folderConflict = MutableStateFlow<FolderConflict?>(null)
-    val folderConflict: StateFlow<FolderConflict?> = _folderConflict.asStateFlow()
-
     fun importAndUpload(uris: List<String>, target: String? = folderId) {
         if (uris.isEmpty()) return
         importScope.launch {
             val sources = uris.flatMap { uri -> fileImporter.expand(uri) }
-            val existing = fileRepository.folderNamesIn(target)
-            val clashes = sources
-                .mapNotNull { it.relativeFolder.substringBefore('/').takeIf(String::isNotEmpty) }
-                .distinct()
-                .filter { name -> existing.any { it.equals(name, ignoreCase = true) } }
-            if (clashes.isEmpty()) {
-                runImport(sources, target)
-                return@launch
-            }
-            val taken = existing.mapTo(mutableSetOf()) { it.lowercase() }
-            val renamed = clashes.associateWith { name ->
-                generateSequence(2) { it + 1 }
-                    .map { "$name ($it)" }
-                    .first { it.lowercase() !in taken }
-                    .also { taken += it.lowercase() }
-            }
-            _folderConflict.value = FolderConflict(clashes, renamed, sources, target)
+            runImport(sources, target)
         }
-    }
-
-    fun mergeIntoExistingFolders() {
-        val conflict = _folderConflict.getAndUpdate { null } ?: return
-        importScope.launch { runImport(conflict.sources, conflict.target) }
-    }
-
-    fun keepBothFolders() {
-        val conflict = _folderConflict.getAndUpdate { null } ?: return
-        val sources = conflict.sources.map { source ->
-            val top = source.relativeFolder.substringBefore('/')
-            val replacement = conflict.renamed[top] ?: return@map source
-            source.copy(relativeFolder = replacement + source.relativeFolder.removePrefix(top))
-        }
-        importScope.launch { runImport(sources, conflict.target) }
-    }
-
-    fun cancelFolderImport() {
-        _folderConflict.value = null
     }
 
     private val _fileConflict = MutableStateFlow<FileConflict?>(null)

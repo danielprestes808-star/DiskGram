@@ -9,6 +9,7 @@ import com.drdisagree.diskgram.core.common.AppResult
 import com.drdisagree.diskgram.core.crypto.CryptoKeys
 import com.drdisagree.diskgram.core.crypto.StreamCrypto
 import com.drdisagree.diskgram.core.crypto.WrappedKeyRepository
+import com.drdisagree.diskgram.core.files.AppStoragePaths
 import com.drdisagree.diskgram.core.files.FileImporter
 import com.drdisagree.diskgram.core.files.FileNameUtils
 import com.drdisagree.diskgram.core.files.Hashing
@@ -35,6 +36,7 @@ import com.drdisagree.diskgram.domain.model.BackupState
 import com.drdisagree.diskgram.domain.model.DriveFile
 import com.drdisagree.diskgram.domain.model.DriveFolder
 import com.drdisagree.diskgram.domain.model.FileCategory
+import com.drdisagree.diskgram.domain.model.FileOrigin
 import com.drdisagree.diskgram.domain.model.FileQuerySpec
 import com.drdisagree.diskgram.domain.model.FileSortField
 import com.drdisagree.diskgram.domain.model.GalleryDay
@@ -74,7 +76,8 @@ class FileRepositoryImpl(
     private val wrappedKeyRepository: WrappedKeyRepository,
     private val settingsRepository: SettingsRepository,
     private val fileImporter: FileImporter,
-    private val mediaMetadataExtractor: MediaMetadataExtractor
+    private val mediaMetadataExtractor: MediaMetadataExtractor,
+    private val storagePaths: AppStoragePaths
 ) : FileRepository {
 
     override suspend fun resolveImportFolder(relativePath: String, parentId: String?): String? =
@@ -197,10 +200,17 @@ class FileRepositoryImpl(
         showHidden: Boolean,
         showArchived: Boolean,
         sortField: FileSortField,
-        sortDirection: SortDirection
+        sortDirection: SortDirection,
+        origin: FileOrigin?
     ): Flow<List<DriveFolder>> =
         activeChannel.observe().flatMapLatest { chatId ->
-            folderDao.observeChildrenWithCountsScoped(parentId, chatId, showHidden, showArchived)
+            folderDao.observeChildrenWithCountsScoped(
+                parentId,
+                chatId,
+                showHidden,
+                showArchived,
+                origin?.name
+            )
                 .map { list -> list.map { it.toDomain() }.sortedBy(sortField, sortDirection) }
         }
 
@@ -435,7 +445,8 @@ class FileRepositoryImpl(
             modifiedAt = copy.modifiedAt,
             width = copy.width,
             height = copy.height,
-            durationMs = copy.durationMs
+            durationMs = copy.durationMs,
+            origin = copy.origin
         )
         val document = telegramClient.copyDocument(
             chatId = chatId,
@@ -601,7 +612,8 @@ class FileRepositoryImpl(
             backupState = BackupState.NONE,
             createdAt = capturedAt ?: source.lastModified().takeIf { it > 0 } ?: now,
             modifiedAt = source.lastModified().takeIf { it > 0 } ?: now,
-            addedAt = now
+            addedAt = now,
+            origin = storagePaths.fileOrigin
         )
         fileDao.upsert(entity)
         return AppResult.Success(entity.toDomain())

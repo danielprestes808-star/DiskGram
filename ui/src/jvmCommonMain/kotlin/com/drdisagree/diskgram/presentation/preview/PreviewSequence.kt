@@ -1,6 +1,7 @@
 package com.drdisagree.diskgram.presentation.preview
 
 import com.drdisagree.diskgram.domain.model.FileCategory
+import com.drdisagree.diskgram.domain.model.FileOrigin
 import com.drdisagree.diskgram.domain.model.FileSortField
 import com.drdisagree.diskgram.domain.model.SortDirection
 import com.drdisagree.diskgram.presentation.navigation.Route
@@ -9,6 +10,7 @@ import com.drdisagree.diskgram.presentation.navigation.Route
 data class PreviewSequence(
     val folderId: String? = null,
     val filterByFolder: Boolean = false,
+    val origin: FileOrigin? = null,
     val nameQuery: String? = null,
     val categories: List<FileCategory> = emptyList(),
     val favoritesOnly: Boolean = false,
@@ -23,6 +25,7 @@ data class PreviewSequence(
         fileId = fileId,
         folderId = folderId,
         filterByFolder = filterByFolder,
+        origin = origin,
         nameQuery = nameQuery,
         categories = categories.takeIf { it.isNotEmpty() }
             ?.joinToString(CATEGORY_SEPARATOR) { it.name },
