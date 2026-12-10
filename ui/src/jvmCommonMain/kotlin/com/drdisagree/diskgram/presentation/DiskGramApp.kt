@@ -20,6 +20,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
@@ -42,6 +44,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -105,9 +109,14 @@ import com.drdisagree.diskgram.presentation.navigation.LocalBottomBarHeight
 import com.drdisagree.diskgram.presentation.navigation.Route
 import com.drdisagree.diskgram.presentation.navigation.TopLevelDestination
 import com.drdisagree.diskgram.presentation.platform.LocalAppVersion
+import com.drdisagree.diskgram.presentation.platform.LocalPlatformCapabilities
 import com.drdisagree.diskgram.presentation.platform.LocalUrlOpener
 import com.drdisagree.diskgram.presentation.theme.DiskGramTheme
 import com.drdisagree.diskgram.presentation.theme.systemDarkTheme
+import com.drdisagree.diskgram.resources.Res
+import com.drdisagree.diskgram.resources.app_name
+import com.drdisagree.diskgram.resources.desktop_sidebar_footer
+import com.drdisagree.diskgram.resources.desktop_sidebar_tagline
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -258,7 +267,13 @@ private fun MainScaffold(
     val useRail = windowSizeClass.isWidthAtLeastBreakpoint(
         WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND
     )
-    val isTopLevel = TopLevelDestination.entries.any { destination ->
+    val desktopNavigation = LocalPlatformCapabilities.current.supportsStartWithComputer
+    val destinations = if (desktopNavigation) {
+        TopLevelDestination.desktopEntries
+    } else {
+        TopLevelDestination.mobileEntries
+    }
+    val isTopLevel = destinations.any { destination ->
         currentDestination.belongsTo(destination, useRail)
     }
 
@@ -311,7 +326,16 @@ private fun MainScaffold(
         onDestinationHandled()
     }
 
-    val showRail = useRail && isTopLevel
+    val showRail = useRail && (
+            isTopLevel ||
+                    (desktopNavigation &&
+                            currentDestination?.hasRoute(Route.Onboarding::class) == true)
+            )
+    val sidebarDestinations = if (currentDestination?.hasRoute(Route.Onboarding::class) == true) {
+        emptyList()
+    } else {
+        destinations
+    }
     Row(
         modifier = Modifier
             .fillMaxSize()
@@ -324,31 +348,58 @@ private fun MainScaffold(
             exit = shrinkHorizontally(railSizeSpec(), shrinkTowards = Alignment.Start) +
                     slideOutHorizontally(barSlideSpec()) { width -> -width }
         ) {
-            NavigationRail(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.enterFromSideOnly()
-            ) {
-                TopLevelDestination.entries.forEach { destination ->
-                    val selected =
-                        currentDestination.belongsTo(destination, useRail)
-                    NavigationRailItem(
-                        selected = selected,
-                        onClick = {
-                            if (currentDestination?.hasRoute(destination.route::class) != true) {
-                                val from = TopLevelDestination.entries.indexOfFirst {
-                                    currentDestination.belongsTo(it, useRail)
-                                }
-                                navigateTopLevel(navController, tabSwitch, from, destination)
+            if (desktopNavigation) {
+                DesktopSidebar(
+                    destinations = sidebarDestinations,
+                    selectedDestination = currentDestination,
+                    onNavigate = { destination ->
+                        if (currentDestination?.hasRoute(destination.route::class) != true) {
+                            val from = destinations.indexOfFirst {
+                                currentDestination.belongsTo(it, useRail)
                             }
-                        },
-                        icon = {
-                            Icon(
-                                if (selected) destination.selectedIcon else destination.icon,
-                                contentDescription = stringResource(destination.labelRes)
+                            navigateTopLevel(
+                                navController,
+                                tabSwitch,
+                                from,
+                                destination,
+                                destinations
                             )
-                        },
-                        label = { Text(stringResource(destination.labelRes)) }
-                    )
+                        }
+                    },
+                    modifier = Modifier.enterFromSideOnly()
+                )
+            } else {
+                NavigationRail(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.enterFromSideOnly()
+                ) {
+                    destinations.forEach { destination ->
+                        val selected = currentDestination.belongsTo(destination, useRail)
+                        NavigationRailItem(
+                            selected = selected,
+                            onClick = {
+                                if (currentDestination?.hasRoute(destination.route::class) != true) {
+                                    val from = destinations.indexOfFirst {
+                                        currentDestination.belongsTo(it, useRail)
+                                    }
+                                    navigateTopLevel(
+                                        navController,
+                                        tabSwitch,
+                                        from,
+                                        destination,
+                                        destinations
+                                    )
+                                }
+                            },
+                            icon = {
+                                Icon(
+                                    if (selected) destination.selectedIcon else destination.icon,
+                                    contentDescription = stringResource(destination.labelRes)
+                                )
+                            },
+                            label = { Text(stringResource(destination.labelRes)) }
+                        )
+                    }
                 }
             }
         }
@@ -382,7 +433,7 @@ private fun MainScaffold(
             }
             if (!useRail) {
                 var navSlots by remember { mutableStateOf(emptyMap<Int, DpRect>()) }
-                val topLevelIndex = TopLevelDestination.entries.indexOfFirst { destination ->
+                val topLevelIndex = destinations.indexOfFirst { destination ->
                     currentDestination.belongsTo(destination, useRail)
                 }
                 var selectedNavIndex by remember { mutableIntStateOf(0) }
@@ -399,9 +450,16 @@ private fun MainScaffold(
                 ) {
                     FloatingNavigationBar(
                         backdrop = navBackdrop,
+                        destinations = destinations,
                         selectedIndex = selectedNavIndex,
                         onNavigate = {
-                            navigateTopLevel(navController, tabSwitch, selectedNavIndex, it)
+                            navigateTopLevel(
+                                navController,
+                                tabSwitch,
+                                selectedNavIndex,
+                                it,
+                                destinations
+                            )
                         },
                         slots = navSlots,
                         onSlotMeasured = { index, slot ->
@@ -415,6 +473,100 @@ private fun MainScaffold(
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
+    }
+}
+
+@Composable
+private fun DesktopSidebar(
+    destinations: List<TopLevelDestination>,
+    selectedDestination: NavDestination?,
+    onNavigate: (TopLevelDestination) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .width(236.dp)
+            .fillMaxHeight()
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(horizontal = 12.dp, vertical = 16.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Cloud,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Column(Modifier.padding(start = 10.dp)) {
+                Text(
+                    text = stringResource(Res.string.app_name),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    text = stringResource(Res.string.desktop_sidebar_tagline),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        destinations.forEach { destination ->
+            val selected = selectedDestination.belongsTo(destination, rail = true)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        if (selected) MaterialTheme.colorScheme.secondaryContainer
+                        else MaterialTheme.colorScheme.surfaceContainer
+                    )
+                    .selectable(
+                        selected = selected,
+                        role = Role.Tab,
+                        onClick = { if (!selected) onNavigate(destination) }
+                    )
+                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = if (selected) destination.selectedIcon else destination.icon,
+                    contentDescription = null,
+                    tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = stringResource(destination.labelRes),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 12.dp)
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = stringResource(Res.string.desktop_sidebar_footer),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 12.dp)
+        )
     }
 }
 
@@ -436,13 +588,12 @@ private fun NoticeHost(bottomInset: Dp, modifier: Modifier = Modifier) {
 @Composable
 private fun FloatingNavigationBar(
     backdrop: GlassBackdrop?,
+    destinations: List<TopLevelDestination>,
     selectedIndex: Int,
     onNavigate: (TopLevelDestination) -> Unit,
     slots: Map<Int, DpRect>,
     onSlotMeasured: (Int, DpRect) -> Unit
 ) {
-    val entries = TopLevelDestination.entries
-
     val density = LocalDensity.current
     val selectedSlot = slots[selectedIndex]
 
@@ -490,7 +641,7 @@ private fun FloatingNavigationBar(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                entries.forEachIndexed { index, destination ->
+                destinations.forEachIndexed { index, destination ->
                     NavigationPillItem(
                         destination = destination,
                         selected = index == selectedIndex,
@@ -608,7 +759,7 @@ private fun NavDestination?.belongsTo(destination: TopLevelDestination, rail: Bo
     if (hasRoute(destination.route::class)) return true
     return when (destination) {
         TopLevelDestination.GALLERY -> hasRoute(Route.GalleryAlbum::class)
-        TopLevelDestination.SETTINGS -> rail && (
+        TopLevelDestination.SETTINGS, TopLevelDestination.OPTIONS -> rail && (
                 hasRoute(Route.SettingsSection::class) ||
                         hasRoute(Route.Channels::class) ||
                         hasRoute(Route.Exclusions::class) ||
@@ -623,10 +774,11 @@ private fun navigateTopLevel(
     navController: NavHostController,
     tabSwitch: TabSwitch,
     from: Int,
-    destination: TopLevelDestination
+    destination: TopLevelDestination,
+    destinations: List<TopLevelDestination>
 ) {
     if (!navController.isReadyForNavigation) return
-    tabSwitch.begin(from, destination.ordinal)
+    tabSwitch.begin(from, destinations.indexOf(destination))
     while (navController.previousBackStackEntry?.destination?.hasRoute(Route.Home::class) == false) {
         if (!navController.popBackStack()) break
     }

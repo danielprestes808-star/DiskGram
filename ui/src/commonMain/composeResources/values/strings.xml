@@ -73,7 +73,12 @@
     <string name="nav_files">Files</string>
     <string name="nav_gallery">Gallery</string>
     <string name="nav_home">Home</string>
-    <string name="nav_settings">Settings</string>
+    <string name="nav_unit">Unit</string>
+    <string name="nav_sync">Sync</string>
+    <string name="nav_options">Options</string>
+    <string name="nav_log">Log</string>
+    <string name="desktop_sidebar_tagline">Your Telegram storage</string>
+    <string name="desktop_sidebar_footer">Files, transfers, and settings</string>
 
     <!-- Shared labels and dialogs -->
     <string name="common_loading">Loading</string>
