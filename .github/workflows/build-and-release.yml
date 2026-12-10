@@ -1,0 +1,50 @@
+name: Build and Release
+
+on:
+  push:
+    branches:
+      - master
+      - main
+  pull_request:
+    branches:
+      - master
+      - main
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14'
+
+      - name: Grant execute permission for gradlew
+        if: matrix.os != 'windows'
+        run: chmod +x gradlew
+
+      - name: Build project
+        run: ./gradlew assembleDesktop compileKotlinDesktop --no-configuration-cache
+
+      - name: Package application
+        run: ./gradlew packageDistributionForCurrentOS --no-configuration-cache
+
+      - name: Create release
+        if: github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            desktop/build/compose/binaries/main/**/*
+          generate_release_notes: true
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
