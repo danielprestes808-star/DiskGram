@@ -102,7 +102,8 @@ object NavigationTransitions {
             current.hasRoute(Route.Home::class) ||
                     current.hasRoute(Route.Gallery::class) ||
                     current.hasRoute(Route.Settings::class) ||
-                    current.hasRoute(Route.Transfers::class) -> true
+                    current.hasRoute(Route.Transfers::class) ||
+                    current.hasRoute(Route.Channels::class) -> true
 
             current.hasRoute(Route.Files::class) -> toRoute<Route.Files>().folderId == null
             else -> false

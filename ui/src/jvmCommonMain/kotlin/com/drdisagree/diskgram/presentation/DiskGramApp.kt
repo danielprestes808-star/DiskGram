@@ -41,17 +41,23 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -62,10 +68,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -87,10 +95,15 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.window.core.layout.WindowSizeClass
 import com.drdisagree.diskgram.core.common.NotificationDestinations
+import com.drdisagree.diskgram.core.common.AppResult
 import com.drdisagree.diskgram.core.files.PendingShare
 import com.drdisagree.diskgram.domain.model.AppLanguage
 import com.drdisagree.diskgram.domain.model.AppTheme
+import com.drdisagree.diskgram.domain.model.DriveChannel
+import com.drdisagree.diskgram.domain.repository.ChannelRepository
 import com.drdisagree.diskgram.presentation.applock.LockScreen
+import com.drdisagree.diskgram.presentation.common.UiText
+import com.drdisagree.diskgram.presentation.common.toUiText
 import com.drdisagree.diskgram.presentation.components.LocalCompactLayout
 import com.drdisagree.diskgram.presentation.components.glass.GlassBackdrop
 import com.drdisagree.diskgram.presentation.components.glass.GlassStyles
@@ -117,9 +130,13 @@ import com.drdisagree.diskgram.resources.Res
 import com.drdisagree.diskgram.resources.app_name
 import com.drdisagree.diskgram.resources.desktop_sidebar_footer
 import com.drdisagree.diskgram.resources.desktop_sidebar_tagline
+import com.drdisagree.diskgram.resources.home_switched_drive
+import com.drdisagree.diskgram.resources.sidebar_manage_channels
+import com.drdisagree.diskgram.resources.sidebar_no_channels
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -273,6 +290,12 @@ private fun MainScaffold(
     } else {
         TopLevelDestination.mobileEntries
     }
+    val channelRepository = koinInject<ChannelRepository>()
+    val channelsFlow = remember(channelRepository) { channelRepository.observeChannels() }
+    val channels by channelsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    val notices = koinInject<UserNotices>()
+    val coroutineScope = rememberCoroutineScope()
+    var switchingChannelId by remember { mutableStateOf<Long?>(null) }
     val isTopLevel = destinations.any { destination ->
         currentDestination.belongsTo(destination, useRail)
     }
@@ -364,6 +387,54 @@ private fun MainScaffold(
                                 destination,
                                 destinations
                             )
+                        }
+                    },
+                    channels = channels,
+                    switchingChannelId = switchingChannelId,
+                    onSelectChannel = { channel ->
+                        if (switchingChannelId == null) {
+                            switchingChannelId = channel.chatId
+                            coroutineScope.launch {
+                                try {
+                                    if (channel.isActive) {
+                                        val from = destinations.indexOfFirst {
+                                            currentDestination.belongsTo(it, useRail)
+                                        }
+                                        navigateTopLevel(
+                                            navController,
+                                            tabSwitch,
+                                            from,
+                                            TopLevelDestination.SYNC,
+                                            destinations
+                                        )
+                                    } else {
+                                        when (val result = channelRepository.switchTo(channel.chatId)) {
+                                            is AppResult.Success -> {
+                                                notices.post(
+                                                    UiText.Resource(
+                                                        Res.string.home_switched_drive,
+                                                        channel.displayName
+                                                    )
+                                                )
+                                                val from = destinations.indexOfFirst {
+                                                    currentDestination.belongsTo(it, useRail)
+                                                }
+                                                navigateTopLevel(
+                                                    navController,
+                                                    tabSwitch,
+                                                    from,
+                                                    TopLevelDestination.SYNC,
+                                                    destinations
+                                                )
+                                            }
+
+                                            is AppResult.Failure -> notices.post(result.error.toUiText())
+                                        }
+                                    }
+                                } finally {
+                                    switchingChannelId = null
+                                }
+                            }
                         }
                     },
                     modifier = Modifier.enterFromSideOnly()
@@ -480,9 +551,13 @@ private fun MainScaffold(
 private fun DesktopSidebar(
     destinations: List<TopLevelDestination>,
     selectedDestination: NavDestination?,
+    channels: List<DriveChannel>,
+    switchingChannelId: Long?,
     onNavigate: (TopLevelDestination) -> Unit,
+    onSelectChannel: (DriveChannel) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var channelsExpanded by remember { mutableStateOf(true) }
     Column(
         modifier = modifier
             .width(236.dp)
@@ -523,42 +598,91 @@ private fun DesktopSidebar(
             }
         }
         Spacer(Modifier.height(20.dp))
-        destinations.forEach { destination ->
-            val selected = selectedDestination.belongsTo(destination, rail = true)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        if (selected) MaterialTheme.colorScheme.secondaryContainer
-                        else MaterialTheme.colorScheme.surfaceContainer
-                    )
-                    .selectable(
-                        selected = selected,
-                        role = Role.Tab,
-                        onClick = { if (!selected) onNavigate(destination) }
-                    )
-                    .padding(horizontal = 12.dp, vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = if (selected) destination.selectedIcon else destination.icon,
-                    contentDescription = null,
-                    tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
-                Text(
-                    text = stringResource(destination.labelRes),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 12.dp)
-                )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+        ) {
+            destinations
+                .filter { it != TopLevelDestination.LOG && it != TopLevelDestination.OPTIONS }
+                .forEach { destination ->
+                    if (destination == TopLevelDestination.CHANNELS) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            SidebarDestinationItem(
+                                destination = destination,
+                                selected = selectedDestination.belongsTo(destination, rail = true),
+                                onClick = { onNavigate(destination) },
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = { channelsExpanded = !channelsExpanded },
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (channelsExpanded) {
+                                        Icons.Filled.ExpandLess
+                                    } else {
+                                        Icons.Filled.ExpandMore
+                                    },
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        AnimatedVisibility(visible = channelsExpanded) {
+                            Column {
+                                if (channels.isEmpty()) {
+                                    Text(
+                                        text = stringResource(Res.string.sidebar_no_channels),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(
+                                            start = 40.dp,
+                                            top = 4.dp,
+                                            end = 8.dp
+                                        )
+                                    )
+                                } else {
+                                    channels.forEach { channel ->
+                                        SidebarChannelItem(
+                                            channel = channel,
+                                            switching = switchingChannelId != null,
+                                            onClick = { onSelectChannel(channel) }
+                                        )
+                                    }
+                                }
+                                TextButton(
+                                    onClick = { onNavigate(TopLevelDestination.CHANNELS) },
+                                    modifier = Modifier.padding(start = 28.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.sidebar_manage_channels),
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        SidebarDestinationItem(
+                            destination = destination,
+                            selected = selectedDestination.belongsTo(destination, rail = true),
+                            onClick = { onNavigate(destination) }
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(16.dp))
+            destinations
+                .filter { it == TopLevelDestination.LOG || it == TopLevelDestination.OPTIONS }
+                .forEach { destination ->
+                    SidebarDestinationItem(
+                        destination = destination,
+                        selected = selectedDestination.belongsTo(destination, rail = true),
+                        onClick = { onNavigate(destination) }
+                    )
+                    Spacer(Modifier.height(4.dp))
+                }
         }
-        Spacer(Modifier.weight(1f))
         Text(
             text = stringResource(Res.string.desktop_sidebar_footer),
             style = MaterialTheme.typography.bodySmall,
@@ -566,6 +690,95 @@ private fun DesktopSidebar(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 4.dp, vertical = 12.dp)
+        )
+    }
+}
+
+@Composable
+private fun SidebarDestinationItem(
+    destination: TopLevelDestination,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                if (selected) MaterialTheme.colorScheme.primaryContainer
+                else Color.Transparent
+            )
+            .selectable(
+                selected = selected,
+                role = Role.Tab,
+                onClick = { if (!selected) onClick() }
+            )
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = if (selected) destination.selectedIcon else destination.icon,
+            contentDescription = null,
+            tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp)
+        )
+        Text(
+            text = stringResource(destination.labelRes),
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 12.dp)
+        )
+    }
+}
+
+@Composable
+private fun SidebarChannelItem(
+    channel: DriveChannel,
+    switching: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 26.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(
+                if (channel.isActive) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
+                } else {
+                    Color.Transparent
+                }
+            )
+            .clickable(
+                enabled = !switching,
+                role = Role.Button,
+                onClick = onClick
+            )
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(
+                    if (channel.isActive) MaterialTheme.colorScheme.secondary
+                    else MaterialTheme.colorScheme.outline
+                )
+        )
+        Text(
+            text = channel.displayName,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (channel.isActive) MaterialTheme.colorScheme.onPrimaryContainer
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 9.dp)
         )
     }
 }
@@ -761,7 +974,6 @@ private fun NavDestination?.belongsTo(destination: TopLevelDestination, rail: Bo
         TopLevelDestination.GALLERY -> hasRoute(Route.GalleryAlbum::class)
         TopLevelDestination.SETTINGS, TopLevelDestination.OPTIONS -> rail && (
                 hasRoute(Route.SettingsSection::class) ||
-                        hasRoute(Route.Channels::class) ||
                         hasRoute(Route.Exclusions::class) ||
                         hasRoute(Route.Proxy::class)
                 )

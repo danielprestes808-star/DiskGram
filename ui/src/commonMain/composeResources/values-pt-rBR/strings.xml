@@ -75,8 +75,11 @@
     <string name="nav_home">Início</string>
     <string name="nav_unit">Unidade</string>
     <string name="nav_sync">Sincronizar</string>
+    <string name="nav_synced_channels">Canais sincronizados</string>
     <string name="nav_options">Opções</string>
     <string name="nav_log">Registro</string>
+    <string name="sidebar_no_channels">Nenhum canal sincronizado</string>
+    <string name="sidebar_manage_channels">Gerenciar canais</string>
     <string name="desktop_sidebar_tagline">Seu espaço no Telegram</string>
     <string name="desktop_sidebar_footer">Arquivos, transferências e configurações</string>
 

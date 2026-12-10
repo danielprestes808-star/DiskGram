@@ -377,6 +377,7 @@ private fun AccountSection(
     onLogout: () -> Unit
 ) {
     val indexedSoFar by viewModel.indexedSoFar.collectAsStateWithLifecycle()
+    val showChannelShortcut = !LocalPlatformCapabilities.current.supportsStartWithComputer
 
     SettingsGroup {
         add {
@@ -419,7 +420,7 @@ private fun AccountSection(
                 } else null
             )
         }
-        add {
+        add(visible = showChannelShortcut) {
             SettingsClickRow(
                 title = stringResource(Res.string.common_storage_channels),
                 subtitle = stringResource(Res.string.settings_switch_drives_create_another),

@@ -75,8 +75,11 @@
     <string name="nav_home">Home</string>
     <string name="nav_unit">Unit</string>
     <string name="nav_sync">Sync</string>
+    <string name="nav_synced_channels">Synced channels</string>
     <string name="nav_options">Options</string>
     <string name="nav_log">Log</string>
+    <string name="sidebar_no_channels">No synced channels</string>
+    <string name="sidebar_manage_channels">Manage channels</string>
     <string name="desktop_sidebar_tagline">Your Telegram storage</string>
     <string name="desktop_sidebar_footer">Files, transfers, and settings</string>
 
