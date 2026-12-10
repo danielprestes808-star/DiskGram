@@ -134,6 +134,24 @@ class ChannelRepositoryImpl(
     override suspend fun listPossibleDiscos(): List<StorageChannel> =
         telegramClient.listPossibleDiscos()
 
+    override suspend fun adoptDrive(disco: StorageChannel): AppResult<Unit> = runTelegram {
+        val now = System.currentTimeMillis()
+        if (channelDao.byId(disco.chatId) == null) {
+            channelDao.upsert(
+                StorageChannelEntity(
+                    chatId = disco.chatId,
+                    title = disco.title,
+                    addedAt = now,
+                    lastOpenedAt = 0
+                )
+            )
+        }
+        seedDefaultsOnce(disco.chatId)
+        channelOwnership.claimUnowned(disco.chatId)
+        SafeLog.d(TAG, "Adopted existing supergroup #${disco.chatId} as a drive")
+        AppResult.Success(Unit)
+    }
+
     override suspend fun pruneDeleted(): AppResult<Int> = runTelegram {
         var removed = 0
         for (channel in channelDao.all()) {

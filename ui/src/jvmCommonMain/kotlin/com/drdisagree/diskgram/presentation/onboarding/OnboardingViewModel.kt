@@ -301,19 +301,9 @@ class OnboardingViewModel(
             return
         }
 
-        val channels = refreshed.getOrNull().orEmpty()
-        if (channels.isNotEmpty()) {
-            _uiState.update {
-                it.copy(
-                    step = OnboardingStep.CHANNEL_SELECT,
-                    channels = channels,
-                    selectedChatId = channels.firstOrNull { channel -> channel.isActive }?.chatId
-                        ?: channels.firstOrNull()?.chatId
-                )
-            }
-        } else {
-            showDiscSelection()
-        }
+        // The user picks an existing supergroup or creates a new drive, even when the
+        // account already holds drives — never auto-select.
+        showDiscSelection()
     }
 
     private suspend fun showDiscSelection() {
@@ -334,14 +324,9 @@ class OnboardingViewModel(
             when (val result = channelRepository.create(label)) {
                 is AppResult.Success -> {
                     val channel = result.value
-                    _uiState.update {
-                        it.copy(
-                            step = OnboardingStep.CHANNEL_SELECT,
-                            channels = listOf(channel),
-                            selectedChatId = channel.chatId,
-                            working = false
-                        )
-                    }
+                    channelRepository.switchTo(channel.chatId, index = false)
+                    _uiState.update { it.copy(working = false, error = null) }
+                    advancePastChannel()
                 }
                 is AppResult.Failure -> {
                     _uiState.update {
@@ -352,20 +337,19 @@ class OnboardingViewModel(
         }
     }
 
-    fun connectToDisc(chatId: Long) {
+    fun connectToDisc(disco: StorageChannel) {
         _uiState.update { it.copy(working = true, error = null) }
         viewModelScope.launch {
-            channelRepository.switchTo(chatId, index = false)
-            val refreshed = channelRepository.refresh()
-            val channels = refreshed.getOrNull().orEmpty()
-            _uiState.update {
-                it.copy(
-                    step = OnboardingStep.CHANNEL_SELECT,
-                    channels = channels,
-                    selectedChatId = chatId,
-                    working = false
-                )
+            when (val adopted = channelRepository.adoptDrive(disco)) {
+                is AppResult.Failure -> {
+                    _uiState.update { it.copy(working = false, error = adopted.error.toUiText()) }
+                    return@launch
+                }
+                is AppResult.Success -> Unit
             }
+            channelRepository.switchTo(disco.chatId, index = false)
+            _uiState.update { it.copy(working = false, error = null) }
+            advancePastChannel()
         }
     }
 

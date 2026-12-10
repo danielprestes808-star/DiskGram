@@ -353,7 +353,6 @@ fun OnboardingScreen(
                                     justCreated = state.channelCreated,
                                     working = state.working,
                                     error = state.error,
-                                    onCreateNew = viewModel::createNewDisc,
                                     onSelect = viewModel::selectChannel,
                                     onRetry = viewModel::retryDriveSetup,
                                     onContinue = viewModel::confirmChannel
@@ -444,7 +443,6 @@ private fun ChannelSelectStep(
     justCreated: Boolean,
     working: Boolean,
     error: UiText?,
-    onCreateNew: (String) -> Unit,
     onSelect: (Long) -> Unit,
     onRetry: () -> Unit,
     onContinue: () -> Unit
@@ -528,11 +526,6 @@ private fun ChannelSelectStep(
             )
             return@OnboardingPage
         }
-        if (!justCreated) {
-            Spacer(Modifier.height(16.dp))
-            CreateNewDriveCard(onCreate = onCreateNew, working = working)
-            Spacer(Modifier.height(16.dp))
-        }
         BigButton(
             label = stringResource(
                 if (working) Res.string.onboarding_opening else Res.string.onboarding_continue
@@ -549,7 +542,7 @@ private fun ChannelSelectStep(
 private fun DiscSelectionStep(
     possibleDiscos: List<StorageChannel>,
     onCreateNew: (String) -> Unit,
-    onConnect: (Long) -> Unit,
+    onConnect: (StorageChannel) -> Unit,
     onSelect: (StorageChannel) -> Unit,
     working: Boolean
 ) {
@@ -603,7 +596,7 @@ private fun DiscSelectionStep(
         if (possibleDiscos.isNotEmpty()) {
             BigButton(
                 label = stringResource(Res.string.onboarding_continue),
-                onClick = { selectedDisco?.let { disco -> onConnect(disco.chatId) } },
+                onClick = { selectedDisco?.let { disco -> onConnect(disco) } },
                 enabled = selectedDisco != null && !working,
                 loading = working
             )

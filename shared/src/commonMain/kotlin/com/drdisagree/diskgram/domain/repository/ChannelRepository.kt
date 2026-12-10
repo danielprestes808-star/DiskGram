@@ -19,6 +19,12 @@ interface ChannelRepository {
     /** Lists existing supergroups that can be used as media storage drives. */
     suspend fun listPossibleDiscos(): List<StorageChannel>
 
+    /**
+     * Registers an existing supergroup chosen by the user as a drive so it can be opened.
+     * Idempotent: a chat already known to the local store is left untouched.
+     */
+    suspend fun adoptDrive(disco: StorageChannel): AppResult<Unit>
+
     suspend fun pruneDeleted(): AppResult<Int>
 
     suspend fun create(label: String): AppResult<DriveChannel>
