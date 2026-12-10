@@ -805,8 +805,19 @@ class TdLibTelegramClient(
         val knownIds = known.map { it.chatId }.toSet()
 
         val candidates = LinkedHashSet<Long>()
-        runCatching { send(TdApi.SearchChatsOnServer(STORAGE_CHAT_TITLE, CHAT_SEARCH_LIMIT)) }
-            .getOrNull()?.chatIds?.forEach { candidates.add(it) }
+        val serverSearch = try {
+            withTimeoutOrNull(DRIVE_SEARCH_TIMEOUT_MS.milliseconds) {
+                send(TdApi.SearchChatsOnServer(STORAGE_CHAT_TITLE, CHAT_SEARCH_LIMIT))
+            }
+        } catch (e: TelegramException) {
+            SafeLog.w(TAG, "Drive title search failed; scanning account chats: ${e.message}")
+            null
+        }
+        if (serverSearch == null) {
+            SafeLog.w(TAG, "Drive title search unavailable; scanning account chats")
+        } else {
+            serverSearch.chatIds.forEach { candidates.add(it) }
+        }
         for (chatList in listOf(TdApi.ChatListMain(), TdApi.ChatListArchive())) {
             loadEveryChat(chatList)
             runCatching { send(TdApi.GetChats(chatList, CHAT_LIST_LIMIT)) }
@@ -1442,6 +1453,7 @@ class TdLibTelegramClient(
         private const val STREAM_PRIORITY = 32
         private const val AUTH_WAIT_MS = 30_000L
         private const val CHAT_SEARCH_LIMIT = 50
+        private const val DRIVE_SEARCH_TIMEOUT_MS = 5_000L
         private const val CHAT_LIST_SETTLE_MS = 150L
         private const val CHAT_LIST_PAGE = 100
         private const val CHAT_LIST_LIMIT = 1_000

@@ -623,6 +623,8 @@
     <string name="channels_no_drives_yet">No drives yet</string>
     <string name="channels_open_drive">Open drive</string>
     <string name="channels_opening_drive">Opening drive</string>
+    <string name="channels_refresh_failed">Couldn’t load drives</string>
+    <string name="channels_refresh_failed_hint">Check your connection to Telegram and try again.</string>
     <string name="channels_removed_missing">Removed %1$d drive whose channel no longer exists</string>
     <string name="channels_rename_drive">Rename drive</string>
     <string name="channels_renames_channel_telegram_well">Renames the channel in Telegram as well.</string>

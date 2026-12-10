@@ -32,6 +32,9 @@ class ChannelsViewModel(
     val channels: StateFlow<List<DriveChannel>> = channelRepository.observeChannels()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val _refreshFailed = MutableStateFlow(false)
+    val refreshFailed: StateFlow<Boolean> = _refreshFailed.asStateFlow()
+
     private val _working = MutableStateFlow<UiText?>(null)
     val working: StateFlow<UiText?> = _working.asStateFlow()
 
@@ -43,13 +46,14 @@ class ChannelsViewModel(
     }
 
     fun refresh() = run(UiText.Resource(Res.string.channels_looking_for_drives)) {
+        _refreshFailed.value = false
         val pruned = channelRepository.pruneDeleted()
         if (pruned is AppResult.Success && pruned.value > 0) {
             _messages.tryEmit(
                 UiText.Resource(Res.string.channels_removed_missing, pruned.value)
             )
         }
-        channelRepository.refresh()
+        channelRepository.refresh().also { _refreshFailed.value = it is AppResult.Failure }
     }
 
     fun create(label: String) = run(UiText.Resource(Res.string.channels_creating_drive)) {

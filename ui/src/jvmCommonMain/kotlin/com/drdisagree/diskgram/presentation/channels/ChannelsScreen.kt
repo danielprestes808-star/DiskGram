@@ -110,11 +110,14 @@ import com.drdisagree.diskgram.resources.channels_new_drive
 import com.drdisagree.diskgram.resources.channels_no_drives_yet
 import com.drdisagree.diskgram.resources.channels_open_drive
 import com.drdisagree.diskgram.resources.channels_rename_drive
+import com.drdisagree.diskgram.resources.channels_refresh_failed
+import com.drdisagree.diskgram.resources.channels_refresh_failed_hint
 import com.drdisagree.diskgram.resources.channels_renames_channel_telegram_well
 import com.drdisagree.diskgram.resources.common_back
 import com.drdisagree.diskgram.resources.common_cancel
 import com.drdisagree.diskgram.resources.common_create
 import com.drdisagree.diskgram.resources.common_delete_forever
+import com.drdisagree.diskgram.resources.common_retry
 import com.drdisagree.diskgram.resources.common_rename
 import com.drdisagree.diskgram.resources.common_storage_channels
 import com.drdisagree.diskgram.resources.error_image_unreadable
@@ -130,6 +133,7 @@ fun ChannelsScreen(
 ) {
     val channels by viewModel.channels.collectAsStateWithLifecycle()
     val working by viewModel.working.collectAsStateWithLifecycle()
+    val refreshFailed by viewModel.refreshFailed.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
     var backupPicker by remember { mutableStateOf(false) }
@@ -263,12 +267,23 @@ fun ChannelsScreen(
         }
     ) { padding ->
         if (channels.isEmpty()) {
-            EmptyState(
-                icon = Icons.Filled.CloudQueue,
-                title = stringResource(Res.string.channels_no_drives_yet),
-                description = stringResource(Res.string.channels_create_one_diskgram_store),
-                modifier = Modifier.padding(padding)
-            )
+            if (refreshFailed) {
+                EmptyState(
+                    icon = Icons.Filled.CloudQueue,
+                    title = stringResource(Res.string.channels_refresh_failed),
+                    description = stringResource(Res.string.channels_refresh_failed_hint),
+                    modifier = Modifier.padding(padding),
+                    actionLabel = stringResource(Res.string.common_retry),
+                    onAction = viewModel::refresh
+                )
+            } else {
+                EmptyState(
+                    icon = Icons.Filled.CloudQueue,
+                    title = stringResource(Res.string.channels_no_drives_yet),
+                    description = stringResource(Res.string.channels_create_one_diskgram_store),
+                    modifier = Modifier.padding(padding)
+                )
+            }
             return@GlassScaffold
         }
 
