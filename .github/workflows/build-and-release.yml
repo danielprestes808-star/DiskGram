@@ -24,26 +24,41 @@ jobs:
           java-version: '17'
 
       - name: Setup Gradle
-        uses: actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.14'
+          cache-read-only: false
 
-      - name: Grant execute permission for gradlew
-        if: matrix.os != 'windows'
-        run: chmod +x gradlew
+      - name: Build installer and portable app
+        run: ./gradlew :desktop:packageMsi --no-configuration-cache
 
-      - name: Build project
-        run: ./gradlew assembleDesktop compileKotlinDesktop --no-configuration-cache
+      - name: Prepare release assets
+        run: |
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          Get-ChildItem -Path "desktop/build/compose/binaries/main" -Recurse -Filter "*.msi" | ForEach-Object {
+            Copy-Item $_.FullName "release-assets/$($_.Name)"
+          }
+          Compress-Archive -Path "desktop/build/compose/binaries/main/app/DiskGram" -DestinationPath "release-assets/DiskGram-portable-windows-x64.zip"
+          if (-not (Get-ChildItem release-assets -Filter "*.msi")) {
+            Write-Error "No .msi installer found in desktop/build/compose/binaries/main"
+            exit 1
+          }
+          Get-ChildItem release-assets
+        shell: pwsh
 
-      - name: Package application
-        run: ./gradlew packageDistributionForCurrentOS --no-configuration-cache
+      - name: Upload release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: diskgram-windows
+          path: release-assets/*
+          if-no-files-found: error
 
       - name: Create release
         if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            desktop/build/compose/binaries/main/**/*
+            release-assets/*.msi
+            release-assets/DiskGram-portable-windows-x64.zip
           generate_release_notes: true
           prerelease: false
         env:
