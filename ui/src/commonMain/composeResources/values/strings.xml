@@ -252,7 +252,7 @@
     <string name="onboarding_single_drive_desc">Files back up to this private channel on your account. You can add more drives later in Settings.</string>
 
     <!-- Onboarding: backup setup -->
-    <string name="onboarding_choose_what_back_change">Choose what to back up. You can change this anytime in Settings.</string>
+    <string name="onboarding_choose_what_back_change">Choose the local folders to back up. Matching Telegram topics are reused. DiskGram enables topics in your selected supergroup if needed and creates the missing ones.</string>
     <string name="onboarding_section_behavior">Behavior</string>
     <string name="onboarding_section_folders">Folders</string>
     <string name="onboarding_toggle_auto_backup">Automatic backup</string>
@@ -1076,4 +1076,10 @@
         <item>Rainbow</item>
         <item>Fruit salad</item>
     </string-array>
+    <string name="onboarding_choose_supergroup">Choose a supergroup</string>
+    <string name="onboarding_supergroup_desc">Select a private supergroup you own to store your files, or create one below.</string>
+    <string name="onboarding_new_supergroup">Create supergroup</string>
+    <string name="onboarding_new_supergroup_hint">Enter a name and confirm to create a private supergroup on Telegram.</string>
+    <string name="onboarding_supergroup_name">Supergroup name</string>
+    <string name="onboarding_no_supergroups">No eligible supergroups found.</string>
 </resources>

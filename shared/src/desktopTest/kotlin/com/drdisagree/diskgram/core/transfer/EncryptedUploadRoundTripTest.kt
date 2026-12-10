@@ -282,6 +282,7 @@ class EncryptedUploadRoundTripTest {
             telegramClient = telegram,
             transferDao = database.transferDao(),
             fileDao = database.fileDao(),
+            folderDao = database.folderDao(),
             backupDao = database.backupDao(),
             manifestCodec = codec,
             folderPathResolver = FolderPathResolver(

@@ -134,7 +134,7 @@ class TransferExecutor(
                     settingsRepository.update { it.copy(storageChatId = resolved) }
                 }
             }
-        val topicId = entity.folderId?.let { folderDao.byId(it)?.topicId }
+        val topicId = entity.folderId?.let { folderDao.nearestTopic(it) }
 
         val encrypt = prefs.encryptFiles && prefs.keyBackupCreated
         val uploadSize = sourceFile.length()

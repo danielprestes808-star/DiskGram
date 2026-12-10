@@ -69,6 +69,11 @@ class DiskGramApplication : Application(), SingletonImageLoader.Factory {
             workManagerFactory()
             modules(appModules)
         }
+        val channelBackups: com.drdisagree.diskgram.data.repository.ChannelBackups by inject()
+        channelBackups.start(applicationScope, poll = false)
+        applicationScope.launch {
+            channelBackups.hasSelections.collect { com.drdisagree.diskgram.core.transfer.ChannelBackupWorker.schedule(this@DiskGramApplication, it) }
+        }
         appNotifications.createChannels()
         mediaStoreWatcher.start()
         proxyFailover.start(applicationScope)

@@ -34,9 +34,15 @@ class FolderMerger(
                 .filter { it.size > 1 }
             if (groups.isEmpty()) return merged
             val now = System.currentTimeMillis()
+            val before = merged
             for (group in groups) {
                 val ordered = group.sortedWith(compareBy<FolderEntity>({ it.createdAt }, { it.id }))
                 val survivor = ordered.first()
+                val topicIds = ordered.mapNotNull { it.topicId }.distinct()
+                if (topicIds.size > 1) continue
+                if (survivor.topicId == null && topicIds.isNotEmpty()) {
+                    folderDao.setTopicId(survivor.id, topicIds.single())
+                }
                 ordered.drop(1).forEach { loser ->
                     fileDao.moveAllBetweenFolders(loser.id, survivor.id)
                     fileDao.retargetTrashedBetweenFolders(loser.id, survivor.id)
@@ -48,6 +54,7 @@ class FolderMerger(
                     merged++
                 }
             }
+            if (merged == before) return merged
             folderDao.markPendingPublish()
         }
         return merged

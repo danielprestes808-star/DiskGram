@@ -2,7 +2,6 @@ package com.drdisagree.diskgram.presentation.onboarding
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.drdisagree.diskgram.core.common.AppError
 import com.drdisagree.diskgram.core.common.AppResult
 import com.drdisagree.diskgram.core.telegram.CodeDeliveryChannel
 import com.drdisagree.diskgram.core.telegram.StorageChannel
@@ -127,8 +126,8 @@ class OnboardingViewModel(
                         )
                     ) {
                         if (!platformCapabilities.requiresPermissions) {
-                            viewModelScope.launch { loadOrCreateDrive() }
-                            current.copy(working = true, error = null)
+                            viewModelScope.launch { loadDriveChoices() }
+                            current.copy(step = OnboardingStep.DISC_SELECTION, working = true, error = null)
                         } else {
                             current.copy(
                                 step = OnboardingStep.PERMISSIONS,
@@ -279,115 +278,73 @@ class OnboardingViewModel(
         runAction { telegramAuthRepository.resendCode() }
     }
 
-    /**
-     * The drive is always shown first, so the user sees where files will live; an account with none
-     * gets one.
-     */
     fun onPermissionsResolved() {
-        _uiState.update { it.copy(working = true, error = null) }
-        viewModelScope.launch { loadOrCreateDrive() }
+        if (_uiState.value.step != OnboardingStep.PERMISSIONS) return
+        _uiState.update { it.copy(step = OnboardingStep.DISC_SELECTION, working = true, error = null) }
+        viewModelScope.launch { loadDriveChoices() }
     }
 
     fun retryDriveSetup() {
         if (_uiState.value.working) return
         _uiState.update { it.copy(working = true, error = null) }
-        viewModelScope.launch { loadOrCreateDrive() }
+        viewModelScope.launch { loadDriveChoices() }
     }
 
-    private suspend fun loadOrCreateDrive() {
-        val refreshed = channelRepository.refresh()
-        refreshed.errorOrNull()?.let { error ->
-            showDriveFailure(error)
-            return
-        }
-
-        // The user picks an existing supergroup or creates a new drive, even when the
-        // account already holds drives — never auto-select.
-        showDiscSelection()
-    }
-
-    private suspend fun showDiscSelection() {
-        val possibleDiscos = channelRepository.listPossibleDiscos()
+    private suspend fun loadDriveChoices() {
+        val result = channelRepository.listPossibleDiscos()
         _uiState.update {
             it.copy(
                 step = OnboardingStep.DISC_SELECTION,
-                possibleDiscos = possibleDiscos,
-                working = false,
-                error = null
-            )
-        }
-    }
-
-    fun createNewDisc(label: String) {
-        _uiState.update { it.copy(working = true, error = null) }
-        viewModelScope.launch {
-            when (val result = channelRepository.create(label)) {
-                is AppResult.Success -> {
-                    val channel = result.value
-                    channelRepository.switchTo(channel.chatId, index = false)
-                    _uiState.update { it.copy(working = false, error = null) }
-                    advancePastChannel()
-                }
-                is AppResult.Failure -> {
-                    _uiState.update {
-                        it.copy(working = false, error = result.error.toUiText())
-                    }
-                }
-            }
-        }
-    }
-
-    fun connectToDisc(disco: StorageChannel) {
-        _uiState.update { it.copy(working = true, error = null) }
-        viewModelScope.launch {
-            when (val adopted = channelRepository.adoptDrive(disco)) {
-                is AppResult.Failure -> {
-                    _uiState.update { it.copy(working = false, error = adopted.error.toUiText()) }
-                    return@launch
-                }
-                is AppResult.Success -> Unit
-            }
-            channelRepository.switchTo(disco.chatId, index = false)
-            _uiState.update { it.copy(working = false, error = null) }
-            advancePastChannel()
-        }
-    }
-
-    fun selectDisc(disco: StorageChannel) {
-        _uiState.update { it.copy(selectedChatId = disco.chatId) }
-    }
-
-    /**
-     * A failed lookup must not fall through to drive creation: that is how a
-     * slow or offline sign-in used to leave a duplicate DiskGram channel
-     * behind. Show the error and let the drive step retry instead.
-     */
-    private fun showDriveFailure(error: AppError) {
-        _uiState.update {
-            it.copy(
-                step = OnboardingStep.CHANNEL_SELECT,
-                channels = emptyList(),
+                possibleDiscos = result.getOrNull().orEmpty(),
                 selectedChatId = null,
-                channelCreated = false,
-                error = error.toUiText(),
+                error = result.errorOrNull()?.toUiText(),
                 working = false
             )
         }
     }
 
-    fun selectChannel(chatId: Long) = _uiState.update { it.copy(selectedChatId = chatId) }
+    fun selectDisc(disco: StorageChannel) {
+        _uiState.update { it.copy(selectedChatId = disco.chatId, error = null) }
+    }
 
-    fun confirmChannel() {
-        val chatId = _uiState.value.selectedChatId ?: run {
-            advancePastChannel()
-            return
+    fun createNewDisc(label: String) {
+        if (label.isBlank() || !canChooseDrive()) return
+        runAction {
+            when (val result = channelRepository.create(label.trim())) {
+                is AppResult.Failure -> result
+                is AppResult.Success -> {
+                    val drive = result.value
+                    val choice = StorageChannel(drive.chatId, drive.title, drive.remoteFileCount)
+                    _uiState.update { it.copy(possibleDiscos = it.possibleDiscos + choice, selectedChatId = choice.chatId) }
+                    openDrive(choice.chatId)
+                }
+            }
         }
-        _uiState.update { it.copy(working = true) }
-        viewModelScope.launch {
-            channelRepository.switchTo(chatId, index = false)
+    }
+
+    fun connectToDisc() {
+        val state = _uiState.value
+        if (!canChooseDrive()) return
+        val choice = state.possibleDiscos.firstOrNull { it.chatId == state.selectedChatId } ?: return
+        runAction {
+            when (val adopted = channelRepository.adoptDrive(choice)) {
+                is AppResult.Failure -> adopted
+                is AppResult.Success -> openDrive(choice.chatId)
+            }
+        }
+    }
+
+    private fun canChooseDrive() = _uiState.value.let {
+        it.step == OnboardingStep.DISC_SELECTION && !it.working && !it.finishing
+    }
+
+    private suspend fun openDrive(chatId: Long): AppResult<Unit> {
+        val result = channelRepository.switchTo(chatId, index = false)
+        if (result.isSuccess) {
             _uiState.update { it.copy(working = false) }
             advancePastChannel()
         }
+        return result
     }
 
     private fun advancePastChannel() {
@@ -416,12 +373,19 @@ class OnboardingViewModel(
 
     fun finishSetup() {
         val state = _uiState.value
-        _uiState.update { it.copy(finishing = true) }
+        if (state.finishing) return
+        _uiState.update { it.copy(finishing = true, error = null) }
         viewModelScope.launch {
             val folders = buildSet {
                 if (state.backupDcim) standardFolderPaths.camera?.let(::add)
                 if (state.backupPictures) standardFolderPaths.pictures?.let(::add)
                 if (state.backupMovies) standardFolderPaths.movies?.let(::add)
+            }
+            settingsRepository.preferences.first().storageChatId?.let { chatId ->
+                channelRepository.setBackupFolders(chatId, folders).errorOrNull()?.let { error ->
+                    _uiState.update { it.copy(finishing = false, error = error.toUiText()) }
+                    return@launch
+                }
             }
             settingsRepository.update {
                 it.copy(
@@ -439,9 +403,6 @@ class OnboardingViewModel(
             )
             syncRepository.fullResync()
             channelRepository.refresh()
-            settingsRepository.preferences.first().storageChatId?.let { chatId ->
-                channelRepository.setBackupFolders(chatId, folders)
-            }
             _uiState.update { it.copy(step = OnboardingStep.DONE, finishing = false) }
         }
     }
@@ -460,6 +421,5 @@ class OnboardingViewModel(
 
     private companion object {
         const val COUNTRY_LOAD_TIMEOUT_MS = 8_000L
-        const val DEFAULT_DRIVE_LABEL = ""
     }
 }

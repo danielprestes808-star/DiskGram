@@ -17,7 +17,7 @@ interface ChannelRepository {
     suspend fun activeDriveMissing(): Boolean
 
     /** Lists existing supergroups that can be used as media storage drives. */
-    suspend fun listPossibleDiscos(): List<StorageChannel>
+    suspend fun listPossibleDiscos(): AppResult<List<StorageChannel>>
 
     /**
      * Registers an existing supergroup chosen by the user as a drive so it can be opened.
@@ -42,7 +42,7 @@ interface ChannelRepository {
 
     suspend fun backupFolders(chatId: Long): Set<String>
 
-    suspend fun setBackupFolders(chatId: Long, folders: Set<String>)
+    suspend fun setBackupFolders(chatId: Long, folders: Set<String>): AppResult<Unit>
 
     suspend fun activeBackupFolders(chatId: Long): Set<String>
 

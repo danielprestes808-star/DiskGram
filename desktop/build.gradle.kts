@@ -1,4 +1,6 @@
 import java.net.URI
+import java.security.MessageDigest
+import java.util.zip.ZipFile
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
@@ -67,6 +69,38 @@ dependencies {
 // other host the tasks must not exist, so Linux builds never download the
 // Windows archive or bundle DLLs into a non-Windows artifact.
 if (System.getProperty("os.name").lowercase().contains("win")) {
+    val rcloneVersion = "1.76.1"
+    val rcloneZipName = "rclone-v$rcloneVersion-windows-amd64.zip"
+    val rcloneDigest = "dd427474e0cdb8bf1461c742340c893f153ec7bede92e5c1c80659248ec1dfa8"
+    val prepareRclone = tasks.register("prepareRclone") {
+        val folder = layout.buildDirectory.dir("appResources/windows-x64/rclone")
+        inputs.property("sha256", rcloneDigest)
+        outputs.dir(folder)
+        doLast {
+            val zip = temporaryDir.resolve(rcloneZipName)
+            val address = "https://github.com/rclone/rclone/releases/download/v$rcloneVersion/$rcloneZipName"
+            URI(address).toURL().openConnection().apply { connectTimeout = 30000; readTimeout = 120000 }
+                .getInputStream().use { input -> zip.outputStream().use { input.copyTo(it) } }
+            val digest = MessageDigest.getInstance("SHA-256")
+            zip.inputStream().use { input ->
+                val buffer = ByteArray(65536)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            check(digest.digest().joinToString("") { "%02x".format(it) } == rcloneDigest) { "Invalid rclone archive digest" }
+            val out = folder.get().asFile.apply { mkdirs() }
+            ZipFile(zip).use { archive ->
+                for (name in listOf("rclone.exe", "README.txt")) {
+                    val entry = archive.entries().asSequence().single { it.name.substringAfterLast('/') == name }
+                    archive.getInputStream(entry).use { input -> out.resolve(name).outputStream().use { input.copyTo(it) } }
+                }
+            }
+        }
+    }
+
     val vlcVersion = "3.0.21"
     val vlcZip = layout.buildDirectory.file("vlc/vlc-$vlcVersion-win64.zip")
 
@@ -141,7 +175,7 @@ if (System.getProperty("os.name").lowercase().contains("win")) {
             "createDistributable",
             "packageDistributionForCurrentOS"
         ) || it.name.startsWith("prepareAppResources")
-    }.configureEach { dependsOn(prepareVlcNatives) }
+    }.configureEach { dependsOn(prepareVlcNatives, prepareRclone) }
 }
 
 if (System.getProperty("os.name").lowercase().contains("mac")) {

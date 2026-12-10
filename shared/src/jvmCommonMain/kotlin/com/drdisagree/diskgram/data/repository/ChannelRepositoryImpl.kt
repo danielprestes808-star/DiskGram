@@ -131,8 +131,9 @@ class ChannelRepositoryImpl(
         return runCatching { telegramClient.chatExists(activeId) }.getOrNull() == false
     }
 
-    override suspend fun listPossibleDiscos(): List<StorageChannel> =
-        telegramClient.listPossibleDiscos()
+    override suspend fun listPossibleDiscos(): AppResult<List<StorageChannel>> = runTelegram {
+        AppResult.Success(telegramClient.listPossibleDiscos())
+    }
 
     override suspend fun adoptDrive(disco: StorageChannel): AppResult<Unit> = runTelegram {
         val now = System.currentTimeMillis()
@@ -186,24 +187,21 @@ class ChannelRepositoryImpl(
         AppResult.Success(channelDao.byId(created.chatId)!!.toDomain(activeId = null))
     }
 
-    override suspend fun switchTo(chatId: Long, index: Boolean): AppResult<Unit> {
+    override suspend fun switchTo(chatId: Long, index: Boolean): AppResult<Unit> = runTelegram {
         val current = settingsRepository.preferences.first().storageChatId
-        if (current == chatId) return AppResult.Success(Unit)
 
-        val known = channelDao.byId(chatId) ?: return AppResult.Failure(AppError.NotFound)
-        settingsRepository.update { it.copy(storageChatId = chatId) }
+        val known = channelDao.byId(chatId) ?: return@runTelegram AppResult.Failure(AppError.NotFound)
         channelDao.touch(chatId, System.currentTimeMillis())
         channelOwnership.claimUnowned(chatId)
         seedDefaultsOnce(chatId)
 
-        // Import topics from the supergroup as folders
-        topicImporter.importTopicsForChat(chatId)
-        topicImporter.mergeGalleryFoldersWithTopics(chatId)
-        topicImporter.hideEmptyFolders(chatId)
+        topicImporter.synchronize(chatId, known.backupFolders.toFolderSet())
+        if (current == chatId) return@runTelegram AppResult.Success(Unit)
 
-        if (!index) return AppResult.Success(Unit)
+        settingsRepository.update { it.copy(storageChatId = chatId) }
+        if (!index) return@runTelegram AppResult.Success(Unit)
 
-        return if (channelDao.fileCount(chatId) == 0) {
+        if (channelDao.fileCount(chatId) == 0) {
             when (val result = syncRepository.fullResync()) {
                 is AppResult.Success -> AppResult.Success(Unit)
                 is AppResult.Failure -> AppResult.Failure(result.error)
@@ -282,12 +280,13 @@ class ChannelRepositoryImpl(
 
         val legacy = settingsRepository.preferences.first().backupFolders
         if (legacy.isEmpty()) return emptySet()
-        setBackupFolders(chatId, legacy)
+        channelDao.setBackupFolders(chatId, legacy.joinToString(FOLDER_SEPARATOR))
         SafeLog.d(TAG, "Adopted ${legacy.size} backup folders from device settings")
         return legacy
     }
 
-    override suspend fun setBackupFolders(chatId: Long, folders: Set<String>) {
+    override suspend fun setBackupFolders(chatId: Long, folders: Set<String>): AppResult<Unit> = runTelegram {
+        if (folders.isNotEmpty()) topicImporter.synchronize(chatId, folders)
         channelDao.setBackupFolders(chatId, folders.joinToString(FOLDER_SEPARATOR))
         val paused = pausedBackupFolders(chatId)
         if (paused.any { it !in folders }) {
@@ -296,6 +295,7 @@ class ChannelRepositoryImpl(
                 paused.intersect(folders).joinToString(FOLDER_SEPARATOR)
             )
         }
+        AppResult.Success(Unit)
     }
 
     override suspend fun activeBackupFolders(chatId: Long): Set<String> =

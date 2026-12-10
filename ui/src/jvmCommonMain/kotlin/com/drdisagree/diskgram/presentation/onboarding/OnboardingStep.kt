@@ -9,7 +9,6 @@ enum class OnboardingStep {
     CODE,
     PASSWORD,
     PERMISSIONS,
-    CHANNEL_SELECT,
     DISC_SELECTION,
     BACKUP_SETUP,
     DONE;
@@ -26,7 +25,7 @@ enum class OnboardingStep {
             add(PHONE)
             add(CODE)
             if (includePermissions) add(PERMISSIONS)
-            add(CHANNEL_SELECT)
+            add(DISC_SELECTION)
             if (includeBackup) add(BACKUP_SETUP)
         }
     }

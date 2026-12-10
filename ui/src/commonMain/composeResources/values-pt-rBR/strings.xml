@@ -252,7 +252,7 @@
     <string name="onboarding_single_drive_desc">Os arquivos são salvos em backup neste canal privado da sua conta. Você pode adicionar mais drives posteriormente nas Configurações.</string>
 
     <!-- Onboarding: backup setup -->
-    <string name="onboarding_choose_what_back_change">Escolha o que salvar em backup. Você pode alterar isso a qualquer momento nas Configurações.</string>
+    <string name="onboarding_choose_what_back_change">Escolha as pastas locais para backup. O DiskGram usa os tópicos de mesmo nome, ativa os tópicos no supergrupo escolhido se necessário e cria os que faltam.</string>
     <string name="onboarding_section_behavior">Comportamento</string>
     <string name="onboarding_section_folders">Pastas</string>
     <string name="onboarding_toggle_auto_backup">Backup automático</string>
@@ -1073,4 +1073,10 @@
         <item>Arco-íris</item>
         <item>Salada de frutas</item>
     </string-array>
+    <string name="onboarding_choose_supergroup">Escolha um supergrupo</string>
+    <string name="onboarding_supergroup_desc">Selecione um supergrupo privado seu para guardar os arquivos ou crie um abaixo.</string>
+    <string name="onboarding_new_supergroup">Criar supergrupo</string>
+    <string name="onboarding_new_supergroup_hint">Digite um nome e confirme para criar um supergrupo privado no Telegram.</string>
+    <string name="onboarding_supergroup_name">Nome do supergrupo</string>
+    <string name="onboarding_no_supergroups">Nenhum supergrupo privado seu foi encontrado.</string>
 </resources>

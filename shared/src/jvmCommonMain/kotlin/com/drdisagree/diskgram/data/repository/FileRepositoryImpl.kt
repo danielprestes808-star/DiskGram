@@ -389,7 +389,7 @@ class FileRepositoryImpl(
 
             val remoteFileId = source.remoteFileId
             val sourceChatId = source.chatId
-            val targetTopicId = targetFolderId?.let { folderDao.byId(it)?.topicId }
+            val targetTopicId = targetFolderId?.let { folderDao.nearestTopic(it) }
             if (remoteFileId != null && sourceChatId != null) {
                 when (val result = copyRemote(copy, remoteFileId, sourceChatId, targetTopicId)) {
                     is AppResult.Success -> {

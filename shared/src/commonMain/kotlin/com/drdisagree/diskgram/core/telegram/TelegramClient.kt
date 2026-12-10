@@ -19,6 +19,13 @@ interface TelegramClient {
     /** Scanning every chat is skipped once a name search finds all of [knownChatIds]. */
     suspend fun listStorageChannels(knownChatIds: List<Long> = emptyList()): List<StorageChannel>
 
+    suspend fun conversationChoices(): List<BackupChannel>
+    suspend fun backupChannels(): List<BackupChannel> = conversationChoices().filter { it.broadcast }
+    suspend fun renameTopic(chatId: Long, topicId: Long, title: String)
+    suspend fun channelMediaPage(source: Long, cursor: Long): RemoteDocumentPage
+    suspend fun backupMarkerExists(destination: Long, topic: Long, source: RemoteDocument, marker: String): Boolean
+    suspend fun copyChannelMedia(source: RemoteDocument, destination: Long, topic: Long, marker: String)
+
     suspend fun createStorageChannel(label: String): StorageChannel
 
     /** Replaces a message's document in place, keeping its id and manifest. */
@@ -82,7 +89,7 @@ interface TelegramClient {
     suspend fun reconnect()
 
     /**
-     * Finds the channel again by its marker after a local wipe, creating one only when none exists.
+     * Requires the drive previously selected by the user.
      */
     suspend fun ensureStorageChat(knownChatId: Long?): Long
 
@@ -97,17 +104,17 @@ interface TelegramClient {
         thumbnailPath: String? = null
     ): Flow<TelegramUploadEvent>
 
-    suspend fun createTopic(chatId: Long, name: String): Long
+    suspend fun createTopic(chatId: Long, name: String): Long?
 
     /**
      * Lista todos os tópicos (forum topics) de um supergrupo.
      * Retorna lista de [TopicInfo] com id e nome de cada tópico.
      */
-    suspend fun listTopics(chatId: Long): List<TopicInfo>
+    suspend fun listTopics(chatId: Long, enableForum: Boolean = false): List<TopicInfo>
 
     /**
      * Lista supergrupos existentes que o usuário criou e que podem ser usados como discos.
-     * Um supergrupo é válido se for um canal (não grupo regular) e possuir tópicos (fórum).
+     * Somente supergrupos privados do proprietário são elegíveis.
      */
     suspend fun listPossibleDiscos(): List<StorageChannel>
 

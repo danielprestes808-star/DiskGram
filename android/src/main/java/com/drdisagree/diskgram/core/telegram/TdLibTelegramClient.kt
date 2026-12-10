@@ -386,7 +386,6 @@ class TdLibTelegramClient(
         )
     }
 
-    private val storageChatMutex = Mutex()
 
     /** Replaces every TDLib proxy, so one removed here cannot keep being used. */
     override suspend fun applyProxy(proxy: TelegramProxy?) {
@@ -482,36 +481,94 @@ class TdLibTelegramClient(
     override suspend fun getLimits(): TelegramLimits =
         TelegramLimits.forPremium(getCurrentUser().isPremium)
 
-    override suspend fun ensureStorageChat(knownChatId: Long?): Long =
-        storageChatMutex.withLock {
-            awaitAuthorized()
-            knownChatId?.let { candidate ->
-                if (isStorageChat(candidate)) {
-                    runCatching {
-                        val chat = send<TdApi.Chat>(TdApi.GetChat(candidate))
-                        SafeLog.d(TAG, "Using drive '${chat.title}' #$candidate")
-                    }
-                    return@withLock candidate
+    override suspend fun ensureStorageChat(knownChatId: Long?): Long {
+        val chatId = knownChatId ?: throw TelegramException(400, "Select a drive first")
+        awaitAuthorized()
+        val chat = send<TdApi.Chat>(TdApi.GetChat(chatId))
+        val type = chat.type as? TdApi.ChatTypeSupergroup
+        if (type == null || !isOwnPrivateChannel(type.supergroupId)) {
+            throw TelegramException(403, "The selected drive is unavailable")
+        }
+        return chatId
+    }
+
+    override suspend fun conversationChoices(): List<BackupChannel> {
+        val ids = linkedSetOf<Long>()
+        for (list in listOf(TdApi.ChatListMain(), TdApi.ChatListArchive())) {
+            while (true) {
+                try {
+                    send(TdApi.LoadChats(list, 100))
+                } catch (e: TelegramException) {
+                    if (e.code == 404) break
+                    throw e
                 }
             }
-            repeat(DISCOVERY_ATTEMPTS) { attempt ->
-                findStorageChat()?.let { return@withLock it }
-                if (attempt < DISCOVERY_ATTEMPTS - 1) delay(DISCOVERY_RETRY_MS.milliseconds)
-            }
-            val chat = send(
-                TdApi.CreateNewSupergroupChat(
-                    STORAGE_CHAT_TITLE,
-                    true,
-                    true,
-                    STORAGE_CHAT_MARKER,
-                    null,
-                    0,
-                    false
-                )
-            )
-            SafeLog.d(TAG, "Created a new storage channel")
-            chat.id
+            ids.addAll(send(TdApi.GetChats(list, Int.MAX_VALUE)).chatIds.toList())
         }
+        val self = getCurrentUser().id
+        val saved = send(TdApi.CreatePrivateChat(self, false))
+        ids.add(saved.id)
+        return ids.mapNotNull { id ->
+            val chat = try { send(TdApi.GetChat(id)) } catch (e: TelegramException) {
+                if (e.code == 404) return@mapNotNull null
+                throw e
+            }
+            if (chat.type is TdApi.ChatTypeSecret) return@mapNotNull null
+            BackupChannel(id, if (id == saved.id) "Mensagens salvas" else chat.title,
+                chat.hasProtectedContent, (chat.type as? TdApi.ChatTypeSupergroup)?.isChannel == true)
+        }.sortedBy { it.title.lowercase() }
+    }
+
+    override suspend fun renameTopic(chatId: Long, topicId: Long, title: String) {
+        send(TdApi.EditForumTopic(chatId, topicId.toInt(), title, false, 0L))
+    }
+
+    override suspend fun channelMediaPage(source: Long, cursor: Long): RemoteDocumentPage {
+        val page = send(TdApi.GetChatHistory(source, cursor, 0, 100, false))
+        val messages = page.messages.filter { cursor == 0L || it.id < cursor }
+        return RemoteDocumentPage(messages.mapNotNull { it.toRemoteDocument() },
+            messages.lastOrNull()?.id ?: 0L, messages.firstOrNull()?.id ?: 0L)
+    }
+
+    override suspend fun backupMarkerExists(destination: Long, topic: Long, source: RemoteDocument, marker: String): Boolean {
+        if (source.videoNote) {
+            var cursor = 0L
+            do {
+                val page = send(TdApi.SearchChatMessages(destination, TdApi.MessageTopicForum(topic.toInt()),
+                    "", null, cursor, 0, 100, TdApi.SearchMessagesFilterVideoNote()))
+                if (page.messages.any { message ->
+                    val forward = message.forwardInfo
+                    val forwardedFrom = forward?.source
+                    val origin = forward?.origin as? TdApi.MessageOriginChannel
+                    (origin?.chatId == source.chatId && origin.messageId == source.messageId) ||
+                        (forwardedFrom?.chatId == source.chatId && forwardedFrom.messageId == source.messageId)
+                }) return true
+                val next = page.nextFromMessageId
+                if (next == cursor) break
+                cursor = next
+            } while (cursor != 0L)
+            return false
+        }
+        val page = send(TdApi.SearchChatMessages(destination, TdApi.MessageTopicForum(topic.toInt()), marker, null, 0, 0, 5, null))
+        return page.messages.any { it.toRemoteDocument()?.caption?.lineSequence()?.lastOrNull() == marker }
+    }
+
+    override suspend fun copyChannelMedia(source: RemoteDocument, destination: Long, topic: Long, marker: String) {
+        val permissions = send(TdApi.GetMessageProperties(source.chatId, source.messageId))
+        if (if (source.videoNote) !permissions.canBeForwarded else !permissions.canBeCopied)
+            throw ChannelMediaRestricted()
+        val caption = source.caption.take(1022 - marker.length).trimEnd() + "\n" + marker
+        val content = TdApi.InputMessageForwarded().apply {
+            fromChatId = source.chatId
+            messageId = source.messageId
+            copyOptions = TdApi.MessageCopyOptions().apply {
+                sendCopy = !source.videoNote
+                replaceCaption = !source.videoNote
+                newCaption = TdApi.FormattedText(caption, emptyArray())
+            }
+        }
+        sendCopy(destination, topic, content)
+    }
 
     override suspend fun createStorageChannel(label: String): StorageChannel {
         awaitAuthorized()
@@ -519,8 +576,8 @@ class TdLibTelegramClient(
         val chat = send(
             TdApi.CreateNewSupergroupChat(
                 title,
-                true,
-                true,
+                true, // isForum
+                false, // isChannel
                 STORAGE_CHAT_MARKER,
                 null,
                 0,
@@ -531,24 +588,48 @@ class TdLibTelegramClient(
         return StorageChannel(chatId = chat.id, title = title, documentCount = 0)
     }
 
-    override suspend fun createTopic(chatId: Long, name: String): Long {
+    private suspend fun hasForumTopics(chatId: Long): Boolean {
+        val type = send<TdApi.Chat>(TdApi.GetChat(chatId)).type as? TdApi.ChatTypeSupergroup ?: return false
+        return send(TdApi.GetSupergroup(type.supergroupId)).isForum
+    }
+
+    override suspend fun createTopic(chatId: Long, name: String): Long? {
         awaitAuthorized()
+        if (!hasForumTopics(chatId)) return null
         val info = send(TdApi.CreateForumTopic(chatId, name, false, null))
         return info.forumTopicId.toLong()
     }
 
-    override suspend fun listTopics(chatId: Long): List<TopicInfo> {
+    override suspend fun listTopics(chatId: Long, enableForum: Boolean): List<TopicInfo> {
         awaitAuthorized()
-        val response: TdApi.ForumTopics = send(TdApi.GetForumTopics(chatId, "", 0, 0, 0, 100))
-        return response.topics.map { topic ->
-            TopicInfo(
-                topicId = topic.info.forumTopicId.toLong(),
-                name = topic.info.name,
-                hasUnreadComments = topic.unreadCount > 0,
-                lastPinnedMessageId = topic.lastMessage?.id,
-                messageCount = topic.unreadCount
-            )
+        if (!hasForumTopics(chatId)) {
+            if (!enableForum) return emptyList()
+            val type = send<TdApi.Chat>(TdApi.GetChat(chatId)).type as? TdApi.ChatTypeSupergroup ?: return emptyList()
+            if (type.isChannel) return emptyList()
+            send(TdApi.ToggleSupergroupIsForum().apply {
+                supergroupId = type.supergroupId
+                isForum = true
+            })
         }
+        val topics = linkedMapOf<Int, TopicInfo>()
+        var date = 0
+        var message = 0L
+        var offset = 0
+        do {
+            val page = send(TdApi.GetForumTopics(chatId, "", date, message, offset, 100))
+            for (topic in page.topics) {
+                val id = topic.info.forumTopicId
+                topics[id] = TopicInfo(id.toLong(), topic.info.name,
+                    hasUnreadComments = topic.unreadCount > 0,
+                    lastPinnedMessageId = topic.lastMessage?.id,
+                    messageCount = topic.unreadCount)
+            }
+            if (page.nextOffsetDate == date && page.nextOffsetMessageId == message && page.nextOffsetForumTopicId == offset) break
+            date = page.nextOffsetDate
+            message = page.nextOffsetMessageId
+            offset = page.nextOffsetForumTopicId
+        } while (offset != 0)
+        return topics.values.toList()
     }
 
     override suspend fun listPossibleDiscos(): List<StorageChannel> {
@@ -557,19 +638,17 @@ class TdLibTelegramClient(
 
         for (chatList in listOf(TdApi.ChatListMain(), TdApi.ChatListArchive())) {
             loadEveryChat(chatList)
-            runCatching { send(TdApi.GetChats(chatList, CHAT_LIST_LIMIT)) }
-                .getOrNull()?.chatIds?.forEach { candidates.add(it) }
+            send(TdApi.GetChats(chatList, CHAT_LIST_LIMIT)).chatIds.forEach { candidates.add(it) }
         }
 
         val discos = candidates.mapNotNull { chatId ->
             runCatching {
                 val chat = send<TdApi.Chat>(TdApi.GetChat(chatId))
                 val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatching null
-                if (!type.isChannel) return@runCatching null
+                if (type.isChannel) return@runCatching null
                 val supergroup = send(TdApi.GetSupergroup(type.supergroupId))
                 if (supergroup.status !is TdApi.ChatMemberStatusCreator) return@runCatching null
                 if (supergroup.usernames?.activeUsernames?.isNotEmpty() == true) return@runCatching null
-                if (chat.title == STORAGE_CHAT_TITLE) return@runCatching null
                 StorageChannel(
                     chatId = chatId,
                     title = chat.title,
@@ -722,7 +801,7 @@ class TdLibTelegramClient(
     override suspend fun listStorageChannels(knownChatIds: List<Long>): List<StorageChannel> {
         awaitAuthorized()
 
-        val known = validateCandidates(knownChatIds.toSet())
+        val known = validateCandidates(knownChatIds.toSet(), knownDrive = true)
         val knownIds = known.map { it.chatId }.toSet()
 
         val candidates = LinkedHashSet<Long>()
@@ -743,14 +822,13 @@ class TdLibTelegramClient(
             }
     }
 
-    private suspend fun validateCandidates(candidates: Set<Long>): List<StorageChannel> =
+    private suspend fun validateCandidates(candidates: Set<Long>, knownDrive: Boolean = false): List<StorageChannel> =
         candidates.mapNotNull { chatId ->
             runCatching {
                 val chat = send<TdApi.Chat>(TdApi.GetChat(chatId))
                 val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatching null
-                if (!type.isChannel) return@runCatching null
                 if (!isOwnPrivateChannel(type.supergroupId)) return@runCatching null
-                if (!isDriveTitle(chat.title) && !hasStorageMarker(type.supergroupId)) {
+                if (!knownDrive && !isDriveTitle(chat.title) && !hasStorageMarker(type.supergroupId)) {
                     return@runCatching null
                 }
                 StorageChannel(
@@ -782,95 +860,11 @@ class TdLibTelegramClient(
         )
     ).totalCount
 
-    private suspend fun isStorageChat(chatId: Long): Boolean = runCatching {
-        val chat = send(TdApi.GetChat(chatId))
-        SafeLog.d(TAG, "Validating stored storage chat")
-        val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatching false
-        if (!type.isChannel) return@runCatching false
-        val fullInfo = send(TdApi.GetSupergroupFullInfo(type.supergroupId))
-        if (fullInfo.description.contains(STORAGE_CHAT_MARKER)) return@runCatching true
-        if (!isDriveTitle(chat.title)) return@runCatching false
-        if (!isOwnPrivateChannel(type.supergroupId)) return@runCatching false
-        writeMarker(chatId, fullInfo.description)
-        true
-    }.onFailure { SafeLog.d(TAG, "Stored storage chat rejected: ${it.message}") }
-        .getOrDefault(false)
-
     private suspend fun isOwnPrivateChannel(supergroupId: Long): Boolean = runCatching {
         val supergroup = send(TdApi.GetSupergroup(supergroupId))
         supergroup.status is TdApi.ChatMemberStatusCreator &&
                 supergroup.usernames?.activeUsernames.isNullOrEmpty()
     }.getOrDefault(false)
-
-    private suspend fun writeMarker(chatId: Long, description: String) {
-        if (description.contains(STORAGE_CHAT_MARKER)) return
-        val updated = if (description.isBlank()) {
-            STORAGE_CHAT_MARKER
-        } else {
-            description + MARKER_SEPARATOR + STORAGE_CHAT_MARKER
-        }
-        runCatching { send(TdApi.SetChatDescription(chatId, updated)) }
-            .onSuccess { SafeLog.d(TAG, "Restored storage marker on existing channel") }
-            .onFailure { SafeLog.w(TAG, "Could not restore storage marker", it) }
-    }
-
-    /**
-     * Server search finds the channel before the local chat list has synced, as happens right after
-     * sign in.
-     */
-    private suspend fun findStorageChat(): Long? {
-        val candidates = LinkedHashSet<Long>()
-
-        runCatching { send(TdApi.SearchChatsOnServer(STORAGE_CHAT_TITLE, CHAT_SEARCH_LIMIT)) }
-            .onFailure { SafeLog.d(TAG, "Server chat search failed: ${it.message}") }
-            .getOrNull()?.chatIds?.forEach { candidates.add(it) }
-        runCatching { send(TdApi.SearchChats(STORAGE_CHAT_TITLE, CHAT_SEARCH_LIMIT)) }
-            .onFailure { SafeLog.d(TAG, "Local chat search failed: ${it.message}") }
-            .getOrNull()?.chatIds?.forEach { candidates.add(it) }
-
-        matchStorageChat(candidates)?.let { return it }
-
-        for (chatList in listOf(TdApi.ChatListMain(), TdApi.ChatListArchive())) {
-            loadEveryChat(chatList)
-            runCatching { send(TdApi.GetChats(chatList, CHAT_LIST_LIMIT)) }
-                .onFailure { SafeLog.d(TAG, "Chat list read failed: ${it.message}") }
-                .getOrNull()?.chatIds?.forEach { candidates.add(it) }
-        }
-        SafeLog.d(TAG, "Storage chat scan checked ${candidates.size} chats")
-        return matchStorageChat(candidates) ?: adoptStorageChat(candidates)
-    }
-
-    /**
-     * Filtering by title first keeps full info requests to a handful, instead of hundreds that
-     * would trip flood limits.
-     */
-    private suspend fun matchStorageChat(chatIds: Collection<Long>): Long? {
-        val titled = chatIds.mapNotNull { chatId ->
-            runCatching {
-                val chat = send(TdApi.GetChat(chatId))
-                val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatching null
-                if (!type.isChannel || chat.title != STORAGE_CHAT_TITLE) {
-                    null
-                } else {
-                    chatId to type.supergroupId
-                }
-            }.getOrNull()
-        }
-        if (titled.isEmpty()) return null
-        SafeLog.d(TAG, "Found ${titled.size} channels named like the drive")
-
-        val marked = titled.filter { (_, supergroupId) -> hasStorageMarker(supergroupId) }
-        val usable = marked.ifEmpty {
-            titled.filter { (_, supergroupId) -> isOwnPrivateChannel(supergroupId) }
-        }
-        val chosen = usable.minByOrNull { it.second } ?: return null
-        if (marked.isEmpty()) {
-            val fullInfo = runCatching { send(TdApi.GetSupergroupFullInfo(chosen.second)) }
-                .getOrNull()
-            writeMarker(chosen.first, fullInfo?.description.orEmpty())
-        }
-        return chosen.first
-    }
 
     private suspend fun hasStorageMarker(supergroupId: Long): Boolean = runCatching {
         send(TdApi.GetSupergroupFullInfo(supergroupId)).description
@@ -892,25 +886,6 @@ class TdLibTelegramClient(
             }
             delay(CHAT_LIST_SETTLE_MS.milliseconds)
         }
-    }
-
-    /** Only an own private channel with the drive title is adopted. */
-    private suspend fun adoptStorageChat(chatIds: Collection<Long>): Long? {
-        for (chatId in chatIds) {
-            val adopted = runCatching {
-                val chat = send(TdApi.GetChat(chatId))
-                if (chat.title != STORAGE_CHAT_TITLE) return@runCatching null
-                val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatching null
-                if (!type.isChannel) return@runCatching null
-                if (!isOwnPrivateChannel(type.supergroupId)) return@runCatching null
-                val fullInfo = send(TdApi.GetSupergroupFullInfo(type.supergroupId))
-                writeMarker(chatId, fullInfo.description)
-                SafeLog.d(TAG, "Adopted existing storage channel")
-                chatId
-            }.getOrNull()
-            if (adopted != null) return adopted
-        }
-        return null
     }
 
     override fun uploadDocument(
@@ -1017,6 +992,10 @@ class TdLibTelegramClient(
             false,
             TdApi.FormattedText(caption, emptyArray())
         )
+        return sendCopy(chatId, topicId, content)
+    }
+
+    private suspend fun sendCopy(chatId: Long, topicId: Long?, content: TdApi.InputMessageContent): RemoteDocument {
         val topic = topicId?.let { TdApi.MessageTopicForum(it.toInt()) }
         val subscribed = CompletableDeferred<Unit>()
         val pendingMessageId = CompletableDeferred<Long>()
@@ -1027,9 +1006,9 @@ class TdLibTelegramClient(
                     updates.onSubscription { subscribed.complete(Unit) }.first { update ->
                         val pendingId = pendingMessageId.await()
                         (update is TdApi.UpdateMessageSendSucceeded &&
-                                update.oldMessageId == pendingId) ||
+                                update.oldMessageId == pendingId && update.message.chatId == chatId) ||
                                 (update is TdApi.UpdateMessageSendFailed &&
-                                        update.oldMessageId == pendingId)
+                                        update.oldMessageId == pendingId && update.message.chatId == chatId)
                     }
                 }
             }
@@ -1037,7 +1016,7 @@ class TdLibTelegramClient(
             val pending: TdApi.Message =
                 paced { send(TdApi.SendMessage(chatId, topic, null, null, null, content)) }
             pendingMessageId.complete(pending.id)
-            outcome.await() ?: pending
+            outcome.await() ?: throw TelegramException(408, "Telegram did not confirm the copy")
         }
         return when (sent) {
             is TdApi.UpdateMessageSendSucceeded ->
@@ -1370,7 +1349,18 @@ class TdLibTelegramClient(
             miniThumbnail = body.video.minithumbnail?.data
         )
 
-        is TdApi.MessagePhoto -> body.photo.sizes.maxByOrNull { it.photo.size }?.let { size ->
+        is TdApi.MessageAnimation -> remoteDocument(
+            file = body.animation.animation, fileName = body.animation.fileName.ifBlank { "animation_$id.mp4" },
+            mimeType = body.animation.mimeType.ifBlank { "video/mp4" }, caption = body.caption?.text.orEmpty(),
+            miniThumbnail = body.animation.minithumbnail?.data
+        )
+
+        is TdApi.MessageVideoNote -> remoteDocument(
+            file = body.videoNote.video, fileName = "video_$id.mp4", mimeType = "video/mp4", caption = "",
+            miniThumbnail = body.videoNote.minithumbnail?.data
+        )?.copy(videoNote = true)
+
+        is TdApi.MessagePhoto -> body.photo.sizes.maxByOrNull { it.width.toLong() * it.height }?.let { size ->
             remoteDocument(
                 file = size.photo,
                 fileName = "photo_$id.jpg",
@@ -1402,7 +1392,8 @@ class TdLibTelegramClient(
             sizeBytes = file.size,
             caption = caption,
             dateSeconds = date,
-            miniThumbnail = miniThumbnail
+            miniThumbnail = miniThumbnail,
+            forumTopicId = (topicId as? TdApi.MessageTopicForum)?.forumTopicId?.toLong()
         )
     }
 
@@ -1449,9 +1440,6 @@ class TdLibTelegramClient(
         private const val RATE_LIMIT_RETRIES = 5
         private const val RATE_LIMIT_FALLBACK_SECONDS = 5
         private const val STREAM_PRIORITY = 32
-        private val MARKER_SEPARATOR = System.lineSeparator()
-        private const val DISCOVERY_ATTEMPTS = 8
-        private const val DISCOVERY_RETRY_MS = 1_500L
         private const val AUTH_WAIT_MS = 30_000L
         private const val CHAT_SEARCH_LIMIT = 50
         private const val CHAT_LIST_SETTLE_MS = 150L

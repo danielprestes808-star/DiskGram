@@ -132,6 +132,9 @@ fun ChannelsScreen(
     val working by viewModel.working.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
+    var backupPicker by remember { mutableStateOf(false) }
+    val activeDrive = channels.firstOrNull { it.isActive }
+    if (backupPicker && activeDrive != null) ChannelBackupDialog(activeDrive.chatId, { backupPicker = false })
     var showCreate by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<DriveChannel?>(null) }
     var deleteTarget by remember { mutableStateOf<DriveChannel?>(null) }
@@ -231,6 +234,10 @@ fun ChannelsScreen(
                 actions = {
                     GlassToolbarItem {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (activeDrive != null) LocalExplorerDriveControls.current()
+                            androidx.compose.material3.TextButton(onClick = { backupPicker = true }, enabled = activeDrive != null) {
+                                Text("Backup de canais")
+                            }
                             IconButton(onClick = viewModel::refresh) {
                                 Icon(
                                     Icons.Filled.Refresh,

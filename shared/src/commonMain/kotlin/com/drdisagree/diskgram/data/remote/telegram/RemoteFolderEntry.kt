@@ -18,6 +18,7 @@ data class RemoteFolderEntry(
     @SerialName("ct") val createdAt: Long,
     @SerialName("mt") val modifiedAt: Long,
     @SerialName("ca") val changedAt: Long? = null,
+    @SerialName("tp") val topicId: Long? = null,
     @Transient val extra: Map<String, JsonElement> = emptyMap()
 ) {
     val clock: Long get() = changedAt ?: modifiedAt

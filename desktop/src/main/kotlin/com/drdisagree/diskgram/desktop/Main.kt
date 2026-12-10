@@ -107,6 +107,13 @@ fun main(args: Array<String>) {
         settingsRepository.preferences.first().let { it.onboardingComplete && it.autoBackupEnabled }
     }
     val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val explorerDrive = if (System.getProperty("os.name").startsWith("Windows", true)) {
+        val di = getKoin()
+        WindowsExplorerDrive(di.get(), settingsRepository, di.get()) { library, accessible ->
+            ExplorerWebDav(di.get(), di.get(), di.get(), di.get(), storagePaths, library, accessible)
+        }.also { it.start(backgroundScope) }
+    } else null
+    getKoin().get<com.drdisagree.diskgram.data.repository.ChannelBackups>().start(backgroundScope)
     getKoin().get<DebugLogController>().start(backgroundScope, alwaysVerbose = true)
     backgroundScope.launch {
         runCatching { getKoin().get<TransferRepository>().recoverOrphanedTransfers() }
@@ -238,7 +245,8 @@ fun main(args: Array<String>) {
                 AppTheme.SYSTEM -> systemDark
             }
             LaunchedEffect(darkTitleBar) { WindowsTitleBar.setDark(window, darkTitleBar) }
-            CompositionLocalProvider(LocalFullscreenController provides fullscreenController) {
+            CompositionLocalProvider(LocalFullscreenController provides fullscreenController,
+                com.drdisagree.diskgram.presentation.channels.LocalExplorerDriveControls provides { explorerDrive?.let { ExplorerDriveButton(it) } }) {
                 ProvideDesktopPlatformActions {
                     DiskGramApp(
                         pendingShare = getKoin().get<PendingShare>(),

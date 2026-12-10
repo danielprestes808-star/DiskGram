@@ -207,7 +207,10 @@ class SettingsViewModel(
             val before = channelRepository.backupFolders(chatId)
             val after = transform(before)
             if (after == before) return@launch
-            channelRepository.setBackupFolders(chatId, after)
+            channelRepository.setBackupFolders(chatId, after).errorOrNull()?.let {
+                notify(it.toUiText())
+                return@launch
+            }
             backupRepository.syncActiveSessionWithSelection()
             rescheduleWork()
             if ((after - before).isNotEmpty()) scanForNewBackupWork()

@@ -8,7 +8,6 @@ import com.drdisagree.diskgram.domain.repository.ChannelRepository
 import com.drdisagree.diskgram.presentation.common.UiText
 import com.drdisagree.diskgram.presentation.common.toUiText
 import com.drdisagree.diskgram.resources.Res
-import com.drdisagree.diskgram.resources.app_drive_recreated
 import com.drdisagree.diskgram.resources.channels_creating_drive
 import com.drdisagree.diskgram.resources.channels_deleting
 import com.drdisagree.diskgram.resources.channels_looking_for_drives
@@ -50,16 +49,7 @@ class ChannelsViewModel(
                 UiText.Resource(Res.string.channels_removed_missing, pruned.value)
             )
         }
-        val result = channelRepository.refresh()
-        if (result is AppResult.Success && result.value.isEmpty()) {
-            channelRepository.create(DEFAULT_DRIVE_LABEL).let { created ->
-                if (created is AppResult.Success) {
-                    channelRepository.switchTo(created.value.chatId)
-                    _messages.tryEmit(UiText.Resource(Res.string.app_drive_recreated))
-                }
-            }
-        }
-        result
+        channelRepository.refresh()
     }
 
     fun create(label: String) = run(UiText.Resource(Res.string.channels_creating_drive)) {
@@ -116,7 +106,4 @@ class ChannelsViewModel(
         }
     }
 
-    private companion object {
-        const val DEFAULT_DRIVE_LABEL = ""
-    }
 }

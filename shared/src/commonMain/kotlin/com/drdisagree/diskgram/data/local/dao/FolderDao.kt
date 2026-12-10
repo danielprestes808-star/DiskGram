@@ -293,6 +293,16 @@ interface FolderDao {
     @Query("SELECT COUNT(*) FROM files WHERE folderId = :id AND trashedAt IS NULL")
     suspend fun fileCount(id: String): Int
 
+    @Query("SELECT id FROM folders WHERE chatId = :chatId AND topicId = :topicId AND trashedAt IS NULL LIMIT 1")
+    suspend fun folderForTopic(chatId: Long, topicId: Long): String?
+
+    @Query("""WITH RECURSIVE ancestors(id,parentId,topicId,depth) AS (
+        SELECT id,parentId,topicId,0 FROM folders WHERE id = :id
+        UNION ALL SELECT f.id,f.parentId,f.topicId,a.depth+1 FROM folders f
+        JOIN ancestors a ON f.id = a.parentId WHERE a.depth < 64
+    ) SELECT topicId FROM ancestors WHERE topicId IS NOT NULL ORDER BY depth LIMIT 1""")
+    suspend fun nearestTopic(id: String): Long?
+
     @Query("UPDATE folders SET topicId = :topicId WHERE id = :id")
     suspend fun setTopicId(id: String, topicId: Long)
 }

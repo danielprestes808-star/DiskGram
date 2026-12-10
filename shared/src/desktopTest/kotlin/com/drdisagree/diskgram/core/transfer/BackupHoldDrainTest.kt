@@ -137,6 +137,7 @@ class BackupHoldDrainTest {
             telegramClient = unused(),
             transferDao = transfers,
             fileDao = database.fileDao(),
+            folderDao = database.folderDao(),
             backupDao = database.backupDao(),
             manifestCodec = codec,
             folderPathResolver = FolderPathResolver(

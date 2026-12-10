@@ -95,7 +95,7 @@ class BackupRepositoryImpl(
         val exclusions = exclusionRepository.getEnabled()
         val maxSizeBytes = prefs.backupMaxFileSizeMb.toLong() * 1024 * 1024
         val skipHidden = exclusions.any { it.type == ExclusionType.HIDDEN }
-        val candidates = mutableListOf<File>()
+        val candidates = linkedSetOf<File>()
         var unreadable = 0
         for (folderPath in folders) {
             val root = File(folderPath)
@@ -122,7 +122,7 @@ class BackupRepositoryImpl(
         for (candidate in candidates) {
             if (backupDao.recordByPath(candidate.absolutePath, activeChatId) == null &&
                 (adoptLinkedUpload(candidate, activeChatId) ||
-                        reviveTrashedUpload(candidate, activeChatId) ||
+                        reviveTrashedUpload(candidate, activeChatId, folders) ||
                         adoptUploadedCopy(candidate, activeChatId))
             ) {
                 skipped++
@@ -178,7 +178,7 @@ class BackupRepositoryImpl(
 
         for (batch in toBackup.chunked(ENQUEUE_BATCH)) {
             val fileIds = batch.map {
-                registerFile(it, backupFolderIdFor(it, activeChatId), activeChatId)
+                registerFile(it, backupFolderIdFor(it, activeChatId, folders), activeChatId)
             }
             transferRepository.enqueueBackupBatch(fileIds, session.id)
         }
@@ -204,9 +204,9 @@ class BackupRepositoryImpl(
     }
 
     /** A file trashed in the app but still on disk is restored instead of uploaded again. */
-    private suspend fun reviveTrashedUpload(candidate: File, chatId: Long?): Boolean {
+    private suspend fun reviveTrashedUpload(candidate: File, chatId: Long?, folders: Set<String>): Boolean {
         val revived = fileRepository.reviveTrashedCopy(candidate.absolutePath) {
-            backupFolderIdFor(candidate, chatId)
+            backupFolderIdFor(candidate, chatId, folders)
         } ?: return false
         if (!revived.hasRemoteCopy) return false
         recordBackedUp(candidate, revived.id, revived.contentHash, chatId)
@@ -254,9 +254,14 @@ class BackupRepositoryImpl(
     }
 
     /** Backed-up files share the drive tree with manual uploads instead of a separate silo. */
-    private suspend fun backupFolderIdFor(source: File, chatId: Long?): String? {
+    private suspend fun backupFolderIdFor(source: File, chatId: Long?, folders: Set<String>): String? {
         val parent = source.parentFile?.absolutePath ?: return null
-        val relative = relativeToStorageRoot(parent)
+        val root = folders.filter { DriveFolderMapper.isInside(parent, it) }.maxByOrNull { it.length }
+        val name = root?.let(::backupTopicName)
+        val relative = if (root != null && name != null) {
+            val suffix = DriveFolderMapper.relativeFolder(parent, root)
+            if (suffix.isEmpty()) name else "$name/$suffix"
+        } else relativeToStorageRoot(parent)
         return if (relative.isEmpty()) {
             null
         } else {

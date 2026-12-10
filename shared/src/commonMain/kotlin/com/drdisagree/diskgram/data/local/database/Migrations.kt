@@ -6,6 +6,17 @@ import androidx.sqlite.execSQL
 import com.drdisagree.diskgram.core.files.MimeTypes
 import com.drdisagree.diskgram.domain.model.FileCategory
 
+// Both schema variants shipped as version 19, depending on when the database was created.
+val MIGRATION_19_20 = object : Migration(19, 20) {
+    override fun migrate(connection: SQLiteConnection) {
+        val hasTopicId = connection.prepare("SELECT 1 FROM pragma_table_info('folders') WHERE name = 'topicId'").use {
+            it.step()
+        }
+        if (!hasTopicId) connection.execSQL("ALTER TABLE folders ADD COLUMN topicId INTEGER")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS index_folders_topicId ON folders(topicId)")
+    }
+}
+
 val MIGRATION_18_19 = object : Migration(18, 19) {
     override fun migrate(connection: SQLiteConnection) {
         MimeTypes.byExtension.forEach { (extension, mimeType) ->

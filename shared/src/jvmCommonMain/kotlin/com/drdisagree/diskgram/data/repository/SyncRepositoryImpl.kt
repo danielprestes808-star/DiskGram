@@ -499,7 +499,7 @@ class SyncRepositoryImpl(
             local != null && choice.keepsLocal { it.folderId } ->
                 local.folderId ?: local.preTrashFolderId
 
-            manifest == null -> existing?.folderId
+            manifest == null -> existing?.folderId ?: document.forumTopicId?.let { folderDao.folderForTopic(document.chatId, it) }
             laterPart -> manifest.folderId?.takeIf {
                 folderPathResolver.exists(it, document.chatId)
             }
