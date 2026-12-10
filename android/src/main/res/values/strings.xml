@@ -1,6 +1,7 @@
 <resources>
     <!-- App-wide -->
     <string name="app_name">DiskGram</string>
+    <string name="documents_connect_prompt">Open DiskGram to connect a drive</string>
 
     <!-- Shared labels and dialogs -->
     <string name="common_actions">More actions</string>
