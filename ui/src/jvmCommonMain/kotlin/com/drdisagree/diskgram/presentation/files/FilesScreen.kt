@@ -222,6 +222,10 @@ import com.drdisagree.diskgram.resources.files_hide
 import com.drdisagree.diskgram.resources.files_move
 import com.drdisagree.diskgram.resources.files_move_here
 import com.drdisagree.diskgram.resources.files_move_to
+import com.drdisagree.diskgram.resources.files_media_all
+import com.drdisagree.diskgram.resources.files_media_channels
+import com.drdisagree.diskgram.resources.files_media_gallery
+import com.drdisagree.diskgram.resources.files_media_pc
 import com.drdisagree.diskgram.resources.files_new_folder
 import com.drdisagree.diskgram.resources.files_nothing_here_yet
 import com.drdisagree.diskgram.resources.files_origin_all

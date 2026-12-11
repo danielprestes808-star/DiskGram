@@ -121,6 +121,14 @@ class FilesViewModel(
     private val _originFilter = MutableStateFlow(filesRoute.origin.toFileOrigin())
     private val _mediaSource = MutableStateFlow<MediaSource?>(null)
 
+    // Auxiliar para o combine do uiState (combine aceita no max. 5 fluxos)
+    private data class UiStateParts(
+        val prefs: com.drdisagree.diskgram.domain.model.UserPreferences,
+        val selectionState: Pair<Set<String>, com.drdisagree.diskgram.presentation.components.SelectionCapabilities>,
+        val selectedFolders: Set<String>,
+        val folder: DriveFolder?,
+    )
+
     val mediaSource: StateFlow<MediaSource?> = _mediaSource.asStateFlow()
 
     fun setMediaSource(source: MediaSource?) {
@@ -234,11 +242,19 @@ class FilesViewModel(
         }
 
     val uiState: StateFlow<FilesUiState> = combine(
-        settingsRepository.preferences,
-        selectionCapabilities,
-        folderSelection,
-        currentFolder,
-        combine(settingsRepository.preferences, currentFolder, _originFilter) { prefs, folder, origin ->
+        combine(
+            settingsRepository.preferences,
+            selectionCapabilities,
+            folderSelection,
+            currentFolder,
+        ) { prefs, selectionState, selectedFolders, folder ->
+            UiStateParts(prefs, selectionState, selectedFolders, folder)
+        },
+        combine(
+            settingsRepository.preferences,
+            currentFolder,
+            _originFilter,
+        ) { prefs, folder, origin ->
             Triple(prefs, folder, origin)
         }.flatMapLatest { (prefs, folder, origin) ->
             fileRepository.observeFolders(
@@ -249,11 +265,15 @@ class FilesViewModel(
                 sortDirection = prefs.sortDirection,
                 origin = origin
             )
-        }
-    ) { prefs: UserPreferences, selectionState, selectedFolders, folder, folders ->
-        val (selected, capabilities) = selectionState
+        },
+        mediaSource,
+    ) { parts, folders, currentMediaSource ->
+        val (selected, capabilities) = parts.selectionState
+        val folder = parts.folder
+        val prefs = parts.prefs
+        val selectedFolders = parts.selectedFolders
+
         // Filtrar pastas Galeria_* quando MediaSource for GALLERY
-        val currentMediaSource = _mediaSource.value
         val displayFolders = if (currentMediaSource == MediaSource.GALLERY) {
             folders.filter { it.name.startsWith("Galeria_", ignoreCase = true) }
         } else {
