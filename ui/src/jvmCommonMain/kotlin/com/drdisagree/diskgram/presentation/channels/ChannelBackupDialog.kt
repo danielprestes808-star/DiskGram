@@ -41,14 +41,63 @@ internal fun ChannelBackupDialog(drive: Long, dismiss: () -> Unit, backups: Chan
         catch (e: Exception) { error = e.message.orEmpty() }
         finally { loading = false }
     }
+
+    val selectableChannels = remember(channels) { channels.filter { !it.protectedContent } }
+    val allSelected = selectableChannels.isNotEmpty() && selectableChannels.all { it.id in selected }
+
     AlertDialog(onDismissRequest = dismiss, title = { Text("Backup de canais") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Selecione os canais. Fotos e vídeos serão copiados pelo Telegram para tópicos com o mesmo nome. O backup verifica periodicamente se há mídias novas.")
             Text("As cópias ficam visíveis no tópico como mídias comuns do Telegram, inclusive quando a criptografia de arquivos do DiskGram está ativada.")
+            
+            // Select all / Deselect all checkbox
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    Modifier.toggleable(
+                        value = allSelected,
+                        enabled = !loading && selectableChannels.isNotEmpty(),
+                        role = Role.Checkbox,
+                        onValueChange = { newValue ->
+                            scope.launch {
+                                val targetIds = if (newValue) selectableChannels.map { it.id }.toSet() else emptySet()
+                                val toSelect = targetIds - selected
+                                val toDeselect = selected - targetIds
+                                toDeselect.forEach { id ->
+                                    val ch = channels.find { it.id == id }
+                                    if (ch != null) runCatching { backups.select(drive, ch, false) }
+                                }
+                                toSelect.forEach { id ->
+                                    val ch = channels.find { it.id == id }
+                                    if (ch != null) runCatching { backups.select(drive, ch, true) }
+                                }
+                                selected = targetIds
+                            }
+                        }
+                    ).padding(start = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = allSelected,
+                        onCheckedChange = null,
+                        enabled = !loading && selectableChannels.isNotEmpty()
+                    )
+                    Text("Selecionar todos", Modifier.padding(start = 4.dp))
+                }
+                Text(
+                    "${selected.size} selecionado(s)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            
             OutlinedTextField(query, { query = it }, label = { Text("Buscar canal") }, singleLine = true)
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (error.isNotEmpty()) {
-                Text(error)
+                Text(error, color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = { reload++ }) { Text("Tentar novamente") }
             }
             val homonyms = remember(channels) { channels.groupingBy { it.title.lowercase() }.eachCount() }
@@ -77,11 +126,29 @@ internal fun ChannelBackupDialog(drive: Long, dismiss: () -> Unit, backups: Chan
                 }
             }
             if (!loading && channels.isEmpty() && error.isEmpty()) Text("Nenhum canal encontrado nesta conta.")
-            if (status.text.isNotEmpty()) Text(status.text)
+            if (status.text.isNotEmpty()) Text(status.text, color = if (status.busy) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
         }
     }, confirmButton = {
-        Button(onClick = { backups.syncNow(drive) }, enabled = selected.isNotEmpty() && !status.busy && !loading) {
-            Text("Sincronizar agora")
+        if (selected.isEmpty()) {
+            TextButton(onClick = dismiss) { Text("Fechar") }
+        } else {
+            Button(
+                onClick = { 
+                    dismiss()
+                    backups.syncNow(drive) 
+                },
+                enabled = !status.busy,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            ) {
+                Text("Sincronizar ${if (selected.size > 1) "$selected canais" else "canal"} agora")
+            }
         }
-    }, dismissButton = { TextButton(onClick = dismiss) { Text("Fechar") } })
+    }, dismissButton = {
+        if (selected.isNotEmpty()) {
+            TextButton(onClick = dismiss) { Text("Cancelar") }
+        }
+    })
 }
