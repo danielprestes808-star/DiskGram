@@ -7,7 +7,8 @@ import com.drdisagree.diskgram.core.transfer.TransferScheduler
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -16,33 +17,37 @@ class DesktopTransferScheduler(
     dispatchers: DispatcherProvider
 ) : TransferScheduler {
 
-    private val scope = CoroutineScope(SupervisorJob() + dispatchers.io)
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val draining = AtomicBoolean(false)
-    private val requested = AtomicBoolean(false)
+    private val maxConcurrent = 8
+    private var activeDrains = 0
 
     override fun kick(allowMetered: Boolean) {
-        requested.set(true)
-        if (!draining.compareAndSet(false, true)) return
+        if (activeDrains >= maxConcurrent) return
+        activeDrains++
         scope.launch {
             try {
-                while (requested.getAndSet(false)) {
-                    while (drainer.drain(
-                            isStopped = { false },
-                            onTerminalFailure = { }
-                        ) == TransferDrainResult.INTERRUPTED
-                    ) {
-                        delay(RETRY_DELAY_SECONDS.seconds)
-                    }
+                while (drainer.drain(
+                        isStopped = { activeDrains <= 0 },
+                        onTerminalFailure = { }
+                    ) == TransferDrainResult.INTERRUPTED
+                ) {
+                    if (activeDrains > 0) delay(15.seconds)
                 }
             } finally {
-                draining.set(false)
+                activeDrains--
             }
-            if (requested.get()) kick(allowMetered)
+            if (activeDrains < maxConcurrent) kick(allowMetered)
         }
     }
 
     override fun rekick(allowMetered: Boolean) {
+        // Trigger immediate re-drain
         kick(allowMetered)
+    }
+
+    override fun close() {
+        draining.set(true)
     }
 
     private companion object {

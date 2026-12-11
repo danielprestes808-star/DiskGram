@@ -243,7 +243,16 @@ internal class ExplorerWebDav(
         x.responseHeaders.set("Content-Type", f.mimeType)
         x.responseHeaders.set("Content-Length", length.toString())
         val code = if (range == null) 200 else 206
-        if (x.requestMethod == "HEAD" || length == 0L) { x.sendResponseHeaders(code, -1); return }
+        if (x.requestMethod == "HEAD" || length <= 0L) { x.sendResponseHeaders(code, -1); return }
+        // Set ETag for cache validation
+        val etag = "\"${f.file_id.replace(" ", "+")}-${size}\""
+        x.responseHeaders.set("ETag", etag)
+        // If-None-Match check for GET (304 Not Modified)
+        val ifNoneMatch = x.requestHeaders.getFirst("If-None-Match")
+        if (ifNoneMatch != null && ifNoneMatch == etag) {
+            x.sendResponseHeaders(304, -1)
+            return
+        }
         val local = f.localPath?.let(::File)?.takeIf { it.isFile && it.length() == size }
         val remote = if (local == null) media.sourceFor(f) ?: throw DavFailure(503) else null
         try {
