@@ -57,6 +57,9 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarOutline
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -691,54 +694,6 @@ fun FilesScreen(
                                                 )
                                             }
                                             Box {
-                                                IconButton(onClick = { showMediaSourceMenu = true }) {
-                                                    Icon(
-                                                        Icons.Filled.PhotoLibrary,
-                                                        contentDescription = "Media source",
-                                                        tint = if (mediaSource == null) {
-                                                            MaterialTheme.colorScheme.onSurface
-                                                        } else {
-                                                            MaterialTheme.colorScheme.primary
-                                                        }
-                                                    )
-                                                }
-                                                GlassDropdownMenu(
-                                                    expanded = showMediaSourceMenu,
-                                                    onDismissRequest = { showMediaSourceMenu = false }
-                                                ) {
-                                                    FocusRingHost {
-                                                        DropdownMenuItem(
-                                                            text = { Text(stringResource(Res.string.files_media_all)) },
-                                                            onClick = {
-                                                                showMediaSourceMenu = false
-                                                                viewModel.setMediaSource(null)
-                                                            }
-                                                        )
-                                                        DropdownMenuItem(
-                                                            text = { Text(stringResource(Res.string.files_media_gallery)) },
-                                                            onClick = {
-                                                                showMediaSourceMenu = false
-                                                                viewModel.setMediaSource(AppMediaSource.GALLERY)
-                                                            }
-                                                        )
-                                                        DropdownMenuItem(
-                                                            text = { Text(stringResource(Res.string.files_media_pc)) },
-                                                            onClick = {
-                                                                showMediaSourceMenu = false
-                                                                viewModel.setMediaSource(AppMediaSource.PC)
-                                                            }
-                                                        )
-                                                        DropdownMenuItem(
-                                                            text = { Text(stringResource(Res.string.files_media_channels)) },
-                                                            onClick = {
-                                                                showMediaSourceMenu = false
-                                                                viewModel.setMediaSource(AppMediaSource.CHANNELS)
-                                                            }
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                            Box {
                                                 IconButton(onClick = { showOriginMenu = true }) {
                                                     Icon(
                                                         Icons.Filled.Storage,
@@ -767,6 +722,55 @@ fun FilesScreen(
                                                                 onClick = {
                                                                     showOriginMenu = false
                                                                     viewModel.setOriginFilter(origin)
+                                                                }
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                                // ── Selector de origem de mídia ──────────────────────
+                                                Box {
+                                                    IconButton(onClick = { showMediaSourceMenu = true }) {
+                                                        Icon(
+                                                            Icons.Filled.PhotoLibrary,
+                                                            contentDescription = "Origem de mídia",
+                                                            tint = if (mediaSource == null) {
+                                                                MaterialTheme.colorScheme.onSurface
+                                                            } else {
+                                                                MaterialTheme.colorScheme.primary
+                                                            }
+                                                        )
+                                                    }
+                                                    GlassDropdownMenu(
+                                                        expanded = showMediaSourceMenu,
+                                                        onDismissRequest = { showMediaSourceMenu = false }
+                                                    ) {
+                                                        FocusRingHost {
+                                                            DropdownMenuItem(
+                                                                text = { Text(stringResource(Res.string.files_media_all)) },
+                                                                onClick = {
+                                                                    showMediaSourceMenu = false
+                                                                    viewModel.setMediaSource(null)
+                                                                }
+                                                            )
+                                                            DropdownMenuItem(
+                                                                text = { Text(stringResource(Res.string.files_media_gallery)) },
+                                                                onClick = {
+                                                                    showMediaSourceMenu = false
+                                                                    viewModel.setMediaSource(AppMediaSource.GALLERY)
+                                                                }
+                                                            )
+                                                            DropdownMenuItem(
+                                                                text = { Text(stringResource(Res.string.files_media_pc)) },
+                                                                onClick = {
+                                                                    showMediaSourceMenu = false
+                                                                    viewModel.setMediaSource(AppMediaSource.PC)
+                                                                }
+                                                            )
+                                                            DropdownMenuItem(
+                                                                text = { Text(stringResource(Res.string.files_media_channels)) },
+                                                                onClick = {
+                                                                    showMediaSourceMenu = false
+                                                                    viewModel.setMediaSource(AppMediaSource.CHANNELS)
                                                                 }
                                                             )
                                                         }

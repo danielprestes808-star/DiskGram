@@ -238,9 +238,10 @@ class FilesViewModel(
         selectionCapabilities,
         folderSelection,
         currentFolder,
+        mediaSource,
         combine(settingsRepository.preferences, currentFolder, _originFilter) { prefs, folder, origin ->
             Triple(prefs, folder, origin)
-        }.flatMapLatest { (prefs, folder, origin) ->
+        }.flatMapLatest { (prefs, folder, origin, mediaSource) ->
             fileRepository.observeFolders(
                 parentId = folderId,
                 showHidden = folder?.isHidden == true,
@@ -250,14 +251,20 @@ class FilesViewModel(
                 origin = origin
             )
         }
-    ) { prefs: UserPreferences, selectionState, selectedFolders, folder, folders ->
+    ) { prefs: UserPreferences, selectionState, selectedFolders, folder, folders, mediaSource ->
         val (selected, capabilities) = selectionState
+        // Filtrar pastas Galeria_* quando MediaSource for GALLERY
+        val displayFolders = if (mediaSource == MediaSource.GALLERY) {
+            folders.filter { it.name?.startsWith("Galeria_", ignoreCase = true) == true }
+        } else {
+            folders
+        }
         FilesUiState(
             folderId = folderId,
             folderName = folder?.name?.let(UiText::Plain)
                 ?: UiText.Resource(Res.string.files_root_name),
             breadcrumbs = breadcrumbsFor(folder),
-            folders = folders,
+            folders = displayFolders,
             selection = selected,
             folderSelection = selectedFolders,
             viewMode = prefs.viewMode,
