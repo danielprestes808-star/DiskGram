@@ -27,14 +27,24 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.Radio
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.RefreshCw
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Button
@@ -173,6 +183,8 @@ import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+
+private val AVATAR_SIZE = 32.dp
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -334,11 +346,11 @@ fun HomeScreen(
                 }
                 // Supergroups section
                 item(key = "supergroups") {
-                    SupergroupsSection(supergroups) { onFilterPlatform(it) }
+                    SupergroupsSection(supergroups) { it }
                 }
                                 // Channels section
                 item(key = "channels") {
-                    ChannelsSection(channels) { onSyncChannel(it) }
+                    ChannelsSection(channels) { it }
                 }
                 if (state.missingPermissions.isNotEmpty()) {
                     item(key = "permissions") {
@@ -1131,7 +1143,7 @@ fun PlatformCard(card: BaseDesignCard) {
 }
 
 @Composable
-fun SupergroupsSection(supergroups: List<BaseDesignSupergroup>, onFilterPlatform: (SourcePlatform?) -> Unit) {
+fun SupergroupsSection(supergroups: List<BaseDesignSupergroup>, onFilterPlatform: (String?) -> Unit) {
     if (supergroups.isEmpty()) return
     Card(
         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -1169,7 +1181,7 @@ fun SupergroupsSection(supergroups: List<BaseDesignSupergroup>, onFilterPlatform
                                 modifier = Modifier
                                     .size(24.dp)
                                     .clip(CircleShape)
-                                    .background(group.color.toMaterialColor)
+                                    .background(group.color)
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
@@ -1201,7 +1213,7 @@ fun SupergroupsSection(supergroups: List<BaseDesignSupergroup>, onFilterPlatform
 }
 
 @Composable
-fun ChannelsSection(channels: List<BaseDesignChannel>, onSyncChannel: (DriveChannel?) -> Unit) {
+fun ChannelsSection(channels: List<BaseDesignChannel>, onSyncChannel: (String?) -> Unit) {
     if (channels.isEmpty()) return
     Card(
         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -1238,7 +1250,7 @@ fun ChannelsSection(channels: List<BaseDesignChannel>, onSyncChannel: (DriveChan
                             modifier = Modifier
                                 .size(20.dp)
                                 .clip(CircleShape)
-                                .background(channel.color.toMaterialColor)
+                                .background(channel.color)
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
@@ -1268,20 +1280,20 @@ fun ChannelsSection(channels: List<BaseDesignChannel>, onSyncChannel: (DriveChan
     }
 }
 
-private data class BaseDesignCard(
+data class BaseDesignCard(
     val icon: ImageVector,
     val label: String,
     val description: String,
     val count: String
 )
 
-private data class BaseDesignSupergroup(
+data class BaseDesignSupergroup(
     val name: String,
     val color: Color,
     val topics: List<String>
 )
 
-private data class BaseDesignChannel(
+data class BaseDesignChannel(
     val name: String,
     val color: Color,
     val media: Int

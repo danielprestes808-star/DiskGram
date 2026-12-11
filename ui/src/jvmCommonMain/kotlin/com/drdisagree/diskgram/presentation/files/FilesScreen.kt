@@ -1,4 +1,4 @@
-package com.drdisagree.diskgram.presentation.files
+﻿package com.drdisagree.diskgram.presentation.files
 
 import com.drdisagree.diskgram.presentation.components.glass.LocalGlassBackdrop
 import androidx.compose.foundation.shape.CircleShape
@@ -733,7 +733,7 @@ fun FilesScreen(
                                                         }
                                                     }
                                                 }
-                                                // ── Selector de origem de mídia ──────────────────────
+                                                // â”€â”€ Selector de origem de mÃ­dia â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                                                 Box {
                                                     IconButton(onClick = { showMediaSourceMenu = true }) {
                                                         Icon(
@@ -763,6 +763,7 @@ fun FilesScreen(
                                                                         AppMediaSource.GALLERY -> Res.string.files_media_gallery
                                                                         AppMediaSource.PC -> Res.string.files_media_pc
                                                                         AppMediaSource.CHANNELS -> Res.string.files_media_channels
+                                                                        null -> Res.string.files_media_all
                                                                     }
                                                                 ),
                                                                 style = MaterialTheme.typography.bodySmall,
@@ -1226,7 +1227,7 @@ private fun CrumbRow(
         if (collapsed.isNotEmpty()) {
             Box {
                 CrumbLabel(
-                    text = "…",
+                    text = "â€¦",
                     current = false,
                     onClick = { onShowCollapsed(true) }
                 )
