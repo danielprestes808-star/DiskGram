@@ -145,10 +145,7 @@ import com.drdisagree.diskgram.presentation.components.LazyIndexLocator
 import com.drdisagree.diskgram.presentation.components.MenuAction
 import com.drdisagree.diskgram.presentation.components.PointerMenu
 import com.drdisagree.diskgram.presentation.components.RefreshAction
-import com.drdisagree.diskgram.domain.model.MediaSource
-import com.drdisagree.diskgram.domain.model.MediaSource
-import com.drdisagree.diskgram.domain.model.MediaSource
-import com.drdisagree.diskgram.domain.model.MediaSource
+import com.drdisagree.diskgram.domain.model.MediaSource as AppMediaSource
 import com.drdisagree.diskgram.presentation.components.RefreshableContent
 import com.drdisagree.diskgram.presentation.components.RenameDialog
 import com.drdisagree.diskgram.presentation.components.SortMenu
@@ -694,6 +691,54 @@ fun FilesScreen(
                                                 )
                                             }
                                             Box {
+                                                IconButton(onClick = { showMediaSourceMenu = true }) {
+                                                    Icon(
+                                                        Icons.Filled.PhotoLibrary,
+                                                        contentDescription = "Media source",
+                                                        tint = if (mediaSource == null) {
+                                                            MaterialTheme.colorScheme.onSurface
+                                                        } else {
+                                                            MaterialTheme.colorScheme.primary
+                                                        }
+                                                    )
+                                                }
+                                                GlassDropdownMenu(
+                                                    expanded = showMediaSourceMenu,
+                                                    onDismissRequest = { showMediaSourceMenu = false }
+                                                ) {
+                                                    FocusRingHost {
+                                                        DropdownMenuItem(
+                                                            text = { Text(stringResource(Res.string.files_media_all)) },
+                                                            onClick = {
+                                                                showMediaSourceMenu = false
+                                                                viewModel.setMediaSource(null)
+                                                            }
+                                                        )
+                                                        DropdownMenuItem(
+                                                            text = { Text(stringResource(Res.string.files_media_gallery)) },
+                                                            onClick = {
+                                                                showMediaSourceMenu = false
+                                                                viewModel.setMediaSource(AppMediaSource.GALLERY)
+                                                            }
+                                                        )
+                                                        DropdownMenuItem(
+                                                            text = { Text(stringResource(Res.string.files_media_pc)) },
+                                                            onClick = {
+                                                                showMediaSourceMenu = false
+                                                                viewModel.setMediaSource(AppMediaSource.PC)
+                                                            }
+                                                        )
+                                                        DropdownMenuItem(
+                                                            text = { Text(stringResource(Res.string.files_media_channels)) },
+                                                            onClick = {
+                                                                showMediaSourceMenu = false
+                                                                viewModel.setMediaSource(AppMediaSource.CHANNELS)
+                                                            }
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            Box {
                                                 IconButton(onClick = { showOriginMenu = true }) {
                                                     Icon(
                                                         Icons.Filled.Storage,
@@ -742,34 +787,6 @@ fun FilesScreen(
                                                     )
                                                 }
                                                 SortMenu(
-                                                // ── Media Source Selector ────────────────────────────────
-                                                Row(
-                                                    Modifier.fillMaxWidth(),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.Center
-                                                ) {
-                                                    MediaSourceChip(
-                                                        selected = mediaSource == MediaSource.GALLERY,
-                                                        onClick = { showMediaSourceMenu = true },
-                                                        icon = Icons.Filled.PhotoLibrary,
-                                                        label = stringResource(Res.string.files_media_gallery),
-                                                        description = "Pastas Galeria_*"
-                                                    )
-                                                    MediaSourceChip(
-                                                        selected = mediaSource == MediaSource.PC,
-                                                        onClick = { showMediaSourceMenu = true },
-                                                        icon = Icons.Filled.Computer,
-                                                        label = stringResource(Res.string.files_media_pc),
-                                                        description = "Arquivos do computador"
-                                                    )
-                                                    MediaSourceChip(
-                                                        selected = mediaSource == MediaSource.CHANNELS,
-                                                        onClick = { showMediaSourceMenu = true },
-                                                        icon = Icons.Filled.Sync,
-                                                        label = stringResource(Res.string.files_media_channels),
-                                                        description = "Mídias de canais sincronizados"
-                                                    )
-                                                }
                                                     expanded = showSortMenu,
                                                     current = state.sortField,
                                                     direction = state.sortDirection,

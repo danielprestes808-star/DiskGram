@@ -326,6 +326,10 @@
     <string name="files_origin_phone">Phone</string>
     <string name="files_origin_channel">Synchronized channels</string>
     <string name="files_origin_unknown">Unidentified</string>
+    <string name="files_media_gallery">Gallery</string>
+    <string name="files_media_pc">PC</string>
+    <string name="files_media_channels">Channels</string>
+    <string name="files_media_all">All media</string>
     <string name="files_add_files">Upload files</string>
     <string name="files_add_folder">Upload folder</string>
     <string name="files_archive">Archive</string>
