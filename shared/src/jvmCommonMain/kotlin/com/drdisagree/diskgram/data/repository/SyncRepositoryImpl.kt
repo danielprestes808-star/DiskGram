@@ -615,7 +615,13 @@ class SyncRepositoryImpl(
                 ReconcileResult.UPDATED
             }
 
-            else -> ReconcileResult.UNCHANGED
+            else -> {
+                val liveId = entity.remoteFileId
+                if (liveId != null && liveId != existing.remoteFileId) {
+                    fileDao.setRemoteFileId(existing.id, liveId)
+                }
+                ReconcileResult.UNCHANGED
+            }
         }
     }
 

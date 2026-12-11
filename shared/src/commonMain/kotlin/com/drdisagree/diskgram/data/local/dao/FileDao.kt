@@ -27,6 +27,9 @@ interface FileDao {
     @Update
     suspend fun update(file: FileEntity)
 
+    @Query("UPDATE files SET remoteFileId = :remoteFileId WHERE id = :id")
+    suspend fun setRemoteFileId(id: String, remoteFileId: String)
+
     @Query(
         """SELECT * FROM files
             WHERE sizeBytes = :sizeBytes AND chatId IS :chatId

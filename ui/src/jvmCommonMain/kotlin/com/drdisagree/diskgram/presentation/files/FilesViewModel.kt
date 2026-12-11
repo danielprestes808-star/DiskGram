@@ -133,16 +133,15 @@ class FilesViewModel(
 
     fun setMediaSource(source: MediaSource?) {
         _mediaSource.value = source
-        // Map MediaSource to originFilter
-        when (source) {
-            MediaSource.GALLERY -> { /* Logic to filter Galeria_* folders - needs exploration */ }
-            MediaSource.PC -> setOriginFilter(FileOrigin.COMPUTER)
-            MediaSource.CHANNELS -> setOriginFilter(FileOrigin.SYNC_CHANNEL)
-            null -> setOriginFilter(null)
+        _originFilter.value = when (source) {
+            MediaSource.GALLERY, null -> null
+            MediaSource.PC -> FileOrigin.COMPUTER
+            MediaSource.CHANNELS -> FileOrigin.SYNC_CHANNEL
         }
     }
 
     fun setOriginFilter(origin: FileOrigin?) {
+        _mediaSource.value = null
         _originFilter.value = origin
     }
 

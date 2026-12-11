@@ -52,6 +52,11 @@ class RepeatSyncTest {
 
         assertEquals(0, second.inserted)
         assertEquals(0, second.updated)
+        val stored = harness.database.fileDao().byIds(listOf("f1", "f2"))
+        assertEquals(2, stored.size)
+        stored.forEach { entity ->
+            assertEquals("remote-${entity.messageId}-next-session", entity.remoteFileId)
+        }
     }
 
     private fun stats(result: AppResult<SyncStats>): SyncStats =
