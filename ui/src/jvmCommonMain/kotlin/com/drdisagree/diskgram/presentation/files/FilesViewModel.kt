@@ -21,6 +21,7 @@ import com.drdisagree.diskgram.domain.model.FileQuerySpec
 import com.drdisagree.diskgram.domain.model.FileSortField
 import com.drdisagree.diskgram.domain.model.SortDirection
 import com.drdisagree.diskgram.domain.model.UserPreferences
+import com.drdisagree.diskgram.domain.model.MediaSource
 import com.drdisagree.diskgram.domain.repository.FileRepository
 import com.drdisagree.diskgram.domain.repository.SettingsRepository
 import com.drdisagree.diskgram.domain.repository.SyncRepository
@@ -118,6 +119,20 @@ class FilesViewModel(
     private val selection = MutableStateFlow<Set<String>>(emptySet())
     private val folderSelection = MutableStateFlow<Set<String>>(emptySet())
     private val _originFilter = MutableStateFlow(filesRoute.origin.toFileOrigin())
+    private val _mediaSource = MutableStateFlow<MediaSource?>(null)
+
+    val mediaSource: StateFlow<MediaSource?> = _mediaSource.asStateFlow()
+
+    fun setMediaSource(source: MediaSource?) {
+        _mediaSource.value = source
+        // Map MediaSource to originFilter
+        when (source) {
+            MediaSource.GALLERY -> { /* Logic to filter Galeria_* folders - needs exploration */ }
+            MediaSource.PC -> setOriginFilter(FileOrigin.COMPUTER)
+            MediaSource.CHANNELS -> setOriginFilter(FileOrigin.SYNC_CHANNEL)
+            null -> setOriginFilter(null)
+        }
+    }
 
     fun setOriginFilter(origin: FileOrigin?) {
         _originFilter.value = origin

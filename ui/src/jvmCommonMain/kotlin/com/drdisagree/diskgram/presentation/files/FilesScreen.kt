@@ -145,6 +145,10 @@ import com.drdisagree.diskgram.presentation.components.LazyIndexLocator
 import com.drdisagree.diskgram.presentation.components.MenuAction
 import com.drdisagree.diskgram.presentation.components.PointerMenu
 import com.drdisagree.diskgram.presentation.components.RefreshAction
+import com.drdisagree.diskgram.domain.model.MediaSource
+import com.drdisagree.diskgram.domain.model.MediaSource
+import com.drdisagree.diskgram.domain.model.MediaSource
+import com.drdisagree.diskgram.domain.model.MediaSource
 import com.drdisagree.diskgram.presentation.components.RefreshableContent
 import com.drdisagree.diskgram.presentation.components.RenameDialog
 import com.drdisagree.diskgram.presentation.components.SortMenu
@@ -280,6 +284,8 @@ fun FilesScreen(
 
     var showCreateFolder by remember { mutableStateOf(false) }
     var showOriginMenu by remember { mutableStateOf(false) }
+    var showMediaSourceMenu by remember { mutableStateOf(false) }
+    val mediaSource by viewModel.mediaSource.collectAsStateWithLifecycle()
     var showBackupDialog by remember { mutableStateOf(false) }
     val settingsRepository = koinInject<SettingsRepository>()
     var storageChatId by remember { mutableStateOf<Long?>(null) }
@@ -736,6 +742,34 @@ fun FilesScreen(
                                                     )
                                                 }
                                                 SortMenu(
+                                                // ── Media Source Selector ────────────────────────────────
+                                                Row(
+                                                    Modifier.fillMaxWidth(),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.Center
+                                                ) {
+                                                    MediaSourceChip(
+                                                        selected = mediaSource == MediaSource.GALLERY,
+                                                        onClick = { showMediaSourceMenu = true },
+                                                        icon = Icons.Filled.PhotoLibrary,
+                                                        label = stringResource(Res.string.files_media_gallery),
+                                                        description = "Pastas Galeria_*"
+                                                    )
+                                                    MediaSourceChip(
+                                                        selected = mediaSource == MediaSource.PC,
+                                                        onClick = { showMediaSourceMenu = true },
+                                                        icon = Icons.Filled.Computer,
+                                                        label = stringResource(Res.string.files_media_pc),
+                                                        description = "Arquivos do computador"
+                                                    )
+                                                    MediaSourceChip(
+                                                        selected = mediaSource == MediaSource.CHANNELS,
+                                                        onClick = { showMediaSourceMenu = true },
+                                                        icon = Icons.Filled.Sync,
+                                                        label = stringResource(Res.string.files_media_channels),
+                                                        description = "Mídias de canais sincronizados"
+                                                    )
+                                                }
                                                     expanded = showSortMenu,
                                                     current = state.sortField,
                                                     direction = state.sortDirection,
