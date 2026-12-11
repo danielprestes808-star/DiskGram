@@ -736,13 +736,43 @@ fun FilesScreen(
                                                     IconButton(onClick = { showMediaSourceMenu = true }) {
                                                         Icon(
                                                             Icons.Filled.PhotoLibrary,
-                                                            contentDescription = "Origem de mídia",
+                                                            contentDescription = if (mediaSource == null) {
+                                                                stringResource(Res.string.files_media_all)
+                                                            } else {
+                                                                stringResource(
+                                                                    when (mediaSource) {
+                                                                        AppMediaSource.GALLERY -> Res.string.files_media_gallery
+                                                                        AppMediaSource.PC -> Res.string.files_media_pc
+                                                                        AppMediaSource.CHANNELS -> Res.string.files_media_channels
+                                                                    }
+                                                                )
+                                                            },
                                                             tint = if (mediaSource == null) {
                                                                 MaterialTheme.colorScheme.onSurface
                                                             } else {
                                                                 MaterialTheme.colorScheme.primary
                                                             }
                                                         )
+                                                        if (mediaSource != null) {
+                                                            Icon(
+                                                                imageVector = Icons.Filled.KeyboardArrowRight,
+                                                                contentDescription = null,
+                                                                tint = MaterialTheme.colorScheme.onSurface,
+                                                                modifier = Modifier.size(16.dp)
+                                                            )
+                                                            Text(
+                                                                text = stringResource(
+                                                                    when (mediaSource) {
+                                                                        AppMediaSource.GALLERY -> Res.string.files_media_gallery
+                                                                        AppMediaSource.PC -> Res.string.files_media_pc
+                                                                        AppMediaSource.CHANNELS -> Res.string.files_media_channels
+                                                                    }
+                                                                ),
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                color = MaterialTheme.colorScheme.primary,
+                                                                modifier = Modifier.padding(start = 4.dp)
+                                                            )
+                                                        }
                                                     }
                                                     GlassDropdownMenu(
                                                         expanded = showMediaSourceMenu,
