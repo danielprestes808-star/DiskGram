@@ -34,17 +34,15 @@ import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Computer
-import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Radio
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.RefreshCw
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Button
@@ -1268,7 +1266,7 @@ fun ChannelsSection(channels: List<BaseDesignChannel>, onSyncChannel: (String?) 
                         )
                         Spacer(Modifier.width(8.dp))
                         Icon(
-                            imageVector = Icons.Filled.RefreshCw,
+                            imageVector = Icons.Filled.Refresh,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(14.dp)
@@ -1313,7 +1311,7 @@ private val platformCards: List<BaseDesignCard> = listOf(
         count = "18"
     ),
     BaseDesignCard(
-        icon = Icons.Filled.Smartphone,
+        icon = Icons.Filled.PhoneAndroid,
         label = "Celular",
         description = "Fotos e arquivos móveis",
         count = "36"
@@ -1330,17 +1328,17 @@ private val supergroups: List<BaseDesignSupergroup> = listOf(
     BaseDesignSupergroup(
         name = "Arquivos do computador",
         color = Color(0xFF43C7E8),
-        topics = ["Documentos", "Projetos", "Downloads"]
+        topics = listOf("Documentos", "Projetos", "Downloads")
     ),
     BaseDesignSupergroup(
         name = "Arquivos do celular",
         color = Color(0xFF00D1C2),
-        topics = ["Fotos", "Vídeos", "Áudios"]
+        topics = listOf("Fotos", "Vídeos", "Áudios")
     ),
     BaseDesignSupergroup(
         name = "Mídias de canais",
         color = Color(0xFFA3E635),
-        topics = ["Tech em Foco", "Viagens pelo Mundo"]
+        topics = listOf("Tech em Foco", "Viagens pelo Mundo")
     )
 )
 
