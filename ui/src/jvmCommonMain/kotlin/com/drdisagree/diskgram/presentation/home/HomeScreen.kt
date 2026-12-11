@@ -322,6 +322,31 @@ fun HomeScreen(
                     top = 8.dp,
                     bottom = 24.dp + LocalBottomBarInset.current
                 ),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Platform cards row at top
+                item(key = "platform-cards") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        platformCards.forEach { card ->
+                            PlatformCard(card)
+                        }
+                    }
+                }
+                // Supergroups section
+                item(key = "supergroups") {
+                    SupergroupsSection(supergroups) { onFilterPlatform(it) }
+                }
+                // Channels section
+                item(key = "channels") {
+                    ChannelsSection(channels) { onSyncChannel(it) }
+                }
+                state = homeListState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = padding.add(
+                    horizontal = 16.dp,
+                    top = 8.dp,
+                    bottom = 24.dp + LocalBottomBarInset.current
+                ),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 if (state.missingPermissions.isNotEmpty()) {
@@ -1062,7 +1087,272 @@ private fun backupFreshnessLabel(
     }
 }
 
-private val AVATAR_SIZE = 32.dp
+@Composable
+fun PlatformCard(card: BaseDesignCard) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .padding(vertical = 4.dp)
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        MaterialTheme.colorScheme.surface,
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.8f)
+                    )
+                )
+            )
+            .clip(RoundedCornerShape(12.dp))
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = card.icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = card.label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = card.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = card.count,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+fun SupergroupsSection(supergroups: List<BaseDesignSupergroup>, onFilterPlatform: (SourcePlatform?) -> Unit) {
+    if (supergroups.isEmpty()) return
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+        ),
+        shape = MaterialTheme.shapes.medium
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().weight(1f).padding(bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Supergrupos",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Ver todos",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.clickable { onFilterPlatform(null) }
+                )
+            }
+            if (supergroups.isNotEmpty()) {
+                supergroups.forEach { group ->
+                    Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(group.color.toMaterialColor)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = group.name,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = group.topics.joinToString(", ") { it },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Icon(
+                                imageVector = Icons.Filled.ExpandMore,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ChannelsSection(channels: List<BaseDesignChannel>, onSyncChannel: (DriveChannel?) -> Unit) {
+    if (channels.isEmpty()) return
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+        ),
+        shape = MaterialTheme.shapes.medium
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().weight(1f).padding(bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Canais sincronizados",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Acompanhar",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.clickable { onSyncChannel(null) }
+                )
+            }
+            if (channels.isNotEmpty()) {
+                channels.forEach { channel ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(20.dp)
+                                .clip(CircleShape)
+                                .background(channel.color.toMaterialColor)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = channel.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "${channel.media} mídias",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.Filled.RefreshCw,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class BaseDesignCard(
+    val icon: ImageVector,
+    val label: String,
+    val description: String,
+    val count: String
+)
+
+private data class BaseDesignSupergroup(
+    val name: String,
+    val color: Color,
+    val topics: List<String>
+)
+
+private data class BaseDesignChannel(
+    val name: String,
+    val color: Color,
+    val media: Int
+)
+
+private val platformCards: List<BaseDesignCard> = listOf(
+    BaseDesignCard(
+        icon = Icons.Filled.Send,
+        label = "Telegram",
+        description = "Supergrupos e tópicos",
+        count = "42"
+    ),
+    BaseDesignCard(
+        icon = Icons.Filled.Computer,
+        label = "Computador",
+        description = "Disco virtual deste PC",
+        count = "18"
+    ),
+    BaseDesignCard(
+        icon = Icons.Filled.Smartphone,
+        label = "Celular",
+        description = "Fotos e arquivos móveis",
+        count = "36"
+    ),
+    BaseDesignCard(
+        icon = Icons.Filled.Radio,
+        label = "Canais",
+        description = "Mídias de outros canais",
+        count = "2"
+    )
+)
+
+private val supergroups: List<BaseDesignSupergroup> = listOf(
+    BaseDesignSupergroup(
+        name = "Arquivos do computador",
+        color = Color(0xFF43C7E8),
+        topics = ["Documentos", "Projetos", "Downloads"]
+    ),
+    BaseDesignSupergroup(
+        name = "Arquivos do celular",
+        color = Color(0xFF00D1C2),
+        topics = ["Fotos", "Vídeos", "Áudios"]
+    ),
+    BaseDesignSupergroup(
+        name = "Mídias de canais",
+        color = Color(0xFFA3E635),
+        topics = ["Tech em Foco", "Viagens pelo Mundo"]
+    )
+)
+
+private val channels: List<BaseDesignChannel> = listOf(
+    BaseDesignChannel(
+        name = "Tech em Foco",
+        color = Color(0xFF43C7E8),
+        media = 34
+    ),
+    BaseDesignChannel(
+        name = "Viagens pelo Mundo",
+        color = Color(0xFFA3E635),
+        media = 18
+    )
+)
 private const val RECOVERED_VISIBLE_MS = 2_000L
 private val BAR_HEIGHT = 14.dp
 private val BAR_GAP = 3.dp
