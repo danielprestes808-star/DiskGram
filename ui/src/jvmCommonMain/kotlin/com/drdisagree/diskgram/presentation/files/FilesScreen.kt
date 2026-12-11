@@ -63,6 +63,8 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.outlined.FolderOff
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
@@ -736,16 +738,11 @@ fun FilesScreen(
                                                     IconButton(onClick = { showMediaSourceMenu = true }) {
                                                         Icon(
                                                             Icons.Filled.PhotoLibrary,
-                                                            contentDescription = if (mediaSource == null) {
-                                                                stringResource(Res.string.files_media_all)
-                                                            } else {
-                                                                stringResource(
-                                                                    when (mediaSource) {
-                                                                        AppMediaSource.GALLERY -> Res.string.files_media_gallery
-                                                                        AppMediaSource.PC -> Res.string.files_media_pc
-                                                                        AppMediaSource.CHANNELS -> Res.string.files_media_channels
-                                                                    }
-                                                                )
+                                                            contentDescription = when (mediaSource) {
+                                                                null -> stringResource(Res.string.files_media_all)
+                                                                AppMediaSource.GALLERY -> stringResource(Res.string.files_media_gallery)
+                                                                AppMediaSource.PC -> stringResource(Res.string.files_media_pc)
+                                                                AppMediaSource.CHANNELS -> stringResource(Res.string.files_media_channels)
                                                             },
                                                             tint = if (mediaSource == null) {
                                                                 MaterialTheme.colorScheme.onSurface
@@ -755,7 +752,7 @@ fun FilesScreen(
                                                         )
                                                         if (mediaSource != null) {
                                                             Icon(
-                                                                imageVector = Icons.Filled.KeyboardArrowRight,
+                                                                imageVector = Icons.Filled.ExpandMore,
                                                                 contentDescription = null,
                                                                 tint = MaterialTheme.colorScheme.onSurface,
                                                                 modifier = Modifier.size(16.dp)

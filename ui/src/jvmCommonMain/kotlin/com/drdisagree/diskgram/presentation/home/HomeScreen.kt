@@ -336,19 +336,10 @@ fun HomeScreen(
                 item(key = "supergroups") {
                     SupergroupsSection(supergroups) { onFilterPlatform(it) }
                 }
-                // Channels section
+                                // Channels section
                 item(key = "channels") {
                     ChannelsSection(channels) { onSyncChannel(it) }
                 }
-                state = homeListState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = padding.add(
-                    horizontal = 16.dp,
-                    top = 8.dp,
-                    bottom = 24.dp + LocalBottomBarInset.current
-                ),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
                 if (state.missingPermissions.isNotEmpty()) {
                     item(key = "permissions") {
                         Column(Modifier.animateItem()) {
