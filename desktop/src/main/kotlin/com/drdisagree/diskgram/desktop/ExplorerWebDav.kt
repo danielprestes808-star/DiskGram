@@ -245,7 +245,7 @@ internal class ExplorerWebDav(
         val code = if (range == null) 200 else 206
         if (x.requestMethod == "HEAD" || length <= 0L) { x.sendResponseHeaders(code, -1); return }
         // Set ETag for cache validation
-        val etag = "\"${f.file_id.replace(" ", "+")}-${size}\""
+        val etag = "\"${f.id}-${size}\""
         x.responseHeaders.set("ETag", etag)
         // If-None-Match check for GET (304 Not Modified)
         val ifNoneMatch = x.requestHeaders.getFirst("If-None-Match")

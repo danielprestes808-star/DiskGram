@@ -7,8 +7,7 @@ import com.drdisagree.diskgram.core.transfer.TransferScheduler
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -17,7 +16,7 @@ class DesktopTransferScheduler(
     dispatchers: DispatcherProvider
 ) : TransferScheduler {
 
-    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val scope = CoroutineScope(SupervisorJob() + dispatchers.io)
     private val draining = AtomicBoolean(false)
     private val maxConcurrent = 8
     private var activeDrains = 0
@@ -42,12 +41,7 @@ class DesktopTransferScheduler(
     }
 
     override fun rekick(allowMetered: Boolean) {
-        // Trigger immediate re-drain
         kick(allowMetered)
-    }
-
-    override fun close() {
-        draining.set(true)
     }
 
     private companion object {
