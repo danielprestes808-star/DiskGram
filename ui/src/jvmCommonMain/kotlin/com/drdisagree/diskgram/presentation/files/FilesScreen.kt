@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -246,6 +247,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
+import com.drdisagree.diskgram.presentation.channels.ChannelBackupDialog
+import com.drdisagree.diskgram.domain.repository.SettingsRepository
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(
@@ -276,6 +280,10 @@ fun FilesScreen(
 
     var showCreateFolder by remember { mutableStateOf(false) }
     var showOriginMenu by remember { mutableStateOf(false) }
+    var showBackupDialog by remember { mutableStateOf(false) }
+    val settingsRepository = koinInject<SettingsRepository>()
+    var storageChatId by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(Unit) { storageChatId = settingsRepository.preferences.first().storageChatId }
     var confirmDeleteLocal by remember { mutableStateOf(false) }
     var showSortMenu by remember { mutableStateOf(false) }
     var showAddMenu by remember { mutableStateOf(false) }
@@ -737,7 +745,15 @@ fun FilesScreen(
                                                         viewModel.setSort(field, direction)
                                                     }
                                                 )
-                                            }
+                                                if (storageChatId != null) {
+                                                    IconButton(onClick = { showBackupDialog = true }) {
+                                                        Icon(
+                                                            Icons.Filled.CloudSync,
+                                                            contentDescription = "Backup de canais",
+                                                            tint = MaterialTheme.colorScheme.primary
+                                                        )
+                                                    }
+                                                }
                                         }
                                     }
                                 }
@@ -1026,6 +1042,9 @@ fun FilesScreen(
             },
             onDismiss = { confirmDeleteLocal = false }
         )
+    }
+    if (showBackupDialog && storageChatId != null) {
+        ChannelBackupDialog(storageChatId!!, { showBackupDialog = false })
     }
     LaunchedEffect(Unit) {
         viewModel.editRequests.collect { request ->

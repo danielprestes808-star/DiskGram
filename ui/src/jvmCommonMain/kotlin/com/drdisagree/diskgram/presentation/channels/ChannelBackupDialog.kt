@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.drdisagree.diskgram.core.telegram.BackupChannel
 import com.drdisagree.diskgram.data.repository.ChannelBackups
@@ -47,9 +48,14 @@ internal fun ChannelBackupDialog(drive: Long, dismiss: () -> Unit, backups: Chan
 
     AlertDialog(onDismissRequest = dismiss, title = { Text("Backup de canais") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Selecione os canais. Fotos e vídeos serão copiados pelo Telegram para tópicos com o mesmo nome. O backup verifica periodicamente se há mídias novas.")
-            Text("As cópias ficam visíveis no tópico como mídias comuns do Telegram, inclusive quando a criptografia de arquivos do DiskGram está ativada.")
-            
+            Text(
+                "Selecione canais para backup automático de fotos e vídeos via Telegram.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+
             // Select all / Deselect all checkbox
             Row(
                 Modifier.fillMaxWidth(),
@@ -77,7 +83,7 @@ internal fun ChannelBackupDialog(drive: Long, dismiss: () -> Unit, backups: Chan
                                 selected = targetIds
                             }
                         }
-                    ).padding(start = 8.dp),
+                    ).padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Checkbox(
@@ -93,40 +99,62 @@ internal fun ChannelBackupDialog(drive: Long, dismiss: () -> Unit, backups: Chan
                     color = MaterialTheme.colorScheme.primary
                 )
             }
-            
+
             OutlinedTextField(query, { query = it }, label = { Text("Buscar canal") }, singleLine = true)
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (error.isNotEmpty()) {
-                Text(error, color = MaterialTheme.colorScheme.error)
+                Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 TextButton(onClick = { reload++ }) { Text("Tentar novamente") }
             }
             val homonyms = remember(channels) { channels.groupingBy { it.title.lowercase() }.eachCount() }
-            LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 320.dp)) {
-                items(channels.filter { it.title.contains(query, true) }, key = { it.id }) { channel ->
+            LazyColumn(
+                Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 280.dp),
+                contentPadding = PaddingValues(vertical = 4.dp)
+            ) {
+                items(channels.filter { it.title.contains(query, true) || it.id.toString().contains(query) }, key = { it.id }) { channel ->
                     val checked = channel.id in selected
-                    Row(Modifier.fillMaxWidth().toggleable(checked, enabled = checked || !channel.protectedContent,
-                        role = Role.Checkbox, onValueChange = { enabled ->
-                            scope.launch {
-                                try {
-                                    backups.select(drive, channel, enabled)
-                                    selected = if (enabled) selected + channel.id else selected - channel.id
-                                } catch (e: CancellationException) { throw e }
-                                catch (e: Exception) { error = e.message.orEmpty() }
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(
+                            checked,
+                            enabled = checked || !channel.protectedContent,
+                            role = Role.Checkbox,
+                            onValueChange = { enabled ->
+                                scope.launch {
+                                    try {
+                                        backups.select(drive, channel, enabled)
+                                        selected = if (enabled) selected + channel.id else selected - channel.id
+                                    } catch (e: CancellationException) { throw e }
+                                    catch (e: Exception) { error = e.message.orEmpty() }
+                                }
                             }
-                        }).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ).padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Checkbox(checked, null, enabled = !channel.protectedContent)
                         val label = buildString {
-                            append(channel.title)
-                            if ((homonyms[channel.title.lowercase()] ?: 0) > 1) append(" (${channel.id})")
-                            if (channel.protectedContent && !channel.title.endsWith(" · indisponível")) append(" · protegido")
+                            val title = channel.title.ifEmpty { channel.id.toString() }
+                            append(title)
+                            if (channel.title.isEmpty() || (homonyms[channel.title.lowercase()] ?: 0) > 1) append(" (${channel.id})")
+                            if (channel.protectedContent && !title.endsWith(" · indisponível")) append(" · protegido")
                         }
-                        Text(label,
-                            Modifier.padding(start = 8.dp))
+                        Text(
+                            label,
+                            Modifier.padding(start = 8.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
             if (!loading && channels.isEmpty() && error.isEmpty()) Text("Nenhum canal encontrado nesta conta.")
-            if (status.text.isNotEmpty()) Text(status.text, color = if (status.busy) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+            if (status.text.isNotEmpty()) Text(
+                status.text,
+                color = if (status.busy) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }, confirmButton = {
         if (selected.isEmpty()) {
