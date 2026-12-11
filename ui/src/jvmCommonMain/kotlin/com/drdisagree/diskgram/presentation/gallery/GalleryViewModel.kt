@@ -292,9 +292,10 @@ class GalleryViewModel(
 
     fun selectAll() {
         viewModelScope.launch {
-                // Get all file IDs from the repository instead of using spec.first()
+                // Get all file IDs from the repository using the full spec (not spec.first())
                 // spec.first() only returns currently loaded items due to PagingData lazy loading
-                selection.update { fileRepository.fileIds().toSet() }
+                val ids = fileRepository.fileIds(spec).toSet()
+            selection.update { ids }
             _allSelected.update { true }
             _clickSelection.update { false }
         }

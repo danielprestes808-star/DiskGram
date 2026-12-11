@@ -226,15 +226,12 @@ class DiskGramDocumentsProvider : DocumentsProvider(), KoinComponent {
             ?: throw FileNotFoundException("Could not rename document: $result")
     }
 
-    override fun renameFolder(documentId: String, newName: String): String {
+    override fun renameFolder(documentId: String, newName: String): String? {
         val id = folderId(documentId) ?: throw FileNotFoundException("Not a DiskGram folder")
         val result = runBlocking(Dispatchers.IO) {
             fileRepository.renameFolder(id, newName)
         }
-        if (result is AppResult.Success) {
-            return folderDocumentId(id)
-        }
-        throw FileNotFoundException("Could not rename folder: $result")
+        return if (result is AppResult.Success) folderDocumentId(id) else null
     }
 
     private fun MatrixCursor.addDirectory(folder: DriveFolder) {
