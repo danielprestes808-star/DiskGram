@@ -10,6 +10,7 @@ import com.drdisagree.diskgram.presentation.navigation.Route
 data class PreviewSequence(
     val folderId: String? = null,
     val filterByFolder: Boolean = false,
+    val personalMedia: Boolean = false,
     val origin: FileOrigin? = null,
     val nameQuery: String? = null,
     val categories: List<FileCategory> = emptyList(),
@@ -26,6 +27,7 @@ data class PreviewSequence(
         folderId = folderId,
         filterByFolder = filterByFolder,
         origin = origin?.name,
+        personalMedia = personalMedia,
         nameQuery = nameQuery,
         categories = categories.takeIf { it.isNotEmpty() }
             ?.joinToString(CATEGORY_SEPARATOR) { it.name },

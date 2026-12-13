@@ -32,6 +32,7 @@ sealed interface Route {
     data class Preview(
         val fileId: String,
         val mediaOnly: Boolean = false,
+        val personalMedia: Boolean = false,
         val folderId: String? = null,
         val filterByFolder: Boolean = false,
         val origin: String? = null,

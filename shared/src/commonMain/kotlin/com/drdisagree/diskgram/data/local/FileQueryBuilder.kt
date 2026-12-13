@@ -123,6 +123,7 @@ object FileQueryBuilder {
             where.append(" AND category IN (${spec.categories.joinToString(",") { "?" }})")
             args.addAll(spec.categories.map { it.name })
         }
+        if (spec.personalMedia) where.append(" AND origin != 'SYNC_CHANNEL'")
         spec.origin?.let {
             where.append(" AND origin = ?")
             args.add(it.name)

@@ -119,6 +119,7 @@ class GalleryViewModel(
             folderId = albumFolderId,
             filterByFolder = isAlbumView,
             origin = currentOrigin.origin,
+            personalMedia = true,
             categories = when (currentTab) {
                 GalleryTab.PHOTOS -> listOf(FileCategory.IMAGE)
                 GalleryTab.VIDEOS -> listOf(FileCategory.VIDEO)
@@ -143,6 +144,7 @@ class GalleryViewModel(
             folderId = albumFolderId,
             filterByFolder = isAlbumView,
             origin = currentOrigin.origin,
+            personalMedia = true,
             categories = when (current) {
                 GalleryTab.PHOTOS -> listOf(FileCategory.IMAGE)
                 GalleryTab.VIDEOS -> listOf(FileCategory.VIDEO)

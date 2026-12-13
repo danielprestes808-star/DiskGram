@@ -93,10 +93,10 @@ class GalleryQueryTest {
         files.upsert(photo("hidden", taken).copy(origin = FileOrigin.PHONE, isHidden = true))
         files.upsert(photo("trashed", taken).copy(origin = FileOrigin.PHONE, trashedAt = taken))
         val media = listOf(FileCategory.IMAGE, FileCategory.VIDEO, FileCategory.AUDIO)
-        for ((origin, expected) in listOf(null to setOf("phone", "computer", "channel-audio", "unknown"),
+        for ((origin, expected) in listOf(null to setOf("phone", "computer", "unknown"),
             FileOrigin.PHONE to setOf("phone"), FileOrigin.COMPUTER to setOf("computer"),
-            FileOrigin.SYNC_CHANNEL to setOf("channel-audio"))) {
-            val spec = spec(SortDirection.DESCENDING).copy(categories = media, origin = origin)
+            FileOrigin.SYNC_CHANNEL to emptySet())) {
+            val spec = spec(SortDirection.DESCENDING).copy(categories = media, origin = origin, personalMedia = true)
             val page = files.galleryPagingSource(FileQueryBuilder.buildGallery(spec)).load(
                 PagingSource.LoadParams.Refresh(key = null, loadSize = 50, placeholdersEnabled = true)
             ) as PagingSource.LoadResult.Page
@@ -104,6 +104,10 @@ class GalleryQueryTest {
             assertEquals(expected, files.idList(FileQueryBuilder.buildIds(spec)).toSet())
             assertEquals(expected.size, files.observeGalleryDays(FileQueryBuilder.buildGalleryDays(spec))
                 .first().sumOf { it.count })
+            if (expected.isEmpty()) {
+                assertEquals(0, files.observeAlbumsScoped(false, false, TEST_CHAT, origin?.name).first().size)
+                continue
+            }
             val album = files.observeAlbumsScoped(false, false, TEST_CHAT, origin?.name).first().single()
             assertEquals(expected.size, album.itemCount)
             org.junit.Assert.assertTrue(album.coverFileId in expected)

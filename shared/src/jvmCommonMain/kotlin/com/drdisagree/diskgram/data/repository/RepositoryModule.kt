@@ -43,6 +43,9 @@ val repositoryModule = module {
     singleOf(::ChannelRepositoryImpl) bind ChannelRepository::class
     singleOf(::CacheRepositoryImpl) bind CacheRepository::class
     singleOf(::KeyBackupRepositoryImpl) bind KeyBackupRepository::class
+    single { com.drdisagree.diskgram.data.repository.ChannelCatalog(
+        java.io.File(get<com.drdisagree.diskgram.core.files.AppStoragePaths>().filesDir, "channel-library.db")
+    ) }
     singleOf(::ChannelBackups)
     singleOf(::TopicImporter)
 }

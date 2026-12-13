@@ -38,7 +38,7 @@ class ChannelSyncScreenTest {
         override suspend fun getCurrentUser() = TelegramUser(7, "A", "", null, "", false)
         override suspend fun backupChannels() = listOf(BackupChannel(30, "Cinema", false))
     }
-    private val backups = ChannelBackups(telegram, TopicImporter(telegram, unused()), unused(), unused(), store)
+    private val backups = ChannelBackups(telegram, com.drdisagree.diskgram.data.repository.ChannelCatalog(java.io.File("unused")), unused(), store)
 
     @Test fun separateLogsTabShowsPersistedEventsAndFiltersProblems() {
         store.data.value = preferencesOf(stringPreferencesKey("channel_backups_7_10_logs") to Json.encodeToString(listOf(

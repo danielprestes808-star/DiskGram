@@ -51,20 +51,17 @@ class ChannelSyncRecoveryTest {
             override suspend fun channelMediaPage(source: Long, cursor: Long) = page(cursor).let {
                 it.copy(documents = it.documents.map { doc -> doc.copy(chatId = source) })
             }
-            override suspend fun backupMarkerExists(destination: Long, topic: Long, source: RemoteDocument, marker: String) = marker in markers
-            override suspend fun copyChannelMedia(source: RemoteDocument, destination: Long, topic: Long, marker: String) {
-                if (source.chatId == failSource) error("Falha de conexão simulada")
-                if (restrict) throw ChannelMediaRestricted()
-                check(markers.add(marker)) { "Duplicate copy" }
+        }
+        private val index = object : ChannelCatalog(java.io.File("unused")) {
+            override suspend fun add(scope: String, item: RemoteDocument, mime: String): Boolean {
+                if (item.chatId == failSource || indexFails) error("Falha no catálogo")
+                if (!markers.add("$scope/${item.chatId}/${item.messageId}")) return false
                 copies++
                 onCopy()
+                return true
             }
         }
-        val index = object : SyncRepository by unused() {
-            override suspend fun incrementalSync(): AppResult<SyncStats> =
-                if (indexFails) AppResult.Failure(AppError.NotFound) else AppResult.Success(SyncStats(0, 0, 0))
-        }
-        fun service() = ChannelBackups(telegram, TopicImporter(telegram, h.database.folderDao()), h.settings, index, store)
+        fun service() = ChannelBackups(telegram, index, h.settings, store)
         override fun close() = h.close()
     }
 
@@ -165,16 +162,16 @@ class ChannelSyncRecoveryTest {
         }
     }
 
-    @Test fun indexingFailureAndProtectedMediaAreReported() = runBlocking {
+    @Test fun catalogWriteFailureRetriesFromCheckpoint() = runBlocking {
         Fixture().use { f ->
             val service = f.service()
             service.select(TEST_CHAT, f.source, true)
-            f.restrict = true
+
             f.indexFails = true
             assertFalse(service.run(TEST_CHAT))
             assertEquals(0, f.copies)
-            assertEquals(3, service.status.value.restricted)
-            assertTrue(service.status.value.text.contains("pastas"))
+            assertEquals(0L, service.selected(TEST_CHAT).single().media.page)
+            assertTrue(service.status.value.text.contains("catálogo"))
             f.indexFails = false
             assertTrue(service.run(TEST_CHAT))
             assertEquals(0, service.status.value.restricted)

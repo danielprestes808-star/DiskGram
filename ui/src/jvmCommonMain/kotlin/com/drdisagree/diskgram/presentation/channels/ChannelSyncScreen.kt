@@ -41,7 +41,7 @@ fun ChannelSyncScreen(
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(bottom = LocalBottomBarInset.current)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Destino: ${drives.firstOrNull { it.chatId == drive }?.displayName ?: "nenhuma unidade"}", Modifier.weight(1f))
+                Text("Perfil: ${drives.firstOrNull { it.chatId == drive }?.displayName ?: "nenhuma unidade"}", Modifier.weight(1f))
                 TextButton(onClick = onChannels) { Text("Unidades") }
             }
             ChannelSyncTabs(logsOnly, onSync, onLogs)
@@ -106,8 +106,8 @@ internal fun ChannelSyncPanel(drive: Long, backups: ChannelBackups = koinInject(
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text("Selecione os canais de origem. Fotos e vídeos são copiados para tópicos da unidade ativa; arquivos já copiados são reconhecidos ao retomar.", style = MaterialTheme.typography.bodyMedium)
-            Text("A unidade de destino precisa ser um supergrupo com permissão para criar tópicos. Conteúdo protegido pelo Telegram não pode ser copiado.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+            Text("Selecione canais para consultar suas mídias diretamente no Telegram.", style = MaterialTheme.typography.bodyMedium)
+            Text("O catálogo é local. Nenhum tópico ou cópia será criado no supergrupo.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
         }
         item {
             Card(Modifier.fillMaxWidth()) {
@@ -116,7 +116,7 @@ internal fun ChannelSyncPanel(drive: Long, backups: ChannelBackups = koinInject(
                     if (status.drive == drive) {
                         if (status.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                         if (status.text.isNotBlank()) Text(status.text, color = if (status.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                        Text("${status.copied} copiada(s) · ${status.existing} já existente(s) · ${status.restricted} restrita(s)")
+                        Text("${status.copied} indexada(s) · ${status.existing} já existente(s) · ${status.restricted} restrita(s)")
                     } else if (status.busy) Text("Outra unidade está sendo sincronizada. Aguarde a conclusão.")
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { backups.syncNow(drive) }, enabled = !status.busy && !loading && !saving && selected.isNotEmpty()) { Text("Sincronizar agora") }

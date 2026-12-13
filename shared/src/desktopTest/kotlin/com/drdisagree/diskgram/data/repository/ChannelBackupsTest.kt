@@ -47,18 +47,16 @@ class ChannelBackupsTest {
                         else -> error("unexpected cursor")
                     }
                 }
-                override suspend fun backupMarkerExists(destination: Long, topic: Long, source: RemoteDocument, marker: String) = topic to marker in markers
-                override suspend fun copyChannelMedia(source: RemoteDocument, destination: Long, topic: Long, marker: String) {
-                    val key = source.chatId to source.messageId
-                    check(sent.put(key,topic) == null) { "duplicate" }
-                    markers += topic to marker
-                    if (fail && key == (10L to 3L)) { fail=false; error("interrupted after send") }
+            }
+            val index = object : ChannelCatalog(java.io.File("unused")) {
+                override suspend fun add(scope: String, item: RemoteDocument, mime: String): Boolean {
+                    val key = item.chatId to item.messageId
+                    val fresh = sent.put(key, item.chatId) == null
+                    if (fail && key == (10L to 3L)) { fail=false; error("interrupted after indexing") }
+                    return fresh
                 }
             }
-            val index = object : SyncRepository by unused() {
-                override suspend fun incrementalSync() = AppResult.Success(SyncStats(0,0,0))
-            }
-            fun service() = ChannelBackups(telegram,TopicImporter(telegram,h.database.folderDao()), h.settings,index,store)
+            fun service() = ChannelBackups(telegram,index,h.settings,store)
             val first = service()
             first.select(TEST_CHAT,a,true); first.select(TEST_CHAT,b,true)
             first.run(TEST_CHAT)
@@ -67,20 +65,20 @@ class ChannelBackupsTest {
             val next = service()
             next.run(TEST_CHAT)
             assertEquals(6,sent.size)
-            assertEquals(2,titles.size)
-            assertEquals(55L,sent[10L to 2L])
-            assertEquals(56L,sent[20L to 2L])
+            assertEquals(1,titles.size)
+            assertEquals(10L,sent[10L to 2L])
+            assertEquals(20L,sent[20L to 2L])
             next.select(TEST_CHAT,b,false)
             newMedia=true; renamed=true
             repeat(2) { next.run(TEST_CHAT) }
             assertEquals(7,sent.size)
-            assertEquals("Filmes",titles[55L])
+            assertEquals("Cinema",titles[55L])
             assertFalse(sent.containsKey(20L to 8L))
             next.select(TEST_CHAT,b,true)
             next.run(TEST_CHAT)
             assertEquals(8,sent.size)
             assertEquals(0,next.selected(TEST_CHAT+1).size)
-            assertEquals(2,h.database.folderDao().childrenOf(null,TEST_CHAT).size)
+            assertEquals(0,h.database.folderDao().childrenOf(null,TEST_CHAT).size)
         }
     }
 }
