@@ -17,6 +17,8 @@ import com.drdisagree.diskgram.domain.model.StorageSlice
 import kotlinx.coroutines.flow.Flow
 
 interface FileRepository {
+    suspend fun searchUnits(units: List<Long>, query: String): List<DriveFile> = emptyList()
+
 
     fun pagedFiles(spec: FileQuerySpec): Flow<PagingData<DriveFile>>
 

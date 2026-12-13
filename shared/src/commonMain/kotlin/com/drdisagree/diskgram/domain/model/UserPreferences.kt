@@ -31,6 +31,8 @@ data class UserPreferences(
     val language: AppLanguage = AppLanguage.SYSTEM,
     val launcherIcon: LauncherIcon = LauncherIcon.CLASSIC,
     val themeColor: ThemeColor? = null,
+    val startTab: String = "HOME",
+    val galleryFirst: Boolean = false,
     val themeStyle: ThemeStyle = ThemeStyle.VIBRANT,
     val liquidGlass: Boolean = false,
     val liquidGlassBatterySaver: Boolean = true,

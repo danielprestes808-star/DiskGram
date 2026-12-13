@@ -265,6 +265,11 @@ fun SearchScreen(
                     )
                 }
                     SearchFilters(state = state, viewModel = viewModel)
+                    if (state.query.isNotBlank() && !state.selectionMode) {
+                        com.drdisagree.diskgram.presentation.gallery.GlobalResults(state.query) { id ->
+                            onOpenFile(id, PreviewSequence(nameQuery = state.query))
+                        }
+                    }
                 }
             }
         ) { padding ->

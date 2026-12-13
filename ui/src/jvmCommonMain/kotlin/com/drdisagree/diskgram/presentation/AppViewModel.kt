@@ -88,6 +88,8 @@ class AppViewModel(
             theme = prefs.theme,
             language = prefs.language,
             themeColor = prefs.themeColor,
+            startTab = prefs.startTab,
+            galleryFirst = prefs.galleryFirst,
             themeStyle = prefs.themeStyle,
             liquidGlass = prefs.liquidGlass && !paused,
             compactLayout = prefs.layoutDensity == LayoutDensity.COMPACT,

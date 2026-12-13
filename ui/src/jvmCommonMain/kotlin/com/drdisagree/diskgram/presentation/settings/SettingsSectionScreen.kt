@@ -1039,6 +1039,13 @@ private fun KeyBackupWarning(onSetPassphrase: () -> Unit) {
 private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewModel) {
     val prefs = state.preferences
     val capabilities = LocalPlatformCapabilities.current
+    var chooseStart by remember { mutableStateOf(false) }
+    val starts = listOf("HOME" to "Início", "FILES" to "Arquivos", "GALLERY" to "Galeria", "SYNC" to "Canais")
+    if (chooseStart) ChoiceDialog(
+        title = "Tela inicial", options = starts, selected = prefs.startTab,
+        onSelect = { choice -> chooseStart = false; viewModel.update { it.copy(startTab = choice) } },
+        onDismiss = { chooseStart = false }
+    )
     var showThemeDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     val iconOptions = LocalLauncherIconOptions.current
@@ -1125,6 +1132,14 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
         }
     }
     SettingsGroup(stringResource(Res.string.settings_group_style)) {
+        add {
+            SettingsClickRow(title = "Tela inicial", subtitle = starts.firstOrNull { it.first == prefs.startTab }?.second ?: "Início",
+                onClick = { chooseStart = true })
+        }
+        add {
+            SettingsSwitchRow(title = "Galeria antes de Arquivos", subtitle = "Alterar a ordem do menu",
+                checked = prefs.galleryFirst, onChange = { value -> viewModel.update { it.copy(galleryFirst = value) } })
+        }
         add {
             SettingsClickRow(
                 title = stringResource(Res.string.settings_theme),

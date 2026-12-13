@@ -11,6 +11,8 @@ data class AppUiState(
     val theme: AppTheme = AppTheme.SYSTEM,
     val language: AppLanguage = AppLanguage.SYSTEM,
     val themeColor: ThemeColor? = null,
+    val startTab: String = "HOME",
+    val galleryFirst: Boolean = false,
     val themeStyle: ThemeStyle = ThemeStyle.VIBRANT,
     val liquidGlass: Boolean = false,
     val compactLayout: Boolean = false,

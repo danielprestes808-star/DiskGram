@@ -89,6 +89,22 @@ class ChannelSyncRecoveryTest {
         }
     }
 
+    @Test fun librarySettingsAndPinAreScopedByAccountAndDrive() = runBlocking {
+        Fixture().use { f ->
+            val service = f.service()
+            service.configure(TEST_CHAT) { it.copy(pinned = setOf(10), covers = mapOf(10L to 12L), columns = 5) }
+            assertTrue(service.unlock(TEST_CHAT, "123456", true))
+            assertFalse(service.unlock(TEST_CHAT, "654321", true))
+            assertTrue(service.unlock(TEST_CHAT, "123456", false))
+            assertFalse(service.hasPin(TEST_CHAT + 1))
+            assertFalse(service.hasSelections.first())
+            assertEquals(12L, f.service().options(TEST_CHAT).first().covers[10L])
+            f.account++
+            assertEquals(LibraryOptions(), service.options(TEST_CHAT).first())
+            assertFalse(service.hasPin(TEST_CHAT))
+        }
+    }
+
     @Test fun audioAndDocumentsAreIndexed() = runBlocking {
         Fixture().use { f ->
             f.page = { RemoteDocumentPage(listOf(

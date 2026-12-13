@@ -20,6 +20,11 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface FileDao {
+    @Query("""SELECT * FROM files WHERE chatId IN (:units)
+        AND trashedAt IS NULL AND isHidden=0 AND isArchived=0
+        AND instr(lower(name),lower(:query))>0 ORDER BY name LIMIT 60""")
+    suspend fun searchUnits(units: List<Long>, query: String): List<FileEntity>
+
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(file: FileEntity)

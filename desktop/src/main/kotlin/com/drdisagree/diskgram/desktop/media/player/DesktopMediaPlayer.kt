@@ -109,6 +109,7 @@ fun DesktopMediaPlayer(
     preferredSubtitleLanguage: String = "",
     onPreferredAudioLanguage: (String) -> Unit = {},
     onPreferredSubtitleLanguage: (String) -> Unit = {},
+    playback: com.drdisagree.diskgram.presentation.gallery.ChannelPlayback? = null,
     onControlsVisibilityChange: (Boolean) -> Unit = {}
 ) {
     val factory = VlcPlayback.factory ?: return
@@ -126,12 +127,14 @@ fun DesktopMediaPlayer(
     var controlsVisible by remember { mutableStateOf(true) }
     var interactionTick by remember { mutableIntStateOf(0) }
 
+    var ended by remember { mutableStateOf(false) }
     val player = remember {
         factory.mediaPlayers().newEmbeddedMediaPlayer().apply {
             if (!isAudio) videoSurface().set(composeVideoSurface { frame = it })
             events().addMediaPlayerEventListener(object : MediaPlayerEventAdapter() {
                 override fun playing(mediaPlayer: MediaPlayer) {
                     playing = true
+                    ended = false
                     finished = false
                     buffering = false
                     trackTick++
@@ -150,6 +153,7 @@ fun DesktopMediaPlayer(
                 }
 
                 override fun finished(mediaPlayer: MediaPlayer) {
+                    ended = true
                     playing = false
                     finished = true
                 }
@@ -181,14 +185,28 @@ fun DesktopMediaPlayer(
     }
 
     val fullscreenController = LocalFullscreenController.current
+    LaunchedEffect(ended) {
+        if (ended) playback?.report(timeMs, true)
+    }
+    LaunchedEffect(mrl) {
+        if (playback == null) return@LaunchedEffect
+        while (true) {
+            delay(1000)
+            if (playing) playback.report(timeMs, false)
+        }
+    }
     DisposableEffect(mrl) {
-        player.media().play(mrl)
+        val resume = playback?.item?.position ?: 0L
+        if (playback?.preview == true) player.media().play(mrl, ":no-audio", ":stop-time=7")
+        else if (resume > 0) player.media().play(mrl, ":start-time=" + resume / 1000.0)
+        else player.media().play(mrl)
         onDispose {
             runCatching {
+                playback?.report(timeMs, ended, true)
                 player.controls().stop()
                 player.release()
             }
-            fullscreenController?.let { controller ->
+            if (playback?.preview != true) fullscreenController?.let { controller ->
                 if (controller.isFullscreen()) controller.toggle()
             }
         }
@@ -369,7 +387,7 @@ fun DesktopMediaPlayer(
         }
 
         AnimatedVisibility(
-            visible = controlsVisible || isAudio,
+            visible = playback?.preview != true && (controlsVisible || isAudio),
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter)

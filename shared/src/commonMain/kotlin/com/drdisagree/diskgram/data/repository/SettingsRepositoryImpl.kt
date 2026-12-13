@@ -112,6 +112,8 @@ class SettingsRepositoryImpl(
             themeColor = this[PreferenceKeys.THEME_COLOR]
                 ?.let { runCatching { enumValueOf<ThemeColor>(it) }.getOrNull() }
                 ?: ThemeColor.BLUE.takeIf { this[PreferenceKeys.DYNAMIC_COLOR] == false },
+            startTab = this[PreferenceKeys.START_TAB] ?: defaults.startTab,
+            galleryFirst = this[PreferenceKeys.GALLERY_FIRST] ?: defaults.galleryFirst,
             themeStyle = enumOrDefault(this[PreferenceKeys.THEME_STYLE], defaults.themeStyle),
             liquidGlass = this[PreferenceKeys.LIQUID_GLASS] ?: defaults.liquidGlass,
             liquidGlassBatterySaver = this[PreferenceKeys.LIQUID_GLASS_BATTERY_SAVER]
@@ -217,6 +219,8 @@ class SettingsRepositoryImpl(
             remove(PreferenceKeys.THEME_COLOR)
         }
         remove(PreferenceKeys.DYNAMIC_COLOR)
+        this[PreferenceKeys.START_TAB] = prefs.startTab
+        this[PreferenceKeys.GALLERY_FIRST] = prefs.galleryFirst
         this[PreferenceKeys.THEME_STYLE] = prefs.themeStyle.name
         this[PreferenceKeys.LIQUID_GLASS] = prefs.liquidGlass
         this[PreferenceKeys.LIQUID_GLASS_BATTERY_SAVER] = prefs.liquidGlassBatterySaver

@@ -72,6 +72,9 @@ fun FolderGridItem(
                 modifier = Modifier.size(48.dp),
                 tint = MaterialTheme.colorScheme.primary
             )
+            if (!folder.isHidden && !folder.isArchived) {
+                com.drdisagree.diskgram.presentation.gallery.FolderCover(folder.id)
+            }
             if (checked) {
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,

@@ -847,6 +847,16 @@ fun FilesScreen(
                                 }
                             )
                         }
+                        if (state.selection.size == 1 && state.folderSelection.isEmpty() && state.folderId != null) {
+                            com.drdisagree.diskgram.presentation.gallery.SetFolderCover(state.folderId!!, state.selection.first()) {
+                                viewModel.clearSelection()
+                            }
+                        }
+                        if (LocalPlatformCapabilities.current.supportsStartWithComputer && state.loaded && !state.selectionMode) {
+                            com.drdisagree.diskgram.presentation.gallery.FolderTabs(state.folderId, state.folderName.resolve()) {
+                                onReplaceFolder(it, state.originFilter)
+                            }
+                        }
                         if (state.breadcrumbs.size > 1) {
                             Breadcrumbs(
                                 crumbs = state.breadcrumbs,

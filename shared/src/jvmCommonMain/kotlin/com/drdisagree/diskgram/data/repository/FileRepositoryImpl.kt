@@ -147,6 +147,10 @@ class FileRepositoryImpl(
     private fun dayStartOf(day: String): Long =
         LocalDate.parse(day).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
+    override suspend fun searchUnits(units: List<Long>, query: String): List<DriveFile> =
+        if (units.isEmpty() || query.isBlank()) emptyList()
+        else fileDao.searchUnits(units, query.trim()).map { it.toDomain() }
+
     override fun observeFiles(spec: FileQuerySpec): Flow<List<DriveFile>> =
         activeChannel.observe().flatMapLatest { chatId ->
             fileDao.observeList(FileQueryBuilder.build(spec.copy(chatId = chatId)))

@@ -324,6 +324,9 @@ fun HomeScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                item(key = "channel-highlights") {
+                    com.drdisagree.diskgram.presentation.gallery.ChannelHighlights()
+                }
                 if (state.missingPermissions.isNotEmpty()) {
                     item(key = "permissions") {
                         Column(Modifier.animateItem()) {

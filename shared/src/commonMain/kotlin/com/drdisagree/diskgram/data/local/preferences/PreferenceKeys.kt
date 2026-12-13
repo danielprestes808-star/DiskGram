@@ -41,6 +41,8 @@ object PreferenceKeys {
     val LAUNCHER_ICON = stringPreferencesKey("launcher_icon")
     val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
     val THEME_COLOR = stringPreferencesKey("theme_color")
+    val START_TAB = stringPreferencesKey("start_tab")
+    val GALLERY_FIRST = booleanPreferencesKey("gallery_first")
     val THEME_STYLE = stringPreferencesKey("theme_style")
     val LIQUID_GLASS = booleanPreferencesKey("liquid_glass")
     val LIQUID_GLASS_BATTERY_SAVER = booleanPreferencesKey("liquid_glass_battery_saver")

@@ -48,6 +48,51 @@ class ChannelCatalogTest {
         }
     }
 
+    @Test fun filtersPrivacyAndPlaybackSurviveReindexing() = runBlocking {
+        withCatalog { db ->
+            val doc = document(1, "clip.mp4", "video/mp4").copy(
+                caption = "Viagem ao Rio", height = 1080, duration = 720, sizeBytes = 500000000)
+            db.add("a", doc, doc.mimeType)
+            db.add("a", doc.copy(messageId = 2), doc.mimeType)
+            db.add("b", doc, doc.mimeType)
+            val ids = listOf(TEST_CHAT)
+            val pair = db.list("a", ids, "", "rio", 0, MediaFilter(Shelf.DUPLICATES,
+                minBytes = 100000000, minHeight = 1080, minDuration = 600))
+            assertEquals(2, pair.size)
+            assertTrue(db.list("b", ids, "", "", 0, MediaFilter(Shelf.DUPLICATES)).isEmpty())
+            val first = pair.first()
+            db.save(first.copy(favorite = true, later = true, album = "Praia"), false)
+            db.save(first.copy(position = 9000, played = 120), true)
+            db.save(first.copy(position = 4000, played = 110), true)
+            assertFalse(db.add("a", doc.copy(messageId = first.message), doc.mimeType))
+            for (shelf in listOf(Shelf.FAVORITES, Shelf.LATER, Shelf.HISTORY, Shelf.RESUME)) {
+                assertEquals(9000L, db.list("a", ids, "", "", 0, MediaFilter(shelf, "Praia")).single().position)
+            }
+            db.albumVisibility("a", "Praia", true)
+            assertEquals(1, db.list("a", ids, "", "", 0).size)
+            db.albumVisibility("a", "Praia", false)
+            assertEquals(2, db.list("a", ids, "", "", 0).size)
+            db.save(first.copy(hidden = true), false)
+            assertEquals(1, db.list("a", ids, "", "", 0).size)
+            assertTrue(db.list("a", ids, "", "", 0, MediaFilter(Shelf.DUPLICATES)).isEmpty())
+            assertEquals(first.message, db.list("a", ids, "", "", 0, MediaFilter(Shelf.HIDDEN)).single().message)
+            assertEquals(null, db.cover("a", first.chat, first.message))
+            db.remove("a", first.chat, listOf(first.message))
+            assertTrue(db.list("a", ids, "", "", 0, MediaFilter(Shelf.HIDDEN)).isEmpty())
+        }
+    }
+
+    @Test fun cursorDoesNotDuplicateItemsWhenNewMediaArrives() = runBlocking {
+        withCatalog { db ->
+            for (id in 1L..75) db.add("a", document(id, "p.jpg", "image/jpeg", 42), "image/jpeg")
+            val ids = listOf(TEST_CHAT)
+            val page = db.list("a", ids, "", "", 0).take(60)
+            db.add("a", document(80, "new.jpg", "image/jpeg"), "image/jpeg")
+            val tail = db.list("a", ids, "", "", 0, after = page.last())
+            assertEquals((75L downTo 1L).toList(), (page + tail).map { it.message })
+        }
+    }
+
     @Test fun unselectedChannelsAreNotListed() = runBlocking {
         withCatalog { catalog ->
             catalog.add("scope", document(1, "photo.jpg", "image/jpeg"), "image/jpeg")

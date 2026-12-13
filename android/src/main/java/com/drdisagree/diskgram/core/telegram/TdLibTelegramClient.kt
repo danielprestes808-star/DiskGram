@@ -52,7 +52,7 @@ class TdLibTelegramClient(
     private val context: Context,
     private val databaseKeyProvider: TdlibDatabaseKeyProvider,
     private val pacer: TelegramPacer
-) : TelegramClient {
+) : TelegramClient, ChannelEvents {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val clientMutex = Mutex()
@@ -1136,14 +1136,19 @@ class TdLibTelegramClient(
         return document.minithumbnail?.data
     }
 
-    private suspend fun remoteFile(remoteFileId: String): TdApi.File = try {
-        send(TdApi.GetRemoteFile(remoteFileId, TdApi.FileTypeDocument()))
-    } catch (documentFailure: TelegramException) {
-        try {
-            send(TdApi.GetRemoteFile(remoteFileId, TdApi.FileTypePhoto()))
-        } catch (_: TelegramException) {
-            throw documentFailure
+    private suspend fun remoteFile(remoteFileId: String): TdApi.File {
+        // Native media can require a different file type from drive documents.
+        val types = listOf(TdApi.FileTypeDocument(), TdApi.FileTypePhoto(), TdApi.FileTypeVideo(),
+            TdApi.FileTypeAudio(), TdApi.FileTypeAnimation(), TdApi.FileTypeVideoNote())
+        var failure: TelegramException? = null
+        for (type in types) {
+            try { return send(TdApi.GetRemoteFile(remoteFileId, type)) }
+            catch (e: TelegramException) {
+                if (e.code != 400) throw e
+                if (failure == null) failure = e
+            }
         }
+        throw checkNotNull(failure)
     }
 
     override suspend fun resolveFile(remoteFileId: String): TelegramFileInfo =
@@ -1257,6 +1262,17 @@ class TdLibTelegramClient(
         }
     }
 
+    override fun events(): Flow<ChannelEvent> = updates.mapNotNull { update ->
+        when (update) {
+            is TdApi.UpdateNewMessage -> update.message.takeIf { it.sendingState == null }
+                ?.let { ChannelEvent(it.chatId, MessageChange.Updated(it.id)) }
+            is TdApi.UpdateMessageContent -> ChannelEvent(update.chatId, MessageChange.Updated(update.messageId))
+            is TdApi.UpdateDeleteMessages -> if (update.isPermanent && !update.fromCache)
+                ChannelEvent(update.chatId, MessageChange.Deleted(update.messageIds.toList())) else null
+            else -> null
+        }
+    }
+
     override fun messageChanges(chatId: Long): Flow<MessageChange> = updates.mapNotNull { update ->
         when (update) {
             is TdApi.UpdateNewMessage -> update.message
@@ -1350,7 +1366,7 @@ class TdLibTelegramClient(
             mimeType = body.audio.mimeType,
             caption = body.caption?.text.orEmpty(),
             miniThumbnail = body.audio.albumCoverMinithumbnail?.data
-        )
+        )?.copy(duration = body.audio.duration)
 
         is TdApi.MessageVideo -> remoteDocument(
             file = body.video.video,
@@ -1358,7 +1374,7 @@ class TdLibTelegramClient(
             mimeType = body.video.mimeType,
             caption = body.caption?.text.orEmpty(),
             miniThumbnail = body.video.minithumbnail?.data
-        )
+        )?.copy(duration = body.video.duration, height = body.video.height)
 
         is TdApi.MessageAnimation -> remoteDocument(
             file = body.animation.animation, fileName = body.animation.fileName.ifBlank { "animation_$id.mp4" },
@@ -1378,7 +1394,7 @@ class TdLibTelegramClient(
                 mimeType = "image/jpeg",
                 caption = body.caption?.text.orEmpty(),
                 miniThumbnail = body.photo.minithumbnail?.data
-            )
+            )?.copy(height = size.height)
         }
 
         else -> null

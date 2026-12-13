@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -213,6 +214,16 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
     }
 
     CompositionLocalProvider(
+        com.drdisagree.diskgram.presentation.gallery.LocalChannelPlayer provides { playback ->
+            var visible by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
+            com.drdisagree.diskgram.presentation.preview.MediaPlayer(
+                content = com.drdisagree.diskgram.presentation.preview.PreviewContent.StreamedMedia(playback.remote, playback.audio),
+                title = playback.item.name, fileId = playback.remote,
+                dataSourceFactory = org.koin.compose.koinInject<com.drdisagree.diskgram.core.media.TelegramDataSourceFactory>(),
+                isActivePage = true, playback = playback, controlsVisible = visible,
+                onControlsVisibilityChanged = { visible = it }, modifier = Modifier.fillMaxSize()
+            )
+        },
         LocalAppIcon provides appIcon,
         LocalStandardFolders provides standardFolders,
         LocalUrlOpener provides urlOpener,

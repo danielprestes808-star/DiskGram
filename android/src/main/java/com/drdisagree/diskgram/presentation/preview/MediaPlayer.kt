@@ -120,6 +120,7 @@ fun MediaPlayer(
     onPreferredAudioLanguage: (String) -> Unit = {},
     onPreferredSubtitleLanguage: (String) -> Unit = {},
     onControlsVisibilityChanged: (Boolean) -> Unit = {},
+    playback: com.drdisagree.diskgram.presentation.gallery.ChannelPlayback? = null,
     session: PlayerSession = remember { PlayerSession() },
     modifier: Modifier = Modifier
 ) {
@@ -174,13 +175,29 @@ fun MediaPlayer(
 
                 else -> Unit
             }
+            playback?.item?.position?.takeIf { it > 0 }?.let { seekTo(it) }
             prepare()
             playWhenReady = true
         }
     }
 
+    val currentPlayback by rememberUpdatedState(playback)
+    LaunchedEffect(player) {
+        if (player == null || playback == null) return@LaunchedEffect
+        while (true) {
+            delay(1000)
+            val ended = player.playbackState == androidx.media3.common.Player.STATE_ENDED
+            if (ended || player.isPlaying) currentPlayback?.report(player.currentPosition, ended)
+        }
+    }
+
     DisposableEffect(holder) {
-        onDispose { holder.value?.release() }
+        onDispose {
+            holder.value?.let { p ->
+                currentPlayback?.report(p.currentPosition, p.playbackState == androidx.media3.common.Player.STATE_ENDED, true)
+                p.release()
+            }
+        }
     }
 
     DisposableEffect(player, isActivePage) {

@@ -231,14 +231,17 @@ fun DiskGramApp(
                     contentAlignment = Alignment.Center
                 ) { BrandMark(Modifier.size(88.dp)) }
                 state.locked -> LockScreen(onUnlocked = viewModel::unlock)
-                else -> MainScaffold(
+                else -> com.drdisagree.diskgram.presentation.gallery.ChannelViewerHost {
+                    MainScaffold(
+                    startTab = state.startTab, galleryFirst = state.galleryFirst,
                     pendingShare = pendingShare,
                     onboardingComplete = state.onboardingComplete,
                     notificationDestination = notificationDestination,
                     onDestinationHandled = onDestinationHandled,
                     onUpdateRequested = { viewModel.checkForUpdate(force = true) },
                     driveMissing = viewModel.driveMissing
-                )
+                    )
+                }
             }
             if (sessionBroken || sessionRevoked) {
                 SessionBrokenDialog(
@@ -269,6 +272,7 @@ fun DiskGramApp(
 
 @Composable
 private fun MainScaffold(
+    startTab: String, galleryFirst: Boolean,
     pendingShare: PendingShare,
     onboardingComplete: Boolean,
     notificationDestination: String?,
@@ -286,14 +290,22 @@ private fun MainScaffold(
         WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND
     )
     val desktopNavigation = LocalPlatformCapabilities.current.supportsStartWithComputer
-    val destinations = if (desktopNavigation) {
+    var collapsed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val standard = if (desktopNavigation) {
         TopLevelDestination.desktopEntries
     } else {
         TopLevelDestination.mobileEntries
     }
+    val destinations = if (galleryFirst) standard.toMutableList().apply {
+        remove(TopLevelDestination.GALLERY)
+        add(1, TopLevelDestination.GALLERY)
+    } else standard
+    val tabs = remember { androidx.compose.runtime.mutableStateListOf<Pair<String, String>>() }
     val channelRepository = koinInject<ChannelRepository>()
     val channelsFlow = remember(channelRepository) { channelRepository.observeChannels() }
     val channels by channelsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    val activeDrive = channels.firstOrNull { it.isActive }?.chatId
+    LaunchedEffect(activeDrive) { tabs.clear() }
     val notices = koinInject<UserNotices>()
     val coroutineScope = rememberCoroutineScope()
     var switchingChannelId by remember { mutableStateOf<Long?>(null) }
@@ -303,6 +315,17 @@ private fun MainScaffold(
 
     val startDestination: Route = if (onboardingComplete) Route.Home else Route.Onboarding
 
+    var launched by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(currentDestination) {
+        if (!launched && currentDestination != null) {
+            launched = true
+            val tab = destinations.firstOrNull { it.name == startTab }
+            if (onboardingComplete && currentDestination.hasRoute(Route.Home::class) &&
+                tab != null && tab != TopLevelDestination.HOME && notificationDestination == null) {
+                navController.navigate(tab.route) { launchSingleTop = true }
+            }
+        }
+    }
     LaunchedEffect(Unit) {
         driveMissing.collect {
             val graphReady = withTimeoutOrNull(NAV_READY_TIMEOUT_MS.milliseconds) {
@@ -372,8 +395,9 @@ private fun MainScaffold(
             exit = shrinkHorizontally(railSizeSpec(), shrinkTowards = Alignment.Start) +
                     slideOutHorizontally(barSlideSpec()) { width -> -width }
         ) {
-            if (desktopNavigation) {
+            if (desktopNavigation && !collapsed) {
                 DesktopSidebar(
+                    collapse = { collapsed = true },
                     destinations = sidebarDestinations,
                     selectedDestination = currentDestination,
                     onNavigate = { destination ->
@@ -445,6 +469,7 @@ private fun MainScaffold(
                     containerColor = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.enterFromSideOnly()
                 ) {
+                    if (desktopNavigation) TextButton({ collapsed = false }) { Text("Expandir") }
                     destinations.forEach { destination ->
                         val selected = currentDestination.belongsTo(destination, useRail)
                         NavigationRailItem(
@@ -482,6 +507,7 @@ private fun MainScaffold(
         ) {
             val navBackdrop = if (LocalLiquidGlass.current) rememberGlassBackdrop() else null
             CompositionLocalProvider(
+                com.drdisagree.diskgram.presentation.gallery.LocalFolderTabs provides tabs,
                 LocalBottomBarHeight provides if (showRail) 0.dp else BottomBarHeight
             ) {
                 AppNavHost(
@@ -550,6 +576,7 @@ private fun MainScaffold(
 
 @Composable
 private fun DesktopSidebar(
+    collapse: () -> Unit,
     destinations: List<TopLevelDestination>,
     selectedDestination: NavDestination?,
     channels: List<DriveChannel>,
@@ -585,7 +612,7 @@ private fun DesktopSidebar(
                 )
             }
         }
-        Spacer(Modifier.height(20.dp))
+        TextButton(collapse) { Text("Recolher menu") }
         Column(
             modifier = Modifier
                 .weight(1f)

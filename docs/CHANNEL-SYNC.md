@@ -1,21 +1,33 @@
-# Catálogo de canais — 1.8.3
+# Catálogo de canais — 2.5.0
 
-## Como usar
+## Primeiros passos
 
-1. Selecione a unidade (perfil) em **Início** ou pelo botão **Unidades** da tela de sincronização.
-2. Abra **Sincronização** no menu. No celular, essa opção fica na navegação inferior.
-3. Busque e marque canais e grupos. **Selecionar visíveis** considera a busca atual; a seleção é salva automaticamente.
-4. A sincronização começa automaticamente ao conectar a conta ou selecionar canais. **Sincronizar agora** permite antecipar a próxima verificação. A tela permanece aberta e mostra quantas mídias foram indexadas, reconhecidas como existentes ou restringidas pelo Telegram.
-5. Abra **Galeria → Canais** para consultar o catálogo: filtre por canal, por tipo (fotos, vídeos, áudios, GIFs, arquivos) e busque por nome de arquivo. Cada item abre a mensagem original no Telegram.
-6. Use a aba **Logs** para acompanhar cada canal, avisos, erros e o resultado da execução. No desktop, **Log** também abre essa tela diretamente.
+1. Abra **Canais**, confira a unidade e marque os canais ou grupos desejados. O DiskGram salva a seleção por conta e unidade.
+2. O app começa a indexar automaticamente. Na primeira execução após a atualização, ele percorre o histórico para preencher os novos filtros. Pode demorar em contas com muitos canais. O progresso é salvo por página.
+3. Em **Galeria → Canais**, escolha um canal, um tipo de mídia ou uma coleção. Role para carregar mais itens. Use dois dedos ou **Filtros → Colunas** para mudar a grade.
+4. Abra uma mídia para ver fotos, ouvir áudio ou reproduzir vídeos. Deslize a barra de ações na horizontal para encontrar **Favoritar**, **Ver depois**, **Álbum**, **Ocultar**, **Capa do canal** e **Telegram**. Outros documentos abrem no Telegram.
+5. Selecione um canal e toque em **Fixar canal** para destacá-lo em **Início**. As capas personalizadas aparecem ali. Para definir uma capa de pasta, selecione uma imagem dentro da pasta em **Arquivos**.
+6. Em **Ajustes → Aparência**, escolha a tela inicial e a ordem de Galeria e Arquivos. No Windows é possível recolher o menu e fixar pastas em abas durante a sessão.
 
-O catálogo é local (`channel-library.db`) e guarda apenas metadados: canal, mensagem, nome, tipo MIME, tipo de mídia, data e miniatura. Nenhum tópico, pasta ou cópia é criada no supergrupo, e nada é baixado para o dispositivo durante a indexação. Os canais de origem não são apagados. Desmarcar um canal interrompe novas indexações, mas não remove o que já está no catálogo.
+## Busca e reprodução
 
-**Parar** encerra a execução após a mídia atual. O ponto de continuação é salvo por página, então retomar nunca duplica entradas. **Sincronizar agora** retoma o trabalho; o agendamento automático também pode iniciar uma nova execução. No desktop, a verificação periódica ocorre com o aplicativo em execução; no Android, o sistema controla o agendamento em segundo plano.
+A busca principal acrescenta resultados dos canais e de outras unidades indexadas da conta. A galeria pesquisa por nome, legenda e álbum. Os filtros de tamanho, duração e altura dependem das informações do Telegram. Duplicados são identificados pelo identificador estável do arquivo no Telegram. Nada é excluído automaticamente.
 
-Os logs guardam os últimos 200 eventos por conta e unidade, inclusive entre reinicializações. Há busca e filtro de avisos/erros, e o texto dos registros pode ser selecionado para copiar. Não são registrados corpos de mensagens, legendas de arquivos ou credenciais.
+Em **Filtros**, escolha se deseja reproduzir a próxima mídia do mesmo tipo entre os itens carregados. No Windows, a prévia silenciosa ao passar o mouse é opcional e usa dados. A reprodução usa o cache local. Abrir uma foto pode baixar a imagem completa. O histórico e a posição de reprodução ficam na unidade local.
 
-## Mudanças desta versão
+## Privacidade
+
+O banco local `channel-library.db` guarda metadados, incluindo nome, legenda para busca, miniatura, identificador, tamanho e duração quando disponíveis. A indexação não copia arquivos para outro canal. Desmarcar um canal tira seus resultados da galeria e mantém o catálogo local.
+
+Para ocultar um álbum inteiro, abra um item já adicionado a ele e escolha **Ocultar álbum**. A operação vale para os itens atuais com o mesmo nome de álbum na unidade. Para desfocar as miniaturas, use **Filtros**.
+
+O PIN de 6 a 16 dígitos restringe a visualização dos itens ocultos nesta unidade. Guarde-o em local seguro, pois não existe recuperação. A ocultação não criptografa o banco, o cache ou os arquivos, nem oculta uma cópia presente em outra unidade ou no Telegram. O bloqueio do aplicativo no Android é uma configuração separada.
+
+## Sincronização
+
+Enquanto conectado, o app processa eventos dos canais selecionados e mantém as verificações periódicas. O Android controla o agendamento em segundo plano. No computador, mantenha o aplicativo em execução. A leitura de histórico alterna páginas com até dois canais em paralelo. **Parar** interrompe a verificação atual. **Sincronizar agora** antecipa a próxima execução. Consulte **Logs** para investigar falhas.
+
+## Histórico das versões anteriores
 
 - **Todos os canais e grupos aparecem na seleção.** Antes só canais de transmissão eram listados; supergrupos e grupos ficavam de fora.
 - **Conteúdo protegido deixou de ser bloqueado.** Como nada é copiado, apenas metadados são lidos; canais com "restrição de salvamento" agora podem ser indexados.

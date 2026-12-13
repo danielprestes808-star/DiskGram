@@ -14,7 +14,8 @@ data class RemoteDocument(
     val miniThumbnail: ByteArray? = null,
     val forumTopicId: Long? = null,
     val videoNote: Boolean = false,
-    val animation: Boolean = false
+    val animation: Boolean = false,
+    val duration: Int = 0, val height: Int = 0
 ) {
     override fun equals(other: Any?): Boolean =
         other is RemoteDocument && other.chatId == chatId && other.messageId == messageId

@@ -8,7 +8,17 @@ import java.io.File
 
 data class ChannelEntry(
     val chat: Long, val message: Long, val name: String, val mime: String,
-    val date: Long, val thumb: ByteArray?, val kind: String
+    val date: Long, val thumb: ByteArray?, val kind: String,
+    val bytes: Long = 0, val duration: Long = 0, val height: Long = 0,
+    val favorite: Boolean = false, val later: Boolean = false, val hidden: Boolean = false,
+    val album: String = "", val position: Long = 0, val played: Long = 0, val scope: String = ""
+)
+
+enum class Shelf { ALL, FAVORITES, LATER, HISTORY, RESUME, DUPLICATES, HIDDEN }
+
+data class MediaFilter(
+    val shelf: Shelf = Shelf.ALL, val album: String = "", val since: Long = 0,
+    val minBytes: Long = 0, val minDuration: Long = 0, val minHeight: Long = 0
 )
 
 /** Kinds stored in the catalog. They drive the gallery filters. */
@@ -37,11 +47,19 @@ open class ChannelCatalog(private val file: File) {
         file.parentFile?.mkdirs()
         BundledSQLiteDriver().open(file.absolutePath).also { connection ->
             connection.prepare("CREATE TABLE IF NOT EXISTS media(scope TEXT,chat INTEGER,msg INTEGER,name TEXT,mime TEXT,date INTEGER,thumb BLOB,kind TEXT,PRIMARY KEY(scope,chat,msg))").use { it.step() }
-            // Catalogs created before kinds existed only stored media MIME types.
-            runCatching {
-                connection.prepare("ALTER TABLE media ADD COLUMN kind TEXT").use { it.step() }
+            val columns = connection.prepare("PRAGMA table_info(media)").use { q ->
+                buildSet { while (q.step()) add(q.getText(1)) }
             }
-            connection.prepare("UPDATE media SET kind = CASE WHEN kind IS NULL OR kind = '' THEN CASE WHEN mime LIKE 'image/%' THEN 'image' WHEN mime LIKE 'video/%' THEN 'video' WHEN mime LIKE 'audio/%' THEN 'audio' ELSE 'file' END ELSE kind END").use { it.step() }
+            val extra = listOf("bytes", "duration", "height", "favorite", "later", "hidden", "position", "played")
+                .associateWith { "INTEGER NOT NULL DEFAULT 0" } +
+                listOf("album", "identity", "caption").associateWith { "TEXT NOT NULL DEFAULT ''" }
+            for ((column, type) in extra) if (column !in columns) {
+                connection.prepare("ALTER TABLE media ADD COLUMN $column $type").use { it.step() }
+            }
+            connection.prepare("CREATE INDEX IF NOT EXISTS identities ON media(scope,identity)").use { it.step() }
+            // Catalogs created before kinds existed only stored media MIME types.
+            if ("kind" !in columns) connection.prepare("ALTER TABLE media ADD COLUMN kind TEXT").use { it.step() }
+            connection.prepare("UPDATE media SET kind = CASE WHEN kind IS NULL OR kind = '' THEN CASE WHEN mime LIKE 'image/%' THEN 'image' WHEN mime LIKE 'video/%' THEN 'video' WHEN mime LIKE 'audio/%' THEN 'audio' ELSE 'file' END ELSE kind END WHERE kind IS NULL OR kind = ''").use { it.step() }
             connection.prepare("CREATE INDEX IF NOT EXISTS timeline ON media(scope,date DESC,chat,msg DESC)").use { it.step() }
             connection.prepare("CREATE INDEX IF NOT EXISTS kinded ON media(scope,kind,date DESC)").use { it.step() }
         }
@@ -51,7 +69,7 @@ open class ChannelCatalog(private val file: File) {
         scope: String, item: RemoteDocument, mime: String, kind: String = ChannelKind.of(mime)
     ) = withContext(Dispatchers.IO) {
         synchronized(this@ChannelCatalog) {
-            db.prepare("INSERT OR IGNORE INTO media(scope,chat,msg,name,mime,date,thumb,kind) VALUES(?,?,?,?,?,?,?,?)").use {
+            db.prepare("INSERT OR IGNORE INTO media(scope,chat,msg,name,mime,date,thumb,kind,bytes,duration,height,identity,caption) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)").use {
                 it.bindText(1, scope)
                 it.bindLong(2, item.chatId)
                 it.bindLong(3, item.messageId)
@@ -61,27 +79,125 @@ open class ChannelCatalog(private val file: File) {
                 val thumb = item.miniThumbnail
                 if (thumb == null) it.bindNull(7) else it.bindBlob(7, thumb)
                 it.bindText(8, kind)
+                it.bindLong(9, item.sizeBytes)
+                it.bindLong(10, item.duration.toLong())
+                it.bindLong(11, item.height.toLong())
+                it.bindText(12, item.uniqueFileId)
+                it.bindText(13, item.caption.lowercase())
                 it.step()
             }
-            db.prepare("SELECT changes()").use { it.step() && it.getLong(0) == 1L }
+            val inserted = db.prepare("SELECT changes()").use { it.step() && it.getLong(0) == 1L }
+            if (!inserted) db.prepare("UPDATE media SET name=?,mime=?,kind=?,bytes=?,duration=?,height=?,identity=?,caption=?,thumb=? WHERE scope=? AND chat=? AND msg=?").use {
+                it.bindText(1, item.fileName)
+                it.bindText(2, mime)
+                it.bindText(3, kind)
+                it.bindLong(4, item.sizeBytes)
+                it.bindLong(5, item.duration.toLong())
+                it.bindLong(6, item.height.toLong())
+                it.bindText(7, item.uniqueFileId)
+                it.bindText(8, item.caption.lowercase())
+                item.miniThumbnail?.let { bytes -> it.bindBlob(9, bytes) } ?: it.bindNull(9)
+                it.bindText(10, scope)
+                it.bindLong(11, item.chatId)
+                it.bindLong(12, item.messageId)
+                it.step()
+            }
+            inserted
         }
     }
 
-    suspend fun list(scope: String, ids: List<Long>, kind: String, search: String, offset: Int) = withContext(Dispatchers.IO) {
+    suspend fun save(item: ChannelEntry, playback: Boolean) = withContext(Dispatchers.IO) {
+        synchronized(this@ChannelCatalog) {
+            val fields = if (playback) "position=?,played=?" else "favorite=?,later=?,hidden=?,album=?"
+            db.prepare("UPDATE media SET $fields WHERE scope=? AND chat=? AND msg=?"+ if (playback) " AND played<=${item.played}" else "").use { q ->
+                var i = 1
+                if (playback) {
+                    q.bindLong(i++, item.position)
+                    q.bindLong(i++, item.played)
+                } else {
+                    q.bindLong(i++, if (item.favorite) 1 else 0)
+                    q.bindLong(i++, if (item.later) 1 else 0)
+                    q.bindLong(i++, if (item.hidden) 1 else 0)
+                    q.bindText(i++, item.album)
+                }
+                q.bindText(i++, item.scope)
+                q.bindLong(i++, item.chat)
+                q.bindLong(i, item.message)
+                q.step()
+            }
+        }
+    }
+
+    suspend fun remove(scope: String, chat: Long, messages: List<Long>) = withContext(Dispatchers.IO) {
+        synchronized(this@ChannelCatalog) {
+            if (messages.isNotEmpty()) db.prepare("DELETE FROM media WHERE scope=? AND chat=? AND msg IN (${messages.joinToString()})").use {
+                it.bindText(1, scope)
+                it.bindLong(2, chat)
+                it.step()
+            }
+        }
+    }
+
+    suspend fun albumVisibility(scope: String, album: String, hidden: Boolean) = withContext(Dispatchers.IO) {
+        require(album.isNotBlank())
+        synchronized(this@ChannelCatalog) {
+            db.prepare("UPDATE media SET hidden=? WHERE scope=? AND album=?").use {
+                it.bindLong(1, if (hidden) 1 else 0)
+                it.bindText(2, scope)
+                it.bindText(3, album)
+                it.step()
+            }
+        }
+    }
+
+    suspend fun cover(scope: String, chat: Long, message: Long) = withContext(Dispatchers.IO) {
+        synchronized(this@ChannelCatalog) {
+            db.prepare("SELECT thumb FROM media WHERE scope=? AND chat=? AND msg=? AND hidden=0").use {
+                it.bindText(1, scope)
+                it.bindLong(2, chat)
+                it.bindLong(3, message)
+                if (it.step() && !it.isNull(0)) it.getBlob(0) else null
+            }
+        }
+    }
+
+    suspend fun list(scope: String, ids: List<Long>, kind: String, search: String, offset: Int,
+        filter: MediaFilter = MediaFilter(), after: ChannelEntry? = null
+    ) = withContext(Dispatchers.IO) {
         if (ids.isEmpty()) return@withContext emptyList<ChannelEntry>()
         synchronized(this@ChannelCatalog) {
-            val sql = "SELECT chat,msg,name,mime,date,thumb,kind FROM media WHERE scope=? AND chat IN (${ids.joinToString()}) " +
-                "AND (? = '' OR kind = ?) AND instr(lower(name),lower(?))>0 " +
-                "ORDER BY date DESC,chat,msg DESC LIMIT 61 OFFSET ?"
+            val chats = ids.joinToString()
+            val shelf = when (filter.shelf) {
+                Shelf.FAVORITES -> "favorite=1"
+                Shelf.LATER -> "later=1"
+                Shelf.HISTORY -> "played>0"
+                Shelf.RESUME -> "position>0"
+                Shelf.DUPLICATES -> "identity<>'' AND EXISTS (SELECT 1 FROM media d WHERE d.scope=m.scope AND d.identity=m.identity AND d.hidden=0 AND d.chat IN ($chats) AND (d.chat<>m.chat OR d.msg<>m.msg))"
+                else -> "1"
+            }
+            val order = if (filter.shelf in listOf(Shelf.HISTORY, Shelf.RESUME)) "played" else "date"
+            val cursor = if (after == null) "" else {
+                val value = if (order == "played") after.played else after.date
+                "AND ($order < $value OR ($order=$value AND (chat>${after.chat} OR (chat=${after.chat} AND msg<${after.message})))) "
+            }
+            val sql = "SELECT chat,msg,name,mime,date,thumb,kind,bytes,duration,height,favorite,later,hidden,album,position,played FROM media m WHERE scope=? AND chat IN ($chats) " +
+                "AND (? = '' OR kind = ?) AND (instr(lower(name),lower(?))>0 OR instr(caption,?)>0 OR instr(lower(album),lower(?))>0) " +
+                "AND hidden=${if (filter.shelf == Shelf.HIDDEN) 1 else 0} AND ($shelf) AND (?='' OR album=?) " +
+                "AND date>=${filter.since} AND bytes>=${filter.minBytes} AND duration>=${filter.minDuration} AND height>=${filter.minHeight} " +
+                cursor + "ORDER BY $order DESC,chat,msg DESC LIMIT 61 OFFSET ?"
             db.prepare(sql).use { q ->
                 q.bindText(1, scope)
                 q.bindText(2, kind)
                 q.bindText(3, kind)
-                q.bindText(4, search)
-                q.bindLong(5, offset.toLong())
+                for (i in 4..6) q.bindText(i, search.lowercase())
+                q.bindText(7, filter.album)
+                q.bindText(8, filter.album)
+                q.bindLong(9, offset.toLong())
                 buildList {
                     while (q.step()) add(ChannelEntry(q.getLong(0), q.getLong(1), q.getText(2), q.getText(3),
-                        q.getLong(4), if (q.isNull(5)) null else q.getBlob(5), q.getText(6)))
+                        q.getLong(4), if (q.isNull(5)) null else q.getBlob(5), q.getText(6),
+                        q.getLong(7), q.getLong(8), q.getLong(9), q.getLong(10) == 1L, q.getLong(11) == 1L,
+                        q.getLong(12) == 1L, q.getText(13), q.getLong(14), q.getLong(15), scope))
                 }
             }
         }

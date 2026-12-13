@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxSize
 import com.drdisagree.diskgram.desktop.BuildInfo
 import com.drdisagree.diskgram.desktop.files.DesktopFileRevealer
 import com.drdisagree.diskgram.desktop.files.DesktopStandardFolderPaths
@@ -177,6 +178,21 @@ fun ProvideDesktopPlatformActions(content: @Composable () -> Unit) {
     }
 
     CompositionLocalProvider(
+        com.drdisagree.diskgram.presentation.gallery.LocalChannelPlayer provides { playback ->
+            val client = org.koin.compose.koinInject<com.drdisagree.diskgram.core.telegram.TelegramClient>()
+            if (com.drdisagree.diskgram.desktop.media.player.VlcPlayback.available) {
+                val server = remember { com.drdisagree.diskgram.desktop.media.MediaStreamServer() }
+                val url = remember(playback) {
+                    server.serve(playback.item.name, playback.item.mime) {
+                        com.drdisagree.diskgram.core.media.TelegramMediaByteSource(client, playback.remote)
+                    }
+                }
+                androidx.compose.runtime.DisposableEffect(server) { onDispose { server.stop() } }
+                com.drdisagree.diskgram.desktop.media.player.DesktopMediaPlayer(
+                    mrl = url, isAudio = playback.audio, playback = playback, modifier = Modifier.fillMaxSize()
+                )
+            } else androidx.compose.material3.Text("VLC indisponível. Abra no Telegram.")
+        },
         LocalAppIcon provides appIcon,
         LocalStandardFolders provides standardFolders,
         LocalUrlOpener provides urlOpener,
