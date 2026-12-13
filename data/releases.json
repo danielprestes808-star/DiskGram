@@ -1,10 +1,37 @@
 {
-  "generatedAt": "2026-12-13T20:28:11Z",
+  "generatedAt": "2026-12-13T20:36:52Z",
   "repo": {
     "forks": 0,
     "stars": 0
   },
   "releases": [
+    {
+      "assets": [
+        {
+          "downloads": 0,
+          "name": "DiskGram-2.0.0-portable.zip",
+          "size": 230701588,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v2.0.0/DiskGram-2.0.0-portable.zip"
+        },
+        {
+          "downloads": 0,
+          "name": "DiskGram-2.0.0-universal-release.apk",
+          "size": 98531648,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v2.0.0/DiskGram-2.0.0-universal-release.apk"
+        },
+        {
+          "downloads": 0,
+          "name": "DiskGram-2.0.0.msi",
+          "size": 232238564,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v2.0.0/DiskGram-2.0.0.msi"
+        }
+      ],
+      "name": "DiskGram 2.0.0",
+      "prerelease": false,
+      "published": "2026-12-13T20:35:59Z",
+      "tag": "v2.0.0",
+      "url": "https://github.com/danielprestes808-star/DiskGram/releases/tag/v2.0.0"
+    },
     {
       "assets": [
         {
