@@ -17,7 +17,8 @@ class AppModulesTest {
             extraTypes = listOf(
                 Context::class,
                 WorkerParameters::class,
-                SavedStateHandle::class
+                SavedStateHandle::class,
+                java.io.File::class
             )
         )
     }

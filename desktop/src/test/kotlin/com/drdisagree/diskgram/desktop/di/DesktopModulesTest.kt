@@ -10,6 +10,6 @@ class DesktopModulesTest {
     @OptIn(KoinExperimentalAPI::class)
     @Test
     fun everyConstructorDependencyResolves() {
-        desktopModule.verify(extraTypes = listOf(SavedStateHandle::class))
+        desktopModule.verify(extraTypes = listOf(SavedStateHandle::class, java.io.File::class))
     }
 }
