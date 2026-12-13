@@ -516,8 +516,9 @@ class DesktopTelegramClient(
                 throw e
             }
             if (chat.type is TdApi.ChatTypeSecret) return@mapNotNull null
+            val supergroup = chat.type as? TdApi.ChatTypeSupergroup
             BackupChannel(id, if (id == saved.id) "Mensagens salvas" else chat.title,
-                chat.hasProtectedContent, (chat.type as? TdApi.ChatTypeSupergroup)?.isChannel == true)
+                chat.hasProtectedContent, supergroup?.isChannel == true, supergroup != null)
         }.sortedBy { it.title.lowercase() }
     }
 
@@ -1375,7 +1376,7 @@ class DesktopTelegramClient(
             file = body.animation.animation, fileName = body.animation.fileName.ifBlank { "animation_$id.mp4" },
             mimeType = body.animation.mimeType.ifBlank { "video/mp4" }, caption = body.caption?.text.orEmpty(),
             miniThumbnail = body.animation.minithumbnail?.data
-        )
+        )?.copy(animation = true)
 
         is TdApi.MessageVideoNote -> remoteDocument(
             file = body.videoNote.video, fileName = "video_$id.mp4", mimeType = "video/mp4", caption = "",

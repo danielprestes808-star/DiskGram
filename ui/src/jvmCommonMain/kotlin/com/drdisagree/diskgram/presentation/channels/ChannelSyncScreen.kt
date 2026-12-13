@@ -81,7 +81,7 @@ internal fun ChannelSyncPanel(drive: Long, backups: ChannelBackups = koinInject(
     val missing = subscriptions.filter { it.enabled && available.none { ch -> ch.id == it.id } }
     val channels = available + missing.map { BackupChannel(it.id, it.title, true) }
     val visible = channels.filter { it.title.contains(query, true) || it.id.toString().contains(query) }
-    val targets = visible.filter { !it.protectedContent || it.id in selected }
+    val targets = visible
     val allSelected = targets.isNotEmpty() && targets.all { it.id in selected }
     val canEdit = !loading && !saving && !status.busy
 
@@ -106,8 +106,8 @@ internal fun ChannelSyncPanel(drive: Long, backups: ChannelBackups = koinInject(
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text("Selecione canais para consultar suas mídias diretamente no Telegram.", style = MaterialTheme.typography.bodyMedium)
-            Text("O catálogo é local. Nenhum tópico ou cópia será criado no supergrupo.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+            Text("Selecione canais e grupos para consultar suas mídias diretamente no Telegram.", style = MaterialTheme.typography.bodyMedium)
+            Text("O catálogo é local e guarda só metadados. Conteúdo protegido também pode ser indexado, porque nada é copiado ou baixado.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
         }
         item {
             Card(Modifier.fillMaxWidth()) {
@@ -130,22 +130,23 @@ internal fun ChannelSyncPanel(drive: Long, backups: ChannelBackups = koinInject(
         if (error.isNotEmpty()) item { Text(error, color = MaterialTheme.colorScheme.error) }
         item {
             OutlinedTextField(query, { query = it }, label = { Text("Buscar canal por nome ou ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            TextButton(onClick = { save(if (allSelected) targets else targets.filter { !it.protectedContent }, !allSelected) }, enabled = canEdit && targets.isNotEmpty()) {
+            TextButton(onClick = { save(targets, !allSelected) }, enabled = canEdit && targets.isNotEmpty()) {
                 Text(if (allSelected) "Desmarcar visíveis" else "Selecionar visíveis")
             }
             if (loading || saving) LinearProgressIndicator(Modifier.fillMaxWidth())
         }
         items(visible, key = { it.id }) { channel ->
             val checked = channel.id in selected
-            val enabled = canEdit && (checked || !channel.protectedContent)
+            val enabled = canEdit
             Row(Modifier.fillMaxWidth().toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = { save(listOf(channel), it) }).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked, onCheckedChange = null, enabled = enabled)
                 Column(Modifier.weight(1f).padding(start = 8.dp)) {
                     Text(channel.title.ifBlank { "Canal ${channel.id}" }, style = MaterialTheme.typography.bodyLarge)
+                    val kind = if (channel.broadcast) "Canal" else "Grupo"
                     val detail = when {
                         missing.any { it.id == channel.id } -> "Indisponível nesta conta · ${channel.id}"
-                        channel.protectedContent -> "Conteúdo protegido · ${channel.id}"
-                        else -> "${channel.id}"
+                        channel.protectedContent -> "$kind · conteúdo protegido · ${channel.id}"
+                        else -> "$kind · ${channel.id}"
                     }
                     Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

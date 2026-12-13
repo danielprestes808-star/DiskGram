@@ -37,13 +37,13 @@ internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, service: ChannelBac
                 .collectAsStateWithLifecycle(emptyList())
             val names = sources.filter { it.enabled }.associate { it.id to it.title }
             var channel by remember { mutableStateOf<Long?>(null) }
-            var type by remember { mutableStateOf("") }
+            var kind by remember { mutableStateOf("") }
             var query by remember { mutableStateOf("") }
             var offset by remember { mutableIntStateOf(0) }
             var rows by remember { mutableStateOf(emptyList<ChannelEntry>()) }
-            LaunchedEffect(names, channel, type, query, offset, status.busy, status.copied / 100) {
+            LaunchedEffect(names, channel, kind, query, offset, status.busy, status.copied / 100) {
                 try {
-                    rows = service.entries(drive, channel, type, query, offset)
+                    rows = service.entries(drive, channel, kind, query, offset)
                 } catch (e: CancellationException) { throw e }
                 catch (_: Exception) { rows = emptyList(); error = "Falha ao consultar catálogo" }
             }
@@ -54,9 +54,9 @@ internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, service: ChannelBac
                 }
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("" to "Tudo", "image/" to "Fotos", "video/" to "Vídeos", "audio/" to "Áudios",
-                    "image/gif" to "GIFs").forEach { (mime, label) ->
-                    FilterChip(type == mime, { type = mime; offset = 0 }, { Text(label) })
+                listOf("" to "Tudo", ChannelKind.IMAGE to "Fotos", ChannelKind.VIDEO to "Vídeos",
+                    ChannelKind.AUDIO to "Áudios", ChannelKind.GIF to "GIFs", ChannelKind.FILE to "Arquivos").forEach { (value, label) ->
+                    FilterChip(kind == value, { kind = value; offset = 0 }, { Text(label) })
                 }
                 TextButton({ service.syncNow(drive) }, enabled = names.isNotEmpty() && !status.busy) { Text("Atualizar") }
             }
@@ -66,7 +66,7 @@ internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, service: ChannelBac
             if (status.busy && status.drive == drive) Text(status.text)
             if (rows.isEmpty()) Text(if (names.isEmpty()) "Selecione canais em Sincronização."
                 else "Nenhuma mídia encontrada. Use Atualizar para indexar o histórico.", Modifier.padding(16.dp))
-            key(channel, type, query, offset) {
+            key(channel, kind, query, offset) {
                 LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.weight(1f)) {
                     items(rows.take(60).filter { it.chat in names }) { entry ->
                         Card(onClick = {

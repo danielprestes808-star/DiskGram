@@ -20,7 +20,7 @@ interface TelegramClient {
     suspend fun listStorageChannels(knownChatIds: List<Long> = emptyList()): List<StorageChannel>
 
     suspend fun conversationChoices(): List<BackupChannel>
-    suspend fun backupChannels(): List<BackupChannel> = conversationChoices().filter { it.broadcast }
+    suspend fun backupChannels(): List<BackupChannel> = conversationChoices().filter { it.supergroup }
     suspend fun renameTopic(chatId: Long, topicId: Long, title: String)
     suspend fun channelMediaPage(source: Long, cursor: Long): RemoteDocumentPage
     suspend fun backupMarkerExists(destination: Long, topic: Long, source: RemoteDocument, marker: String): Boolean

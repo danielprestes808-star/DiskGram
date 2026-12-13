@@ -53,7 +53,7 @@ class ChannelSyncRecoveryTest {
             }
         }
         private val index = object : ChannelCatalog(java.io.File("unused")) {
-            override suspend fun add(scope: String, item: RemoteDocument, mime: String): Boolean {
+            override suspend fun add(scope: String, item: RemoteDocument, mime: String, kind: String): Boolean {
                 if (item.chatId == failSource || indexFails) error("Falha no catálogo")
                 if (!markers.add("$scope/${item.chatId}/${item.messageId}")) return false
                 copies++
@@ -65,7 +65,7 @@ class ChannelSyncRecoveryTest {
         override fun close() = h.close()
     }
 
-    @Test fun audioIsCopiedAndOrdinaryDocumentsAreSkipped() = runBlocking {
+    @Test fun audioAndDocumentsAreIndexed() = runBlocking {
         Fixture().use { f ->
             f.page = { RemoteDocumentPage(listOf(
                 document(3, "").copy(fileName = "song.mp3", mimeType = "audio/mpeg"),
@@ -74,9 +74,19 @@ class ChannelSyncRecoveryTest {
             val service = f.service()
             service.select(TEST_CHAT, f.source, true)
             assertTrue(service.run(TEST_CHAT))
-            assertEquals(1, f.copies)
+            assertEquals(2, f.copies)
             assertTrue(service.run(TEST_CHAT))
-            assertEquals(1, f.copies)
+            assertEquals(2, f.copies)
+        }
+    }
+
+    @Test fun protectedChannelIsSelectableAndIndexed() = runBlocking {
+        Fixture().use { f ->
+            f.sources = listOf(BackupChannel(10, "Fotos", true))
+            val service = f.service()
+            service.select(TEST_CHAT, f.sources.single(), true)
+            assertTrue(service.run(TEST_CHAT))
+            assertEquals(3, f.copies)
         }
     }
 
@@ -87,7 +97,7 @@ class ChannelSyncRecoveryTest {
             f.onCopy = { service.stop(TEST_CHAT) }
             assertFalse(service.run(TEST_CHAT))
             assertEquals(1, f.copies)
-            assertEquals(3L, service.selected(TEST_CHAT).single().media.page)
+            assertEquals(0L, service.selected(TEST_CHAT).single().media.page)
             assertFalse(service.status.value.busy)
             assertTrue(service.status.value.failed)
             assertTrue(service.logs(TEST_CHAT).first().any { it.level == "AVISO" && it.message.contains("interrompida") })
@@ -109,7 +119,7 @@ class ChannelSyncRecoveryTest {
             assertFalse(service.run(TEST_CHAT))
             assertEquals(1, f.copies)
             assertTrue(service.status.value.text.contains("unidade ativa mudou"))
-            assertEquals(3L, service.selected(TEST_CHAT).single().media.page)
+            assertEquals(0L, service.selected(TEST_CHAT).single().media.page)
         }
     }
 
@@ -151,7 +161,7 @@ class ChannelSyncRecoveryTest {
     @Test fun bulkSelectionIsAtomicAndLogsAreNotDecodedAsSelections() = runBlocking {
         Fixture().use { f ->
             val service = f.service()
-            val result = runCatching { service.selectMany(TEST_CHAT, listOf(f.source, BackupChannel(20, "Protegido", true)), true) }
+            val result = runCatching { service.selectMany(TEST_CHAT, listOf(f.source, BackupChannel(TEST_CHAT, "Unidade", false)), true) }
             assertTrue(result.isFailure)
             assertTrue(service.selected(TEST_CHAT).isEmpty())
             service.select(TEST_CHAT, f.source, true)

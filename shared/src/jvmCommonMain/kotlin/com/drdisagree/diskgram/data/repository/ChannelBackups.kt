@@ -98,10 +98,10 @@ class ChannelBackups(
         }
     }
 
-    suspend fun entries(drive: Long, channel: Long?, type: String, search: String, offset: Int): List<ChannelEntry> {
+    suspend fun entries(drive: Long, channel: Long?, kind: String, search: String, offset: Int): List<ChannelEntry> {
         val key = key(drive)
         val ids = decode(store.data.first()[key]).filter { it.enabled && (channel == null || channel == it.id) }
-        return catalog.list(key.name, ids.map { it.id }, type, search, offset)
+        return catalog.list(key.name, ids.map { it.id }, kind, search, offset)
     }
 
     suspend fun choices(drive: Long): List<BackupChannel> = client.backupChannels().filter { it.id != drive }
@@ -111,7 +111,7 @@ class ChannelBackups(
     }
 
     suspend fun selectMany(drive: Long, channels: List<BackupChannel>, enabled: Boolean) {
-        require(channels.all { it.id != drive && (!enabled || !it.protectedContent) })
+        require(channels.all { it.id != drive })
         val key = key(drive)
         store.edit { prefs ->
             val all = decode(prefs[key]).associateBy { it.id }.toMutableMap()
@@ -176,7 +176,6 @@ class ChannelBackups(
                 try {
                     if (decode(store.data.first()[key]).none { it.id == source.id && it.enabled }) continue
                     val channel = channels[source.id] ?: error("Canal indisponível")
-                    check(!channel.protectedContent) { "Conteúdo protegido pelo canal" }
                     mutableStatus.update { it.copy(text = "Sincronizando ${channel.title}") }
                     log(key, "Verificando mídias e retomando do último ponto salvo.", channel = channel.title)
                     val resume = if (source.topic != null) source.copy(topic = null, media = MediaCursor()) else source
@@ -221,9 +220,16 @@ class ChannelBackups(
     }
 
     private suspend fun ensureActive(key: Preferences.Key<String>, drive: Long) {
+        ensureResponsive(drive)
+        if (key(drive) != key)
+            throw SyncInterrupted("A conta ou unidade ativa mudou. Sincronização interrompida com progresso salvo.")
+    }
+
+    /** Cheap checks that run for every indexed item, without asking Telegram for the account. */
+    private suspend fun ensureResponsive(drive: Long) {
         if (stopRequested) throw SyncInterrupted("Sincronização interrompida pelo usuário. O progresso foi salvo; use Sincronizar agora para retomar.")
         if (client.authState.value != TelegramAuthState.Ready) throw SyncInterrupted("Conexão com o Telegram indisponível. O progresso foi salvo.")
-        if (settings.preferences.first().storageChatId != drive || key(drive) != key)
+        if (settings.preferences.first().storageChatId != drive)
             throw SyncInterrupted("A conta ou unidade ativa mudou. Sincronização interrompida com progresso salvo.")
     }
 
@@ -241,15 +247,11 @@ class ChannelBackups(
             val newest = maxOf(cursor.newest, page.newestScannedId)
             for (item in page.documents) {
                 if (item.messageId <= cursor.latest) break
-                val mime = MimeTypes.effective(item.mimeType, item.fileName)
-                if (!mime.startsWith("image/") && !mime.startsWith("video/") && !mime.startsWith("audio/")) continue
-                ensureActive(key, drive)
-                if (decode(store.data.first()[key]).none { it.id == source.id && it.enabled })
-                    throw SyncInterrupted("O canal foi desmarcado. Sincronização interrompida com progresso salvo.")
+                ensureResponsive(drive)
                 check(item.chatId == source.id)
-                val inserted = catalog.add(key.name, item, mime)
+                val mime = MimeTypes.effective(item.mimeType, item.fileName)
+                val inserted = catalog.add(key.name, item, mime, ChannelKind.of(mime, item.animation))
                 mutableStatus.update { if (inserted) it.copy(copied = it.copied + 1) else it.copy(existing = it.existing + 1) }
-                update(key, source.id) { it.copy(media = cursor.copy(page = item.messageId, newest = newest)) }
             }
             val done = page.nextFromMessageId == 0L || page.nextFromMessageId <= cursor.latest
             check(done || cursor.page == 0L || page.nextFromMessageId < cursor.page) { "O Telegram não avançou a página de mídias. Tente novamente." }

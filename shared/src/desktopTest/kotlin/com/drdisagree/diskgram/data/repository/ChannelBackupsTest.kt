@@ -49,7 +49,7 @@ class ChannelBackupsTest {
                 }
             }
             val index = object : ChannelCatalog(java.io.File("unused")) {
-                override suspend fun add(scope: String, item: RemoteDocument, mime: String): Boolean {
+                override suspend fun add(scope: String, item: RemoteDocument, mime: String, kind: String): Boolean {
                     val key = item.chatId to item.messageId
                     val fresh = sent.put(key, item.chatId) == null
                     if (fail && key == (10L to 3L)) { fail=false; error("interrupted after indexing") }
@@ -64,19 +64,20 @@ class ChannelBackupsTest {
             assertEquals(5L,first.selected(TEST_CHAT).first { it.id == a.id }.media.page)
             val next = service()
             next.run(TEST_CHAT)
-            assertEquals(6,sent.size)
+            assertEquals(8,sent.size)
             assertEquals(1,titles.size)
             assertEquals(10L,sent[10L to 2L])
             assertEquals(20L,sent[20L to 2L])
             next.select(TEST_CHAT,b,false)
             newMedia=true; renamed=true
             repeat(2) { next.run(TEST_CHAT) }
-            assertEquals(7,sent.size)
+            assertEquals(9,sent.size)
             assertEquals("Cinema",titles[55L])
             assertFalse(sent.containsKey(20L to 8L))
             next.select(TEST_CHAT,b,true)
             next.run(TEST_CHAT)
-            assertEquals(8,sent.size)
+            assertEquals(10,sent.size)
+            assertTrue(sent.containsKey(20L to 8L))
             assertEquals(0,next.selected(TEST_CHAT+1).size)
             assertEquals(0,h.database.folderDao().childrenOf(null,TEST_CHAT).size)
         }
