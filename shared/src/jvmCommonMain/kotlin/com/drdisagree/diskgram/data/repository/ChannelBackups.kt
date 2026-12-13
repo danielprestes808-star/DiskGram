@@ -18,6 +18,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -149,16 +154,34 @@ class ChannelBackups(
         }
     }
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
     fun start(scope: CoroutineScope, poll: Boolean = true) {
         appScope = scope
+        scope.launch(Dispatchers.IO) {
+            combine(client.authState, settings.preferences) { auth, prefs ->
+                prefs.storageChatId.takeIf { auth == TelegramAuthState.Ready && prefs.onboardingComplete }
+            }.distinctUntilChanged().flatMapLatest { drive ->
+                if (drive == null) flowOf(null)
+                else observeSelected(drive).map { channels ->
+                    // Ignore progress and log writes so a scan cannot trigger itself.
+                    drive to channels.filter { it.enabled }.map { it.id }.toSet()
+                }.retryWhen { _, _ -> delay(15_000L); true }
+            }.distinctUntilChanged().debounce(1_000L).collect { selection ->
+                if (selection != null && selection.second.isNotEmpty()) {
+                    status.first { !it.busy }
+                    run(selection.first)
+                }
+            }
+        }
+        // Android uses WorkManager for periodic checks.
         if (!poll) return
         scope.launch(Dispatchers.IO) {
             while (true) {
+                delay(15 * 60_000L)
                 if (client.authState.value == TelegramAuthState.Ready) {
                     val prefs = settings.preferences.first()
                     if (prefs.onboardingComplete) prefs.storageChatId?.let { run(it) }
                 }
-                delay(15 * 60_000L)
             }
         }
     }

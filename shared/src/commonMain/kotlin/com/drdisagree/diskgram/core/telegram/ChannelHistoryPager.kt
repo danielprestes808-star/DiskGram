@@ -13,8 +13,10 @@ suspend fun <T> channelMediaHistoryPage(
     document: (T) -> RemoteDocument?
 ): RemoteDocumentPage {
     require(cursor >= 0)
-    if (cursor == 1L) return RemoteDocumentPage(emptyList(), 0)
-    val from = if (cursor == 0L) 0 else cursor - 1
+    // TDLib stores server message IDs shifted left by 20 bits. Round down
+    // to the last server ID strictly below the saved message.
+    val from = if (cursor == 0L) 0L else ((cursor - 1) shr 20) shl 20
+    if (cursor != 0L && from == 0L) return RemoteDocumentPage(emptyList(), 0)
     val messages = fetch(from).filter { cursor == 0L || messageId(it) < cursor }
     return RemoteDocumentPage(
         documents = messages.mapNotNull(document),

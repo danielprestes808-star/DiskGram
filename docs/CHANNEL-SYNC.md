@@ -1,11 +1,11 @@
-# Catálogo de canais — 1.8.2
+# Catálogo de canais — 1.8.3
 
 ## Como usar
 
 1. Selecione a unidade (perfil) em **Início** ou pelo botão **Unidades** da tela de sincronização.
 2. Abra **Sincronização** no menu. No celular, essa opção fica na navegação inferior.
 3. Busque e marque canais e grupos. **Selecionar visíveis** considera a busca atual; a seleção é salva automaticamente.
-4. Clique em **Sincronizar agora**. A tela permanece aberta e mostra quantas mídias foram indexadas, reconhecidas como existentes ou restringidas pelo Telegram.
+4. A sincronização começa automaticamente ao conectar a conta ou selecionar canais. **Sincronizar agora** permite antecipar a próxima verificação. A tela permanece aberta e mostra quantas mídias foram indexadas, reconhecidas como existentes ou restringidas pelo Telegram.
 5. Abra **Galeria → Canais** para consultar o catálogo: filtre por canal, por tipo (fotos, vídeos, áudios, GIFs, arquivos) e busque por nome de arquivo. Cada item abre a mensagem original no Telegram.
 6. Use a aba **Logs** para acompanhar cada canal, avisos, erros e o resultado da execução. No desktop, **Log** também abre essa tela diretamente.
 

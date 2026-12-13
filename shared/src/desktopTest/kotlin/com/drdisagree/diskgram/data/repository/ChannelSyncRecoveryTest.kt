@@ -65,6 +65,30 @@ class ChannelSyncRecoveryTest {
         override fun close() = h.close()
     }
 
+    @Test fun automaticSyncOnLoginAndSelectionIgnoresProgressWrites() = runBlocking {
+        Fixture().use { f ->
+            val service = f.service()
+            val job = SupervisorJob()
+            try {
+                service.select(TEST_CHAT, f.source, true)
+                service.start(CoroutineScope(job), poll = false)
+                f.h.settings.update { it.copy(onboardingComplete = true) }
+                withTimeout(5000) { service.observeSelected(TEST_CHAT).first { it.first().media.latest > 0 } }
+                val second = BackupChannel(11, "Videos", false)
+                f.sources = f.sources + second
+                service.select(TEST_CHAT, second, true)
+                withTimeout(5000) { service.observeSelected(TEST_CHAT).first { it.last().media.latest > 0 } }
+                service.status.first { !it.busy }
+                val logCount = service.logs(TEST_CHAT).first().size
+                delay(1300)
+                assertEquals(logCount, service.logs(TEST_CHAT).first().size)
+                assertEquals(6, f.copies)
+            } finally {
+                job.cancelAndJoin()
+            }
+        }
+    }
+
     @Test fun audioAndDocumentsAreIndexed() = runBlocking {
         Fixture().use { f ->
             f.page = { RemoteDocumentPage(listOf(
