@@ -69,6 +69,12 @@ dependencies {
 // other host the tasks must not exist, so Linux builds never download the
 // Windows archive or bundle DLLs into a non-Windows artifact.
 if (System.getProperty("os.name").lowercase().contains("win")) {
+    val prepareCloud = tasks.register<Exec>("prepareCloud") {
+        val out = layout.buildDirectory.dir("appResources/windows-x64/cloud").get().asFile
+        inputs.files("windows/cloud.cpp", "windows/build-cloud.cmd")
+        outputs.file(out.resolve("DiskGramCloud.exe"))
+        commandLine("cmd.exe", "/d", "/c", "windows\\build-cloud.cmd", out.absolutePath, temporaryDir.absolutePath)
+    }
     val rcloneVersion = "1.76.1"
     val rcloneZipName = "rclone-v$rcloneVersion-windows-amd64.zip"
     val rcloneDigest = "dd427474e0cdb8bf1461c742340c893f153ec7bede92e5c1c80659248ec1dfa8"
@@ -175,7 +181,7 @@ if (System.getProperty("os.name").lowercase().contains("win")) {
             "createDistributable",
             "packageDistributionForCurrentOS"
         ) || it.name.startsWith("prepareAppResources")
-    }.configureEach { dependsOn(prepareVlcNatives, prepareRclone) }
+    }.configureEach { dependsOn(prepareVlcNatives, prepareRclone, prepareCloud) }
 }
 
 if (System.getProperty("os.name").lowercase().contains("mac")) {

@@ -19,6 +19,8 @@ interface TelegramClient {
     /** Scanning every chat is skipped once a name search finds all of [knownChatIds]. */
     suspend fun listStorageChannels(knownChatIds: List<Long> = emptyList()): List<StorageChannel>
 
+    suspend fun permitsExplorer(chatId: Long): Boolean =
+        conversationChoices().any { it.id == chatId && !it.protectedContent }
     suspend fun conversationChoices(): List<BackupChannel>
     suspend fun backupChannels(): List<BackupChannel> = conversationChoices().filter { it.supergroup }
     suspend fun renameTopic(chatId: Long, topicId: Long, title: String)

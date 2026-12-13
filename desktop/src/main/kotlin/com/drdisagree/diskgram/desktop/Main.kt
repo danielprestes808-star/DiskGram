@@ -109,7 +109,7 @@ fun main(args: Array<String>) {
     val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val explorerDrive = if (System.getProperty("os.name").startsWith("Windows", true)) {
         val di = getKoin()
-        WindowsExplorerDrive(di.get(), settingsRepository, di.get()) { library, accessible ->
+        WindowsExplorerDrive(di.get(), settingsRepository, di.get(), di.get()) { library, accessible ->
             ExplorerWebDav(di.get(), di.get(), di.get(), di.get(), storagePaths, library, accessible)
         }.also { it.start(backgroundScope) }
     } else null
@@ -143,8 +143,10 @@ fun main(args: Array<String>) {
         val windowState = rememberWindowState(width = 1200.dp, height = 800.dp)
         var windowVisible by remember { mutableStateOf(!startHidden) }
         var focusRequests by remember { mutableIntStateOf(0) }
-        val keepRunning by remember { backgroundPolicy.keepRunning }
+        val policyRunning by remember { backgroundPolicy.keepRunning }
             .collectAsState(initial = null)
+        val mount = explorerDrive?.state?.collectAsState()?.value
+        val keepRunning = if (mount?.mounted == true) true else policyRunning
         val trayState = rememberTrayState()
         val showWindow: () -> Unit = {
             windowVisible = true
@@ -181,6 +183,20 @@ fun main(args: Array<String>) {
                 onAction = showWindow,
                 menu = {
                     Item(stringResource(DesktopRes.string.tray_open), onClick = showWindow)
+                    if (explorerDrive != null && mount != null) {
+                        Item(if (mount.mounted) "Abrir ${mount.letter}: · ${mount.backend}" else "Montar ${mount.letter}:",
+                            onClick = { if (mount.mounted) explorerDrive.open() else backgroundScope.launch { explorerDrive.toggle() } })
+                        if (mount.mounted) {
+                            if (mount.stats.isNotEmpty()) Item(mount.stats, enabled = false, onClick = {})
+                            Item(if (mount.paused) "Retomar unidade" else "Pausar unidade", onClick = explorerDrive::pause)
+                            Item("Sincronizar agora", onClick = { backgroundScope.launch {
+                                explorerDrive.library.value?.let { explorerDrive.backups.run(it.drive) }
+                                explorerDrive.refresh()
+                            } })
+                            Item("Desmontar", onClick = { backgroundScope.launch { explorerDrive.toggle() } })
+                        }
+                        Separator()
+                    }
                     Item(stringResource(DesktopRes.string.tray_back_up_now), onClick = {
                         backgroundScope.launch {
                             getKoin().get<BackupRepository>().startBackup(BackupTrigger.MANUAL)

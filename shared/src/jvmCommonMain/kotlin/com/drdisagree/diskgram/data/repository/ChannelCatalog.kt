@@ -150,6 +150,33 @@ open class ChannelCatalog(private val file: File) {
         }
     }
 
+    /** Explorer enumerates metadata without retaining thumbnails or downloading file contents. */
+    suspend fun visible(item: ChannelEntry) = withContext(Dispatchers.IO) {
+        synchronized(this@ChannelCatalog) {
+            db.prepare("SELECT 1 FROM media WHERE scope=? AND chat=? AND msg=? AND hidden=0").use {
+                it.bindText(1, item.scope)
+                it.bindLong(2, item.chat)
+                it.bindLong(3, item.message)
+                it.step()
+            }
+        }
+    }
+
+    suspend fun explorer(scope: String, chats: List<Long>) = withContext(Dispatchers.IO) {
+        if (chats.isEmpty()) return@withContext emptyList<ChannelEntry>()
+        synchronized(this@ChannelCatalog) {
+            db.prepare("SELECT chat,msg,name,mime,date,kind,bytes,duration,height,favorite,album,played FROM media " +
+                "WHERE scope=? AND hidden=0 AND chat IN (${chats.joinToString()}) ORDER BY date DESC,chat,msg DESC").use { q ->
+                q.bindText(1, scope)
+                buildList {
+                    while (q.step()) add(ChannelEntry(q.getLong(0), q.getLong(1), q.getText(2), q.getText(3),
+                        q.getLong(4), null, q.getText(5), q.getLong(6), q.getLong(7), q.getLong(8),
+                        favorite = q.getLong(9) != 0L, album = q.getText(10), played = q.getLong(11), scope = scope))
+                }
+            }
+        }
+    }
+
     suspend fun cover(scope: String, chat: Long, message: Long) = withContext(Dispatchers.IO) {
         synchronized(this@ChannelCatalog) {
             db.prepare("SELECT thumb FROM media WHERE scope=? AND chat=? AND msg=? AND hidden=0").use {

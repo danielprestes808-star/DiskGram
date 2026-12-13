@@ -44,6 +44,7 @@ class ChannelSyncRecoveryTest {
         val telegram = object : TelegramClient by unused() {
             override val authState = MutableStateFlow<TelegramAuthState>(TelegramAuthState.Ready)
             override suspend fun getCurrentUser() = TelegramUser(account, "A", "", null, "", false)
+            override suspend fun conversationChoices() = sources
             override suspend fun backupChannels(): List<BackupChannel> { onDiscover(); return sources }
             override suspend fun listTopics(chatId: Long, enableForum: Boolean) = listOf(TopicInfo(55, "Fotos"))
             override suspend fun createTopic(chatId: Long, name: String) = 56L
@@ -102,6 +103,24 @@ class ChannelSyncRecoveryTest {
             f.account++
             assertEquals(LibraryOptions(), service.options(TEST_CHAT).first())
             assertFalse(service.hasPin(TEST_CHAT))
+        }
+    }
+
+    @Test fun automaticDiscoveryRespectsConsentAndManualExclusions() = runBlocking {
+        Fixture().use { f ->
+            val service = f.service()
+            val chat = BackupChannel(50, "Private", false, broadcast = false, privateChat = true)
+            f.sources = listOf(f.source, chat, BackupChannel(90, "Protected", true))
+            service.discovery(TEST_CHAT, setOf(ChatSource.CHANNELS))
+            assertEquals(listOf(10L), service.selected(TEST_CHAT).map { it.id })
+            service.select(TEST_CHAT, f.source, false)
+            f.sources += BackupChannel(20, "New", false)
+            assertTrue(service.run(TEST_CHAT))
+            assertEquals(listOf(20L), service.selected(TEST_CHAT).filter { it.enabled }.map { it.id })
+            service.discovery(TEST_CHAT, setOf(ChatSource.PRIVATE))
+            assertEquals(listOf(50L), service.selected(TEST_CHAT).filter { it.enabled }.map { it.id })
+            service.discovery(TEST_CHAT, emptySet())
+            assertFalse(service.hasSelections.first())
         }
     }
 

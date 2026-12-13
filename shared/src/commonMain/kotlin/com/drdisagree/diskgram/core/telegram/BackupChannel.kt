@@ -5,8 +5,18 @@ data class BackupChannel(
     val title: String,
     val protectedContent: Boolean,
     val broadcast: Boolean = true,
-    /** True for channels and supergroups, the only chats whose media history can be indexed. */
-    val supergroup: Boolean = broadcast
+    val supergroup: Boolean = broadcast,
+    val privateChat: Boolean = false,
+    val saved: Boolean = false
 )
+
+enum class ChatSource { CHANNELS, GROUPS, SAVED, PRIVATE }
+
+val BackupChannel.source: ChatSource get() = when {
+    saved -> ChatSource.SAVED
+    privateChat -> ChatSource.PRIVATE
+    broadcast -> ChatSource.CHANNELS
+    else -> ChatSource.GROUPS
+}
 
 class ChannelMediaRestricted : Exception()

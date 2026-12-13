@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.drdisagree.diskgram.core.files.MimeTypes
 import com.drdisagree.diskgram.core.common.SafeLog
 import com.drdisagree.diskgram.core.telegram.BackupChannel
+import com.drdisagree.diskgram.core.telegram.ChatSource
+import com.drdisagree.diskgram.core.telegram.source
 import com.drdisagree.diskgram.core.telegram.TelegramAuthState
 import com.drdisagree.diskgram.core.telegram.TelegramClient
 import com.drdisagree.diskgram.domain.repository.SettingsRepository
@@ -44,11 +46,13 @@ data class MediaCursor(val latest: Long = 0, val page: Long = 0, val newest: Lon
 @Serializable
 data class ChannelSelection(
     val id: Long, val title: String, val enabled: Boolean = true, val topic: Long? = null,
-    val media: MediaCursor = MediaCursor(), val restricted: Long = 0, val metadataVersion: Int = 0
+    val media: MediaCursor = MediaCursor(), val restricted: Long = 0, val metadataVersion: Int = 0,
+    val automaticSource: ChatSource? = null
 )
 
 @Serializable
 data class LibraryOptions(
+    val autoSources: Set<ChatSource> = emptySet(),
     val hoverVideo: Boolean = false, val blur: Boolean = false, val autoNext: Boolean = false, val columns: Int = 3,
     val grouping: String = "Dia", val pinned: Set<Long> = emptySet(),
     val folderCovers: Map<String, String> = emptyMap(),
@@ -219,7 +223,51 @@ class ChannelBackups(
         }
     }
 
-    suspend fun choices(drive: Long): List<BackupChannel> = client.backupChannels().filter { it.id != drive }
+    suspend fun choices(drive: Long): List<BackupChannel> {
+        val types = options(drive).first().autoSources
+        if (types.isEmpty() && client !is ChannelEvents) return client.backupChannels().filter { it.id != drive }
+        val selected = selected(drive).filter { it.enabled }.map { it.id }.toSet()
+        return client.conversationChoices().filter {
+            it.id != drive && (it.supergroup || it.source in types || it.id in selected)
+        }
+    }
+
+    suspend fun discovery(drive: Long, types: Set<ChatSource>) {
+        val id = key(drive)
+        val channels = if (types.isEmpty()) emptyList() else client.conversationChoices()
+        check(id == key(drive))
+        applyDiscovery(id, drive, types, channels, true)
+    }
+
+    private suspend fun applyDiscovery(id: Preferences.Key<String>, drive: Long, types: Set<ChatSource>,
+        channels: List<BackupChannel>, explicit: Boolean) {
+        val config = stringPreferencesKey("library_" + id.name)
+        store.edit { prefs ->
+            val previous = prefs[config]?.let { codec.decodeFromString<LibraryOptions>(it) } ?: LibraryOptions()
+            if (!explicit && previous.autoSources != types) return@edit
+            val all = decode(prefs[id]).associateBy { it.id }.toMutableMap()
+            all.entries.removeAll { it.value.automaticSource?.let { type -> type !in types } == true }
+            for (chat in channels) {
+                if (chat.id == drive || chat.protectedContent || chat.source !in types) continue
+                val current = all[chat.id]
+                // Preserve explicit exclusions while discovering future chats.
+                if (current == null || current.automaticSource != null) {
+                    all[chat.id] = (current ?: ChannelSelection(chat.id, chat.title))
+                        .copy(title = chat.title, automaticSource = chat.source)
+                }
+            }
+            prefs[id] = codec.encodeToString(all.values.toList())
+            if (explicit) prefs[config] = codec.encodeToString(previous.copy(autoSources = types))
+        }
+    }
+
+    suspend fun explorerVisible(item: ChannelEntry) = catalog.visible(item)
+
+    suspend fun explorerItems(drive: Long, ids: Set<Long>): List<ChannelEntry> {
+        val id = key(drive)
+        val visible = decode(store.data.first()[id]).filter { it.enabled && it.id in ids }.map { it.id }
+        return catalog.explorer(id.name, visible)
+    }
 
     suspend fun select(drive: Long, channel: BackupChannel, enabled: Boolean) {
         selectMany(drive, listOf(channel), enabled)
@@ -232,7 +280,7 @@ class ChannelBackups(
             val all = decode(prefs[key]).associateBy { it.id }.toMutableMap()
             channels.forEach { channel ->
                 all[channel.id] = (all[channel.id] ?: ChannelSelection(channel.id, channel.title))
-                    .copy(enabled = enabled, title = channel.title)
+                    .copy(enabled = enabled, title = channel.title, automaticSource = null)
             }
             prefs[key] = codec.encodeToString(all.values.toList())
         }
@@ -240,7 +288,11 @@ class ChannelBackups(
 
     val hasSelections = store.data.map { prefs ->
         prefs.asMap().any { (key, value) ->
-            key.name.startsWith("channel_backups_") && !key.name.endsWith("_logs") && value is String && decode(value).any { it.enabled }
+            value is String && when {
+                key.name.startsWith("channel_backups_") && !key.name.endsWith("_logs") -> decode(value).any { it.enabled }
+                key.name.startsWith("library_channel_backups_") -> codec.decodeFromString<LibraryOptions>(value).autoSources.isNotEmpty()
+                else -> false
+            }
         }
     }.distinctUntilChanged()
 
@@ -262,12 +314,11 @@ class ChannelBackups(
                 prefs.storageChatId.takeIf { auth == TelegramAuthState.Ready && prefs.onboardingComplete }
             }.distinctUntilChanged().flatMapLatest { drive ->
                 if (drive == null) flowOf(null)
-                else observeSelected(drive).map { channels ->
-                    // Ignore progress and log writes so a scan cannot trigger itself.
-                    drive to channels.filter { it.enabled }.map { it.id }.toSet()
+                else combine(observeSelected(drive), options(drive)) { channels, options ->
+                    Triple(drive, channels.filter { it.enabled && it.automaticSource == null }.map { it.id }.toSet(), options.autoSources)
                 }.retryWhen { _, _ -> delay(15_000L); true }
             }.distinctUntilChanged().debounce(1_000L).collect { selection ->
-                if (selection != null && selection.second.isNotEmpty()) {
+                if (selection != null && (selection.second.isNotEmpty() || selection.third.isNotEmpty())) {
                     status.first { !it.busy }
                     run(selection.first)
                 }
@@ -325,6 +376,12 @@ class ChannelBackups(
             val key = key(drive)
             accountKey = key
             ensureActive(key, drive)
+            val types = options(drive).first().autoSources
+            val discovered = if (types.isEmpty()) null else client.conversationChoices()
+            if (discovered != null) {
+                ensureActive(key, drive)
+                applyDiscovery(key, drive, types, discovered, false)
+            }
             val sources = decode(store.data.first()[key]).filter { it.enabled }
             if (sources.isEmpty()) {
                 mutableStatus.value = ChannelBackupStatus(drive = drive, text = "Selecione pelo menos um canal para sincronizar.")
@@ -333,7 +390,7 @@ class ChannelBackups(
             mutableStatus.value = ChannelBackupStatus(busy = true, drive = drive, text = "Carregando canais…")
             log(key, "Sincronização iniciada: ${sources.size} canal(is).")
             val failures = java.util.concurrent.ConcurrentLinkedQueue<String>()
-            val channels = choices(drive).associateBy { it.id }
+            val channels = (discovered ?: choices(drive)).associateBy { it.id }
             // Rotate after each page so a large archive cannot starve newer posts in other channels.
             data class Work(val source: ChannelSelection, val added: Int = 0, val existing: Int = 0, val started: Boolean = false)
             val pending = java.util.concurrent.ConcurrentLinkedQueue(sources.map { Work(it) })
@@ -390,6 +447,7 @@ class ChannelBackups(
             return false
         }
         finally {
+            changes.update { it + 1 }
             mutableStatus.update { it.copy(busy = false) }
             lock.unlock()
         }

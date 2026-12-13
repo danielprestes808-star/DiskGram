@@ -10,6 +10,7 @@ import com.drdisagree.diskgram.domain.repository.TransferRepository
 import com.drdisagree.diskgram.domain.repository.TrashRepository
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import com.drdisagree.diskgram.data.repository.ChannelEntry
 import java.io.File
 import java.io.RandomAccessFile
 import java.net.InetSocketAddress
@@ -36,12 +37,25 @@ internal class ExplorerWebDav(
     private val storage: AppStoragePaths, private val conversations: ExplorerConversations,
     private val accessible: suspend () -> Boolean
 ) : AutoCloseable {
-    private data class Node(val id: String?, val parent: String?, val name: String, val time: Long, val file: DriveFile? = null, val library: Boolean = false, val chat: Long? = null, val category: String? = null)
+    private data class Node(val id: String?, val parent: String?, val name: String, val time: Long, val file: DriveFile? = null, val library: Boolean = false, val branch: String = "", val entry: ChannelEntry? = null)
     private val root = Node(null, null, "", System.currentTimeMillis())
+    @Volatile private var projection: Map<String, Node> = emptyMap()
+    private val projectionPath = ".diskgram-" + UUID.randomUUID()
+    val projectionUrl get() = URI(url).path + projectionPath + "/"
+    val syncActivity = java.util.concurrent.atomic.AtomicLong()
     private val token = UUID.randomUUID().toString()
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 16)
     private val pool = Executors.newFixedThreadPool(6) { r -> Thread(r, "DiskGram Explorer").apply { isDaemon = true } }
     private val writes = Mutex()
+    @Volatile var readOnly = false
+    @Volatile var paused = false
+    private val mutations = java.util.ArrayDeque<Long>()
+    private fun limitDestructiveChanges() {
+        val now = System.nanoTime()
+        while (mutations.isNotEmpty() && now - mutations.first > 60_000_000_000L) mutations.removeFirst()
+        if (mutations.size >= 20) throw DavFailure(429)
+        mutations.addLast(now)
+    }
     val port get() = server.address.port
     val url get() = "http://127.0.0.1:$port/$token/"
     val unc get() = "\\\\127.0.0.1@$port\\DavWWWRoot\\$token"
@@ -61,23 +75,52 @@ internal class ExplorerWebDav(
     private suspend fun children(node: Node): List<Node> {
         if (node.file != null) throw DavFailure(409)
         if (node.library) {
-            if (node.chat == null) return conversations.selected().map { (id, title) ->
-                Node(null, null, com.drdisagree.diskgram.core.files.FileNameUtils.sanitize(title) + " ($id)", 0, library = true, chat = id)
+            val view = conversations.index()
+            val dirs = view.folders[node.branch].orEmpty().map { name ->
+                Node(null, null, name, 0, library = true, branch = listOf(node.branch, name).filter { it.isNotEmpty() }.joinToString("/"))
             }
-            val grouped = conversations.files(node.chat).groupBy { it.category.name }
-            if (node.category == null) return grouped.keys.map { category ->
-                Node(null, null, category, 0, library = true, chat = node.chat, category = category)
+            return dirs + view.files[node.branch].orEmpty().map { (name, item) ->
+                val f = item.file()
+                Node(f.id, null, name, f.modifiedAt, f, library = true, entry = item)
             }
-            return grouped[node.category].orEmpty().map { Node(it.id, null, it.name, it.modifiedAt, it, true, node.chat) }
         }
         val folders = files.observeFolders(node.id, false, false).first()
         val entries = files.observeFiles(FileQuerySpec(folderId = node.id, filterByFolder = true)).first()
         val regular = folders.map { Node(it.id, node.id, it.name, it.modifiedAt) } +
             entries.map { Node(it.id, node.id, it.name, it.modifiedAt, it) }
-        if (node != root || conversations.selected().isEmpty()) return regular
+        if (node != root || conversations.index().titles.isEmpty()) return regular
         val label = com.drdisagree.diskgram.core.files.FileNameUtils.uniqueName("Conversas do Telegram") { candidate -> regular.any { it.name.equals(candidate, true) } }
         return regular + Node(null, null, label, 0, library = true)
     }
+
+    suspend fun snapshot(includeGallery: Boolean, onlyGallery: Boolean = false): List<CloudItem> {
+        if (!accessible()) throw DavFailure(403)
+        val nodes = linkedMapOf<String, Node>()
+        val output = mutableListOf<CloudItem>()
+        suspend fun visit(folder: Node, path: String, depth: Int) {
+            check(depth < 100) { "Estrutura de pastas muito profunda." }
+            val entries = children(folder)
+            for (node in entries) {
+                if (depth == 0 && (node.library && !includeGallery || !node.library && onlyGallery)) continue
+                // Project a single canonical copy, not every virtual view.
+                if (node.library && depth == 1 && node.branch != "Por conversa") continue
+                if (!safeSegment(node.name)) continue
+                val next = if (path.isEmpty()) node.name else "$path/${node.name}"
+                val f = node.file
+                if (f == null) visit(node, next, depth + 1) else {
+                    val key = digest("${f.id}:${f.sizeBytes}:${f.modifiedAt}:${f.remoteUniqueId}")
+                    nodes[key] = node
+                    output += CloudItem(key, next, f.sizeBytes, f.modifiedAt, node.library)
+                }
+            }
+        }
+        visit(root, "", 0)
+        if (!accessible()) throw DavFailure(403)
+        projection = nodes
+        return output
+    }
+
+    suspend fun libraryName(): String? = children(root).firstOrNull { it.library }?.name
 
     private suspend fun find(parts: List<String>): Node? {
         var node = root
@@ -106,17 +149,29 @@ internal class ExplorerWebDav(
         }
         val parts = path(x.requestURI)
         if (!accessible()) throw DavFailure(403)
+        if (parts.firstOrNull() == projectionPath) {
+            if (method != "GET" || parts.size != 2) throw DavFailure(403)
+            val node = projection[parts.last()] ?: throw DavFailure(404)
+            if (!node.library) {
+                val live = files.getFile(requireNotNull(node.id)) ?: throw DavFailure(404)
+                if (live.isHidden || live.isArchived || live.isTrashed || live.modifiedAt != node.time ||
+                    live.sizeBytes != node.file?.sizeBytes) throw DavFailure(403)
+                read(x, node.copy(file = live))
+            } else read(x, node)
+            return
+        }
         if (method == "PROPFIND" || method == "GET" || method == "HEAD") {
             val node = find(parts) ?: throw DavFailure(404)
             if (method == "PROPFIND") properties(x, parts, node) else read(x, node)
             return
         }
-        if (parts.isEmpty()) throw DavFailure(403)
+        if (parts.isEmpty() || readOnly || paused) throw DavFailure(403)
         writes.withLock {
             if (!accessible()) throw DavFailure(403)
             val parent = find(parts.dropLast(1)) ?: throw DavFailure(409)
             val old = children(parent).firstOrNull { it.name.equals(parts.last(), true) }
             if (parent.library || old?.library == true) throw DavFailure(403)
+            if (method == "DELETE" || method == "MOVE" || method == "PUT" && old != null) limitDestructiveChanges()
             val code = when (method) {
                 "MKCOL" -> {
                     if (old != null) throw DavFailure(405)
@@ -128,6 +183,7 @@ internal class ExplorerWebDav(
                 "MOVE", "COPY" -> moveOrCopy(x, old ?: throw DavFailure(404), parts)
                 else -> throw DavFailure(405)
             }
+            syncActivity.incrementAndGet()
             x.sendResponseHeaders(code, -1)
         }
     }
@@ -223,7 +279,9 @@ internal class ExplorerWebDav(
     }
 
     private suspend fun read(x: HttpExchange, node: Node) {
-        val f = node.file ?: throw DavFailure(405)
+        if (paused && node.entry != null) throw DavFailure(503)
+        val f = if (node.entry != null && x.requestMethod == "GET") conversations.resolve(node.entry)
+            else node.file ?: throw DavFailure(405)
         val size = f.sizeBytes
         val range = x.requestHeaders.getFirst("Range")
         var start = 0L
@@ -254,6 +312,7 @@ internal class ExplorerWebDav(
             return
         }
         val local = f.localPath?.let(::File)?.takeIf { it.isFile && it.length() == size }
+        if (local == null && paused) throw DavFailure(503)
         val remote = if (local == null) media.sourceFor(f) ?: throw DavFailure(503) else null
         try {
             x.sendResponseHeaders(code, length)
@@ -270,6 +329,7 @@ internal class ExplorerWebDav(
             } else {
                 var pos = start
                 while (pos <= end) {
+                    if (paused) break
                     val bytes = requireNotNull(remote).read(pos, minOf(256 * 1024L, end - pos + 1).toInt())
                     if (bytes.isEmpty()) break
                     x.responseBody.write(bytes)

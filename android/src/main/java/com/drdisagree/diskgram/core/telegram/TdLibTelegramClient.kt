@@ -516,7 +516,8 @@ class TdLibTelegramClient(
             if (chat.type is TdApi.ChatTypeSecret) return@mapNotNull null
             val supergroup = chat.type as? TdApi.ChatTypeSupergroup
             BackupChannel(id, if (id == saved.id) "Mensagens salvas" else chat.title,
-                chat.hasProtectedContent, supergroup?.isChannel == true, supergroup != null)
+                chat.hasProtectedContent, supergroup?.isChannel == true, supergroup != null,
+                privateChat = chat.type is TdApi.ChatTypePrivate, saved = id == saved.id)
         }.sortedBy { it.title.lowercase() }
     }
 

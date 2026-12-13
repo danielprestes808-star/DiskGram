@@ -13,6 +13,11 @@ import kotlinx.coroutines.flow.first
 import com.drdisagree.diskgram.domain.repository.SettingsRepository
 import com.drdisagree.diskgram.core.security.AppLockManager
 import java.io.File
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import com.drdisagree.diskgram.data.repository.ChannelBackups
+import com.drdisagree.diskgram.data.repository.ChannelCatalog
 import java.lang.reflect.Proxy
 import java.net.URI
 import java.net.http.*
@@ -34,14 +39,26 @@ class ExplorerWebDavTest {
             override val authState = MutableStateFlow<TelegramAuthState>(TelegramAuthState.Ready)
             override suspend fun getCurrentUser() = TelegramUser(account,"test","",null,"",false)
             override suspend fun conversationChoices() = listOf(chat)
-            override suspend fun fetchDocuments(chatId: Long, fromMessageId: Long, limit: Int) =
+            override suspend fun backupChannels() = listOf(chat)
+            override suspend fun permitsExplorer(chatId: Long) = true
+            override suspend fun channelMediaPage(source: Long, cursor: Long) =
                 RemoteDocumentPage(listOf(RemoteDocument(31, 9, "remote", "unique", sample.name, "video/mp4",12,"",1)),0)
         }
-        val library = ExplorerConversations(client, -System.nanoTime(), -1)
+        val settings = object : SettingsRepository by unused() {
+            override val preferences = flowOf(UserPreferences(onboardingComplete = true, storageChatId = -1))
+        }
+        val prefs = object : DataStore<Preferences> {
+            override val data = MutableStateFlow(emptyPreferences())
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences) =
+                transform(data.value).also { data.value = it }
+        }
+        val backups = ChannelBackups(client, ChannelCatalog(File(dir, "catalog.db")), settings, prefs)
+        val library = ExplorerConversations(client, account, -1, backups)
         val rootFile = DriveFile("id", null, sample.name,12,"video/mp4",FileCategory.VIDEO,
             sample.path,null,null,null,null,null,BackupState.NONE,false,false,false,false,false,
             null,null,null,null,null,1,1,1)
         val files = object : FileRepository by unused() {
+            override suspend fun getFile(id: String) = rootFile.takeIf { id == it.id }
             override fun observeFiles(spec: FileQuerySpec) = flowOf(listOf(rootFile))
             override fun observeFolders(parentId: String?, showHidden: Boolean, showArchived: Boolean,
                 sortField: FileSortField, sortDirection: SortDirection,
@@ -65,23 +82,50 @@ class ExplorerWebDavTest {
         }
         try {
             library.select(chat,true)
+            assertTrue(backups.run(-1))
             dav.start()
             val root = request("","PROPFIND","Depth","1")
             assertEquals(207,root.statusCode())
             assertTrue(root.body().contains("Conversas do Telegram"))
             val data = request("movie.mp4","GET","Range","bytes=3-6")
             assertEquals(206,data.statusCode()); assertEquals("defg",data.body())
-            val origin = "Conversas%20do%20Telegram/Origem%20(31)/VIDEO/"
+            val snapshot = dav.snapshot(false)
+            assertEquals(1, snapshot.size)
+            val endpoint = dav.projectionUrl.removePrefix(URI(dav.url).path)
+            assertEquals("defg", request(endpoint + snapshot.single().key, "GET", "Range", "bytes=3-6").body())
+            System.getenv("DISKGRAM_CLOUD_TEST")?.let { path ->
+                val root = Files.createTempDirectory("diskgram-native-").toFile()
+                CloudFolder(root, File(path), dav, "test").use { assertEquals(0, it.publish(snapshot)) }
+                CloudFolder(root, File(path), dav, "test").use { folder ->
+                    val movie = File(root, sample.name)
+                    try {
+                        assertEquals(0, folder.publish(snapshot))
+                        assertEquals(sample.readText(), movie.readText())
+                        assertEquals(0, folder.publish(snapshot, "PIN"))
+                        assertEquals(0, folder.publish(snapshot, "FREE"))
+                        assertEquals(sample.readText(), movie.readText())
+                    } finally {
+                        movie.setWritable(true)
+                        movie.delete()
+                        folder.detachEmpty()
+                    }
+                }
+                root.delete()
+            }
+            val origin = "Conversas%20do%20Telegram/Por%20conversa/Origem%20(31)/V%C3%ADdeos/"
             assertTrue(request(origin,"PROPFIND","Depth","1").body().contains("movie.mp4"))
-            assertEquals(403,request(origin+"9%20-%20movie.mp4","DELETE").statusCode())
+            assertEquals(403,request(origin+"31_9%20-%20movie.mp4","DELETE").statusCode())
+            assertEquals(403,request("Conversas%20do%20Telegram/Por%20tipo/V%C3%ADdeos/","DELETE").statusCode())
+            dav.readOnly = true
+            assertEquals(403,request("movie.mp4", "DELETE").statusCode())
+            dav.readOnly = false
             library.select(chat,false)
             assertEquals(404,request(origin,"PROPFIND").statusCode())
             if (System.getenv("DISKGRAM_TEST_MOUNT") == "1") {
-                val settings = object : SettingsRepository by unused() {
-                    override val preferences = flowOf(UserPreferences(onboardingComplete = true, storageChatId = -1))
-                }
+                val previousResources = System.getProperty("compose.application.resources.dir")
+                System.getenv("DISKGRAM_CLOUD_TEST")?.let { System.setProperty("compose.application.resources.dir", File(it).parentFile.parent) }
                 val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-                val drive = WindowsExplorerDrive(client, settings, AppLockManager(settings)) { chats, allowed ->
+                val drive = WindowsExplorerDrive(client, settings, AppLockManager(settings), backups) { chats, allowed ->
                     ExplorerWebDav(files,unused(),unused(),media,storage,chats,allowed)
                 }
                 try {
@@ -95,6 +139,8 @@ class ExplorerWebDavTest {
                 } finally {
                     if (drive.state.value.mounted) drive.toggle()
                     scope.cancel()
+                    if (previousResources == null) System.clearProperty("compose.application.resources.dir")
+                    else System.setProperty("compose.application.resources.dir", previousResources)
                 }
             }
             accessible = false

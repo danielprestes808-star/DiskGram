@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.drdisagree.diskgram.core.telegram.BackupChannel
+import com.drdisagree.diskgram.core.telegram.ChatSource
 import com.drdisagree.diskgram.data.repository.ChannelBackups
 import com.drdisagree.diskgram.domain.model.UserPreferences
 import com.drdisagree.diskgram.domain.repository.ChannelRepository
@@ -90,6 +91,35 @@ internal fun ChannelSyncPanel(drive: Long, backups: ChannelBackups = koinInject(
     val targets = visible
     val allSelected = targets.isNotEmpty() && targets.all { it.id in selected }
     val canEdit = !loading && !saving && !status.busy
+    val options by remember(backups, drive) { backups.options(drive).catch { error = "Falha ao carregar preferências" } }
+        .collectAsStateWithLifecycle(null)
+    var discover by remember(drive) { mutableStateOf(false) }
+    if (discover) {
+        var types by remember { mutableStateOf(options?.autoSources.orEmpty()) }
+        AlertDialog(onDismissRequest = { discover = false }, title = { Text("Sincronizar todas as mídias") },
+            text = {
+                Column {
+                    Text("Inclui conversas atuais e futuras. Mantém as escolhas manuais e ignora fontes protegidas. Indexa nomes, legendas e miniaturas sem baixar os originais.")
+                    listOf(ChatSource.CHANNELS to "Canais", ChatSource.GROUPS to "Grupos",
+                        ChatSource.SAVED to "Mensagens salvas", ChatSource.PRIVATE to "Conversas privadas").forEach { (type, label) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(type in types, { types = if (it) types + type else types - type })
+                            Text(label)
+                        }
+                    }
+                    Text("Ao desmarcar uma categoria, os itens automáticos saem da galeria. O catálogo local é preservado.", style = MaterialTheme.typography.bodySmall)
+                }
+            }, confirmButton = { TextButton({
+                discover = false
+                saving = true
+                scope.launch {
+                    try { backups.discovery(drive, types); reload++ }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { error = "Não foi possível atualizar as fontes automáticas." }
+                    finally { saving = false }
+                }
+            }) { Text("Aplicar") } }, dismissButton = { TextButton({ discover = false }) { Text("Cancelar") } })
+    }
 
     LaunchedEffect(drive, reload) {
         loading = true
@@ -135,6 +165,9 @@ internal fun ChannelSyncPanel(drive: Long, backups: ChannelBackups = koinInject(
                                 catch (e: Exception) { error = e.message ?: "Não foi possível reiniciar a indexação." }
                             }
                         }, enabled = canEdit && selected.isNotEmpty()) { Text("Reindexar") }
+                        OutlinedButton(onClick = { discover = true }, enabled = canEdit && options != null) {
+                            Text(if (options?.autoSources.isNullOrEmpty()) "Sincronizar todas as mídias" else "Fontes automáticas (${options?.autoSources?.size})")
+                        }
                         OutlinedButton(onClick = { reload++ }, enabled = !loading && !saving) { Text("Atualizar canais") }
                     }
                     Text("A galeria salva apenas metadados e miniaturas. Os arquivos ficam no Telegram.", style = MaterialTheme.typography.bodySmall)
