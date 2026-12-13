@@ -71,10 +71,10 @@
 
     <!-- Bottom navigation -->
     <string name="nav_files">Files</string>
-    <string name="nav_gallery">Media</string>
+    <string name="nav_gallery">Gallery</string>
     <string name="nav_home">Home</string>
     <string name="nav_unit">Unit</string>
-    <string name="nav_sync">Sync</string>
+    <string name="nav_sync">Channels</string>
     <string name="nav_synced_channels">Synced channels</string>
     <string name="nav_options">Options</string>
     <string name="nav_log">Log</string>
@@ -457,7 +457,7 @@
     <string name="gallery_tab_all">All</string>
     <string name="gallery_tab_photos">Photos</string>
     <string name="gallery_tab_videos">Videos</string>
-    <string name="gallery_title">Media</string>
+    <string name="gallery_title">Gallery</string>
 
     <!-- Preview -->
     <string name="preview_add_favorites">Add to favorites</string>

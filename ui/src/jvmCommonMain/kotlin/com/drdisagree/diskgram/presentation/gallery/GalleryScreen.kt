@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import com.drdisagree.diskgram.presentation.BrandMark
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -815,7 +817,10 @@ fun GalleryScreen(
                             colors = liftedTopAppBarColors(lifted),
                             title = {
                                 GlassToolbarTitle {
-                                    Text(state.albumTitle ?: stringResource(Res.string.gallery_title))
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        if (state.albumTitle == null) BrandMark(Modifier.size(32.dp))
+                                        Text(state.albumTitle ?: stringResource(Res.string.gallery_title), maxLines = 1)
+                                    }
                                 }
                             },
                             navigationIcon = {
@@ -1156,8 +1161,8 @@ fun GalleryScreen(
                                     top = 12.dp + contentTop,
                                     bottom = 12.dp + padding.calculateBottomPadding() + LocalBottomBarInset.current
                                 ).add(end = if (pointer) FastScrollerGutter - 8.dp else 0.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 items(
                                     count = media.itemCount,

@@ -1,20 +1,20 @@
 :root {
-  --color-paper: oklch(20.8% 0.040 265.8);
-  --color-paper-deep: oklch(17.2% 0.034 265);
-  --color-paper-2: oklch(24.4% 0.042 264);
-  --color-paper-3: oklch(28.6% 0.044 262);
+  --color-paper: #090E18;
+  --color-paper-deep: #050911;
+  --color-paper-2: #111B2C;
+  --color-paper-3: #19263B;
   --color-rule: oklch(34% 0.042 262);
   --color-rule-2: oklch(27.4% 0.040 263);
   --color-grid: oklch(26% 0.046 258);
   --color-muted: oklch(71% 0.030 256);
   --color-ink-2: oklch(84% 0.020 255);
-  --color-ink: oklch(97% 0.008 255);
-  --color-accent: oklch(66.6% 0.177 250.4);
-  --color-accent-2: oklch(72.7% 0.144 245.7);
-  --color-accent-3: oklch(80.9% 0.095 243.7);
+  --color-ink: #F4F7FC;
+  --color-accent: #4285FF;
+  --color-accent-2: #80B2FF;
+  --color-accent-3: #58E5C2;
   --color-accent-ink: oklch(17.2% 0.034 265);
   --color-accent-wash: oklch(30% 0.075 252);
-  --color-focus: oklch(82% 0.13 244);
+  --color-focus: #58E5C2;
   --color-scroll: oklch(38% 0.060 256);
   --color-scroll-hover: oklch(52% 0.110 250);
 

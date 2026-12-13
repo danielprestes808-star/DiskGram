@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import com.drdisagree.diskgram.presentation.BrandMark
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -25,6 +26,12 @@ internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, service: ChannelBac
     val status by service.status.collectAsStateWithLifecycle()
     val uri = LocalUriHandler.current
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom = LocalBottomBarInset.current)) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BrandMark(Modifier.size(32.dp))
+            Text("Galeria", style = MaterialTheme.typography.headlineSmall)
+        }
         MediaOriginSelector(GalleryOrigin.CHANNELS, select)
         val drive = prefs.storageChatId
         if (drive == null) {
@@ -64,20 +71,20 @@ internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, service: ChannelBac
                 label = { Text("Buscar por nome de arquivo") }, singleLine = true)
             if (error.isNotEmpty()) Text(error)
             if (status.busy && status.drive == drive) Text(status.text)
-            if (rows.isEmpty()) Text(if (names.isEmpty()) "Selecione canais em Sincronização."
-                else "Nenhuma mídia encontrada. Use Atualizar para indexar o histórico.", Modifier.padding(16.dp))
+            if (rows.isEmpty()) Text(if (names.isEmpty()) "Escolha seus canais na aba Canais."
+                else "Nenhuma mídia encontrada.", Modifier.padding(16.dp))
             key(channel, kind, query, offset) {
-                LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.weight(1f)) {
+                LazyVerticalGrid(GridCells.Adaptive(112.dp), Modifier.weight(1f)) {
                     items(rows.take(60).filter { it.chat in names }) { entry ->
                         Card(onClick = {
                             val id = -entry.chat - 1000000000000L
                             val link = if (id > 0) "https://t.me/c/$id/${entry.message shr 20}"
                                 else "tg://openmessage?chat_id=${-entry.chat}&message_id=${entry.message shr 20}"
                             runCatching { uri.openUri(link) }.onFailure { error = "Não foi possível abrir no Telegram" }
-                        }, modifier = Modifier.padding(5.dp)) {
-                            if (entry.thumb != null) AsyncImage(entry.thumb, null, Modifier.fillMaxWidth().height(100.dp))
-                            Text(entry.name.ifBlank { entry.mime }, Modifier.padding(8.dp), maxLines = 2)
-                            Text(names[entry.chat].orEmpty(), Modifier.padding(8.dp), style = MaterialTheme.typography.labelSmall)
+                        }, modifier = Modifier.padding(2.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) {
+                            if (entry.thumb != null) AsyncImage(entry.thumb, null, Modifier.fillMaxWidth().aspectRatio(1f), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                            Text(entry.name.ifBlank { entry.mime }, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+                            Text(names[entry.chat].orEmpty(), Modifier.padding(start = 8.dp, end = 8.dp, bottom = 6.dp), maxLines = 1, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }

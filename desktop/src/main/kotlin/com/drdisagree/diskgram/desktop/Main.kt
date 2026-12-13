@@ -241,7 +241,7 @@ fun main(args: Array<String>) {
             val systemDark = systemDarkTheme()
             val darkTitleBar = when (theme) {
                 AppTheme.LIGHT -> false
-                AppTheme.DARK -> true
+                AppTheme.DARK, AppTheme.AMOLED -> true
                 AppTheme.SYSTEM -> systemDark
             }
             LaunchedEffect(darkTitleBar) { WindowsTitleBar.setDark(window, darkTitleBar) }

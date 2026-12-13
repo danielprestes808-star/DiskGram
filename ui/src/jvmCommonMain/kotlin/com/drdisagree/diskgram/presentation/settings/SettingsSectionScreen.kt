@@ -1048,12 +1048,12 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
     val styleLabels = ThemeStyle.entries.zip(stringArrayResource(Res.array.theme_style_labels))
     val themeColors = ThemeColor.entries.filter { it != ThemeColor.AUTO || capabilities.supportsDynamicColor }
     val themeColor = prefs.themeColor?.takeIf { it in themeColors }
-        ?: if (capabilities.supportsDynamicColor) ThemeColor.AUTO else ThemeColor.BLUE
+        ?: ThemeColor.BLUE
 
     if (showThemeDialog) {
         ChoiceDialog(
             title = stringResource(Res.string.settings_theme),
-            options = AppTheme.entries.zip(stringArrayResource(Res.array.theme_labels)),
+            options = AppTheme.entries.zip(stringArrayResource(Res.array.theme_labels).toList() + "AMOLED"),
             selected = prefs.theme,
             onSelect = { choice ->
                 showThemeDialog = false
@@ -1131,6 +1131,7 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
                 subtitle = when (prefs.theme) {
                     AppTheme.LIGHT -> stringResource(Res.string.theme_light)
                     AppTheme.DARK -> stringResource(Res.string.theme_dark)
+                    AppTheme.AMOLED -> "AMOLED"
                     AppTheme.SYSTEM -> stringResource(Res.string.theme_system)
                 },
                 onClick = { showThemeDialog = true }

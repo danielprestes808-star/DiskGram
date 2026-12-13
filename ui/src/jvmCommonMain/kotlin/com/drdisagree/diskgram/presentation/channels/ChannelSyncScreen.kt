@@ -1,6 +1,7 @@
 package com.drdisagree.diskgram.presentation.channels
 
 import androidx.compose.foundation.layout.*
+import com.drdisagree.diskgram.presentation.BrandMark
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
@@ -37,7 +38,12 @@ fun ChannelSyncScreen(
     val drives by remember(channels) { channels.observeChannels() }.collectAsStateWithLifecycle(emptyList())
     val drive = prefs.storageChatId
     GlassScaffold(topBar = {
-        TopAppBar(title = { Text(if (logsOnly) "Logs de sincronização" else "Sincronização de canais") })
+        TopAppBar(title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BrandMark(Modifier.size(32.dp))
+                Text(if (logsOnly) "Logs de sincronização" else "Canais", style = MaterialTheme.typography.headlineSmall)
+            }
+        })
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(bottom = LocalBottomBarInset.current)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -106,16 +112,17 @@ internal fun ChannelSyncPanel(drive: Long, backups: ChannelBackups = koinInject(
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text("Selecione canais e grupos para consultar suas mídias diretamente no Telegram.", style = MaterialTheme.typography.bodyMedium)
-            Text("O catálogo é local e guarda só metadados. Conteúdo protegido também pode ser indexado, porque nada é copiado ou baixado.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
-        }
-        item {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("${selected.size} canal(is) selecionado(s)", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (selected.isEmpty()) "Escolha canais para a galeria" else "Sincronização automática ativa",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (selected.isEmpty()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.tertiary
+                    )
+                    Text("${selected.size} canal(is) selecionado(s)", style = MaterialTheme.typography.bodyMedium)
                     if (status.drive == drive) {
                         if (status.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                        if (status.text.isNotBlank()) Text(status.text, color = if (status.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                        if (status.text.isNotBlank()) Text(if (status.failed) "Sincronização incompleta. Consulte os logs." else status.text, maxLines = 2, color = if (status.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                         Text("${status.copied} indexada(s) · ${status.existing} já existente(s) · ${status.restricted} restrita(s)")
                     } else if (status.busy) Text("Outra unidade está sendo sincronizada. Aguarde a conclusão.")
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -130,7 +137,7 @@ internal fun ChannelSyncPanel(drive: Long, backups: ChannelBackups = koinInject(
                         }, enabled = canEdit && selected.isNotEmpty()) { Text("Reindexar") }
                         OutlinedButton(onClick = { reload++ }, enabled = !loading && !saving) { Text("Atualizar canais") }
                     }
-                    Text("A seleção é salva automaticamente. Você pode sair desta tela durante a sincronização.", style = MaterialTheme.typography.bodySmall)
+                    Text("A galeria salva apenas metadados e miniaturas. Os arquivos ficam no Telegram.", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -145,8 +152,14 @@ internal fun ChannelSyncPanel(drive: Long, backups: ChannelBackups = koinInject(
         items(visible, key = { it.id }) { channel ->
             val checked = channel.id in selected
             val enabled = canEdit
-            Row(Modifier.fillMaxWidth().toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = { save(listOf(channel), it) }).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked, onCheckedChange = null, enabled = enabled)
+            Row(Modifier.fillMaxWidth().toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = { save(listOf(channel), it) }).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(shape = androidx.compose.foundation.shape.CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer) {
+                    Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
+                        val title = channel.title.trim().ifEmpty { "#" }
+                        Text(title.substring(0, title.offsetByCodePoints(0, 1)).uppercase(), style = MaterialTheme.typography.titleMedium)
+                    }
+                }
                 Column(Modifier.weight(1f).padding(start = 8.dp)) {
                     Text(channel.title.ifBlank { "Canal ${channel.id}" }, style = MaterialTheme.typography.bodyLarge)
                     val kind = if (channel.broadcast) "Canal" else "Grupo"
@@ -157,6 +170,7 @@ internal fun ChannelSyncPanel(drive: Long, backups: ChannelBackups = koinInject(
                     }
                     Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                Switch(checked, onCheckedChange = null, enabled = enabled)
             }
             HorizontalDivider()
         }

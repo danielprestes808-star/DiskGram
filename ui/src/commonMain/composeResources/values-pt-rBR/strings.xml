@@ -71,12 +71,12 @@
 
     <!-- Bottom navigation -->
     <string name="nav_files">Arquivos</string>
-    <string name="nav_gallery">Mídias</string>
+    <string name="nav_gallery">Galeria</string>
     <string name="nav_home">Início</string>
     <string name="nav_unit">Unidade</string>
-    <string name="nav_sync">Sincronizar</string>
+    <string name="nav_sync">Canais</string>
     <string name="nav_synced_channels">Canais sincronizados</string>
-    <string name="nav_options">Opções</string>
+    <string name="nav_options">Ajustes</string>
     <string name="nav_log">Registro</string>
     <string name="sidebar_no_channels">Nenhum canal sincronizado</string>
     <string name="sidebar_manage_channels">Gerenciar canais</string>
@@ -457,7 +457,7 @@
     <string name="gallery_tab_all">Tudo</string>
     <string name="gallery_tab_photos">Fotos</string>
     <string name="gallery_tab_videos">Vídeos</string>
-    <string name="gallery_title">Mídias</string>
+    <string name="gallery_title">Galeria</string>
 
     <!-- Preview -->
     <string name="preview_add_favorites">Adicionar aos favoritos</string>

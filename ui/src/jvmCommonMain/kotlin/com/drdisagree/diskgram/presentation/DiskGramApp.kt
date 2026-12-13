@@ -47,7 +47,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.IconButton
@@ -127,6 +126,7 @@ import com.drdisagree.diskgram.presentation.platform.LocalUrlOpener
 import com.drdisagree.diskgram.presentation.theme.DiskGramTheme
 import com.drdisagree.diskgram.presentation.theme.systemDarkTheme
 import com.drdisagree.diskgram.resources.Res
+import com.drdisagree.diskgram.resources.ic_launcher
 import com.drdisagree.diskgram.resources.app_name
 import com.drdisagree.diskgram.resources.desktop_sidebar_footer
 import com.drdisagree.diskgram.resources.desktop_sidebar_tagline
@@ -173,7 +173,7 @@ fun DiskGramApp(
 
     val darkTheme = when (state.theme) {
         AppTheme.LIGHT -> false
-        AppTheme.DARK -> true
+        AppTheme.DARK, AppTheme.AMOLED -> true
         AppTheme.SYSTEM -> systemDarkTheme()
     }
 
@@ -217,7 +217,7 @@ fun DiskGramApp(
 
     val liquidGlass = state.liquidGlass && liquidGlassSupported
 
-    DiskGramTheme(darkTheme = darkTheme, themeColor = state.themeColor, themeStyle = state.themeStyle) {
+    DiskGramTheme(darkTheme = darkTheme, themeColor = state.themeColor, themeStyle = state.themeStyle, amoled = state.theme == AppTheme.AMOLED) {
         CompositionLocalProvider(
             (LocalLocaleList as ProvidableCompositionLocal<LocaleList>) provides targetLocaleList,
             LocalCompactLayout provides state.compactLayout,
@@ -227,8 +227,9 @@ fun DiskGramApp(
                 state.loading -> Box(
                     Modifier
                         .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background)
-                )
+                        .background(MaterialTheme.colorScheme.background),
+                    contentAlignment = Alignment.Center
+                ) { BrandMark(Modifier.size(88.dp)) }
                 state.locked -> LockScreen(onUnlocked = viewModel::unlock)
                 else -> MainScaffold(
                     pendingShare = pendingShare,
@@ -571,20 +572,7 @@ private fun DesktopSidebar(
                 .padding(horizontal = 4.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Cloud,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
+            BrandMark(Modifier.size(42.dp))
             Column(Modifier.padding(start = 10.dp)) {
                 Text(
                     text = stringResource(Res.string.app_name),
@@ -1006,3 +994,12 @@ private const val BAR_SLIDE_MS = 450
 
 private const val NAV_READY_TIMEOUT_MS = 5_000L
 private const val NAV_READY_POLL_MS = 50L
+
+@Composable
+internal fun BrandMark(modifier: Modifier) {
+    androidx.compose.foundation.Image(
+        org.jetbrains.compose.resources.painterResource(Res.drawable.ic_launcher),
+        contentDescription = null,
+        modifier = modifier
+    )
+}

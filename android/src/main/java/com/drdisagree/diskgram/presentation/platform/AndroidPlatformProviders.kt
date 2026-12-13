@@ -53,7 +53,7 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
     val prefs by settingsRepository.preferences.collectAsStateWithLifecycle(UserPreferences())
     val darkTheme = when (prefs.theme) {
         AppTheme.LIGHT -> false
-        AppTheme.DARK -> true
+        AppTheme.DARK, AppTheme.AMOLED -> true
         AppTheme.SYSTEM -> isSystemInDarkTheme()
     }
 
@@ -234,7 +234,7 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
         content()
 
         activeFolderPickerCallback?.let { callback ->
-            DiskGramTheme(darkTheme = darkTheme, themeColor = prefs.themeColor, themeStyle = prefs.themeStyle) {
+            DiskGramTheme(darkTheme = darkTheme, themeColor = prefs.themeColor, themeStyle = prefs.themeStyle, amoled = prefs.theme == AppTheme.AMOLED) {
                 FileSystemFolderPickerDialog(
                     rootPath = externalStorageRoot,
                     listSubfolders = { path ->

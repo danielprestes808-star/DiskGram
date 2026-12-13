@@ -8,7 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import com.drdisagree.diskgram.domain.model.ThemeColor
 import com.drdisagree.diskgram.domain.model.ThemeStyle
-import com.drdisagree.diskgram.presentation.platform.LocalPlatformCapabilities
+import androidx.compose.material3.lightColorScheme
 import com.materialkolor.rememberDynamicColorScheme
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -17,26 +17,30 @@ fun DiskGramTheme(
     darkTheme: Boolean = systemDarkTheme(),
     themeColor: ThemeColor? = null,
     themeStyle: ThemeStyle = ThemeStyle.VIBRANT,
+    amoled: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val useSystem = themeColor == null || themeColor == ThemeColor.AUTO
-    val useDesktopDarkPalette =
-        LocalPlatformCapabilities.current.supportsStartWithComputer && darkTheme && useSystem
-    val colorScheme = when {
-        useDesktopDarkPalette -> DiskGramDesktopDarkPalette
-        useSystem -> platformColorScheme(darkTheme)
+    val base = when {
+        (themeColor == null || themeColor == ThemeColor.BLUE) && themeStyle == ThemeStyle.VIBRANT ->
+            if (darkTheme) DiskGramDark else DiskGramLight
+        themeColor == ThemeColor.AUTO -> platformColorScheme(darkTheme)
             ?: rememberDynamicColorScheme(
-                seedColor = (themeColor ?: ThemeColor.BLUE).seedColor,
+                seedColor = ThemeColor.BLUE.seedColor,
                 isDark = darkTheme,
                 style = themeStyle.paletteStyle
             )
 
         else -> rememberDynamicColorScheme(
-            seedColor = themeColor.seedColor,
+            seedColor = (themeColor ?: ThemeColor.BLUE).seedColor,
             isDark = darkTheme,
             style = themeStyle.paletteStyle
         )
     }
+
+    val colorScheme = if (amoled) base.copy(
+        background = Color.Black, surface = Color.Black,
+        surfaceContainerLowest = Color.Black, surfaceContainerLow = Color(0xFF090E18)
+    ) else base
 
     PlatformThemeSideEffects(darkTheme)
 
@@ -49,30 +53,32 @@ fun DiskGramTheme(
     )
 }
 
-private val DiskGramDesktopDarkPalette = darkColorScheme(
-    primary = Color(0xFF43C7E8),
-    onPrimary = Color(0xFF08131C),
-    primaryContainer = Color(0xFF1A3A4A),
-    onPrimaryContainer = Color(0xFFB2EAF5),
-    secondary = Color(0xFF172E3D),
-    onSecondary = Color(0xFFB2EAF5),
-    secondaryContainer = Color(0xFF172E3D),
-    onSecondaryContainer = Color(0xFFA8E7F5),
-    background = Color(0xFF0B111A),
-    onBackground = Color(0xFFE1EBF4),
-    surface = Color(0xFF151F2B),
-    onSurface = Color(0xFFE1EBF4),
-    surfaceVariant = Color(0xFF1C2A3A),
-    onSurfaceVariant = Color(0xFF8A9AAA),
-    surfaceContainerLowest = Color(0xFF0B111A),
-    surfaceContainerLow = Color(0xFF151F2B),
-    surfaceContainer = Color(0xFF151F2B),
-    surfaceContainerHigh = Color(0xFF1D2E3F),
-    surfaceContainerHighest = Color(0xFF243446),
-    outline = Color(0xFF273645),
-    outlineVariant = Color(0xFF16212C),
-    error = Color(0xFFFF6B6B),
-    onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A),
-    onErrorContainer = Color(0xFFFFDAD6)
+private val DiskGramDark = darkColorScheme(
+    primary = Color(0xFF80B2FF), onPrimary = Color(0xFF002D66),
+    primaryContainer = Color(0xFF164996), onPrimaryContainer = Color.White,
+    secondary = Color(0xFF58E5C2), onSecondary = Color(0xFF00382E),
+    secondaryContainer = Color(0xFF193660), onSecondaryContainer = Color(0xFFD5E6FF),
+    tertiary = Color(0xFF58E5C2), onTertiary = Color(0xFF00382E),
+    background = Color(0xFF090E18), onBackground = Color(0xFFF4F7FC),
+    surface = Color(0xFF090E18), onSurface = Color(0xFFF4F7FC),
+    surfaceVariant = Color(0xFF19263B), onSurfaceVariant = Color(0xFFBBC8DC),
+    surfaceContainerLowest = Color(0xFF060A11), surfaceContainerLow = Color(0xFF0F1726),
+    surfaceContainer = Color(0xFF111B2C), surfaceContainerHigh = Color(0xFF19263B),
+    surfaceContainerHighest = Color(0xFF23324A), surfaceTint = Color(0xFF4285FF),
+    outline = Color(0xFF8798B3), outlineVariant = Color(0xFF30405A)
+)
+
+private val DiskGramLight = lightColorScheme(
+    primary = Color(0xFF145AC6), onPrimary = Color.White,
+    primaryContainer = Color(0xFFDCE9FF), onPrimaryContainer = Color(0xFF052B66),
+    secondary = Color(0xFF006957), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFDCE9FF), onSecondaryContainer = Color(0xFF083678),
+    tertiary = Color(0xFF006957), onTertiary = Color.White,
+    background = Color(0xFFF4F7FC), onBackground = Color(0xFF090E18),
+    surface = Color(0xFFF4F7FC), onSurface = Color(0xFF090E18),
+    surfaceVariant = Color(0xFFE3ECFA), onSurfaceVariant = Color(0xFF43516A),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White,
+    surfaceContainer = Color(0xFFEBF1FB), surfaceContainerHigh = Color(0xFFE3ECFA),
+    surfaceContainerHighest = Color(0xFFDCE6F5), surfaceTint = Color(0xFF4285FF),
+    outline = Color(0xFF687893), outlineVariant = Color(0xFFCBD6E6)
 )
