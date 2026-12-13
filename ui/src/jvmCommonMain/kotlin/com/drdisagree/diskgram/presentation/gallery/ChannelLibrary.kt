@@ -2,6 +2,8 @@ package com.drdisagree.diskgram.presentation.gallery
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.*
@@ -236,12 +238,17 @@ internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, service: ChannelBac
     }
 }
 
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 internal fun MediaTile(entry: ChannelEntry, label: String, blur: Boolean, modifier: Modifier,
     hover: (ChannelEntry?) -> Unit = {}, open: () -> Unit) {
-    Card(onClick = open, modifier = modifier.onPointerEvent(PointerEventType.Enter) { hover(entry) }
-        .onPointerEvent(PointerEventType.Exit) { hover(null) },
+    val interactions = remember { MutableInteractionSource() }
+    val hovered by interactions.collectIsHoveredAsState()
+    val notify by rememberUpdatedState(hover)
+    DisposableEffect(hovered, entry.chat, entry.message) {
+        if (hovered) notify(entry)
+        onDispose { if (hovered) notify(null) }
+    }
+    Card(onClick = open, modifier = modifier, interactionSource = interactions,
         shape = RoundedCornerShape(12.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
             if (entry.thumb != null) AsyncImage(entry.thumb, if (blur) null else entry.name,
