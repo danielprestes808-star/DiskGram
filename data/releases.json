@@ -1,0 +1,578 @@
+{
+  "generatedAt": "2026-12-13T20:28:11Z",
+  "repo": {
+    "forks": 0,
+    "stars": 0
+  },
+  "releases": [
+    {
+      "assets": [
+        {
+          "downloads": 1,
+          "name": "DiskGram-1.8.3-portable.zip",
+          "size": 230743933,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.8.3/DiskGram-1.8.3-portable.zip"
+        },
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.8.3-universal-release.apk",
+          "size": 98581236,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.8.3/DiskGram-1.8.3-universal-release.apk"
+        },
+        {
+          "downloads": 1,
+          "name": "DiskGram-1.8.3.msi",
+          "size": 231960039,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.8.3/DiskGram-1.8.3.msi"
+        }
+      ],
+      "name": "DiskGram 1.8.3",
+      "prerelease": false,
+      "published": "2026-12-13T20:06:06Z",
+      "tag": "v1.8.3",
+      "url": "https://github.com/danielprestes808-star/DiskGram/releases/tag/v1.8.3"
+    },
+    {
+      "assets": [
+        {
+          "downloads": 1,
+          "name": "DiskGram-1.8.2-portable.zip",
+          "size": 230726250,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.8.2/DiskGram-1.8.2-portable.zip"
+        },
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.8.2-universal-release.apk",
+          "size": 98581252,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.8.2/DiskGram-1.8.2-universal-release.apk"
+        },
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.8.2.msi",
+          "size": 231935463,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.8.2/DiskGram-1.8.2.msi"
+        }
+      ],
+      "name": "DiskGram 1.8.2",
+      "prerelease": false,
+      "published": "2026-12-13T17:06:10Z",
+      "tag": "v1.8.2",
+      "url": "https://github.com/danielprestes808-star/DiskGram/releases/tag/v1.8.2"
+    },
+    {
+      "assets": [
+        {
+          "downloads": 1,
+          "name": "DiskGram-1.8.1-portable.zip",
+          "size": 230720205,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.8.1/DiskGram-1.8.1-portable.zip"
+        },
+        {
+          "downloads": 1,
+          "name": "DiskGram-1.8.1-universal-release.apk",
+          "size": 98581248,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.8.1/DiskGram-1.8.1-universal-release.apk"
+        },
+        {
+          "downloads": 1,
+          "name": "DiskGram-1.8.1.msi",
+          "size": 231927269,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.8.1/DiskGram-1.8.1.msi"
+        }
+      ],
+      "name": "DiskGram 1.8.1",
+      "prerelease": false,
+      "published": "2026-12-13T16:54:03Z",
+      "tag": "v1.8.1",
+      "url": "https://github.com/danielprestes808-star/DiskGram/releases/tag/v1.8.1"
+    },
+    {
+      "assets": [
+        {
+          "downloads": 1,
+          "name": "DiskGram-1.8.0-portable.zip",
+          "size": 230717418,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.8.0/DiskGram-1.8.0-portable.zip"
+        },
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.8.0-universal-release.apk",
+          "size": 98581248,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.8.0/DiskGram-1.8.0-universal-release.apk"
+        },
+        {
+          "downloads": 1,
+          "name": "DiskGram-1.8.0.msi",
+          "size": 231923171,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.8.0/DiskGram-1.8.0.msi"
+        }
+      ],
+      "name": "DiskGram 1.8.0",
+      "prerelease": false,
+      "published": "2026-12-13T15:47:31Z",
+      "tag": "v1.8.0",
+      "url": "https://github.com/danielprestes808-star/DiskGram/releases/tag/v1.8.0"
+    },
+    {
+      "assets": [
+        {
+          "downloads": 1,
+          "name": "DiskGram-1.7.20-portable.zip",
+          "size": 230660557,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.20/DiskGram-1.7.20-portable.zip"
+        },
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.7.20-universal-release.apk",
+          "size": 98564856,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.20/DiskGram-1.7.20-universal-release.apk"
+        },
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.7.20.msi",
+          "size": 231869929,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.20/DiskGram-1.7.20.msi"
+        }
+      ],
+      "name": "DiskGram 1.7.20",
+      "prerelease": false,
+      "published": "2026-12-13T12:26:22Z",
+      "tag": "v1.7.20",
+      "url": "https://github.com/danielprestes808-star/DiskGram/releases/tag/v1.7.20"
+    },
+    {
+      "assets": [
+        {
+          "downloads": 1,
+          "name": "DiskGram-1.7.18-portable.zip",
+          "size": 230574522,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.18/DiskGram-1.7.18-portable.zip"
+        },
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.7.18-universal-release.apk",
+          "size": 98564788,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.18/DiskGram-1.7.18-universal-release.apk"
+        },
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.7.18.msi",
+          "size": 231783912,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.18/DiskGram-1.7.18.msi"
+        }
+      ],
+      "name": "DiskGram 1.7.18",
+      "prerelease": false,
+      "published": "2026-12-11T23:21:47Z",
+      "tag": "v1.7.18",
+      "url": "https://github.com/danielprestes808-star/DiskGram/releases/tag/v1.7.18"
+    },
+    {
+      "assets": [
+        {
+          "downloads": 1,
+          "name": "DiskGram-1.7.16-portable.zip",
+          "size": 230595230,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.16/DiskGram-1.7.16-portable.zip"
+        },
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.7.16-universal-release.apk",
+          "size": 98564788,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.16/DiskGram-1.7.16-universal-release.apk"
+        },
+        {
+          "downloads": 1,
+          "name": "DiskGram-1.7.16.msi",
+          "size": 231812583,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.16/DiskGram-1.7.16.msi"
+        }
+      ],
+      "name": "DiskGram 1.7.16",
+      "prerelease": false,
+      "published": "2026-12-11T21:46:53Z",
+      "tag": "v1.7.16",
+      "url": "https://github.com/danielprestes808-star/DiskGram/releases/tag/v1.7.16"
+    },
+    {
+      "assets": [
+        {
+          "downloads": 1,
+          "name": "DiskGram-1.7.15-portable.zip",
+          "size": 230595271,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.15/DiskGram-1.7.15-portable.zip"
+        },
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.7.15-universal-release.apk",
+          "size": 98564792,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.15/DiskGram-1.7.15-universal-release.apk"
+        },
+        {
+          "downloads": 1,
+          "name": "DiskGram-1.7.15.msi",
+          "size": 231804392,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.15/DiskGram-1.7.15.msi"
+        }
+      ],
+      "name": "v1.7.15",
+      "prerelease": false,
+      "published": "2026-12-11T20:44:32Z",
+      "tag": "v1.7.15",
+      "url": "https://github.com/danielprestes808-star/DiskGram/releases/tag/v1.7.15"
+    },
+    {
+      "assets": [
+        {
+          "downloads": 1,
+          "name": "DiskGram-1.7.14-portable.zip",
+          "size": 230572466,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.14/DiskGram-1.7.14-portable.zip"
+        },
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.7.14-universal-release.apk",
+          "size": 98548404,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.14/DiskGram-1.7.14-universal-release.apk"
+        },
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.7.14.msi",
+          "size": 231783915,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.14/DiskGram-1.7.14.msi"
+        }
+      ],
+      "name": "DiskGram 1.7.14",
+      "prerelease": false,
+      "published": "2026-12-11T19:20:04Z",
+      "tag": "v1.7.14",
+      "url": "https://github.com/danielprestes808-star/DiskGram/releases/tag/v1.7.14"
+    },
+    {
+      "assets": [
+        {
+          "downloads": 1,
+          "name": "DiskGram-1.7.13-portable.zip",
+          "size": 230561381,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.13/DiskGram-1.7.13-portable.zip"
+        },
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.7.13-universal-release.apk",
+          "size": 98548340,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.13/DiskGram-1.7.13-universal-release.apk"
+        },
+        {
+          "downloads": 1,
+          "name": "DiskGram-1.7.13.msi",
+          "size": 231771626,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.13/DiskGram-1.7.13.msi"
+        }
+      ],
+      "name": "DiskGram 1.7.13",
+      "prerelease": false,
+      "published": "2026-12-11T16:52:29Z",
+      "tag": "v1.7.13",
+      "url": "https://github.com/danielprestes808-star/DiskGram/releases/tag/v1.7.13"
+    },
+    {
+      "assets": [
+        {
+          "downloads": 1,
+          "name": "DiskGram-1.7.12-portable.zip",
+          "size": 230556471,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.12/DiskGram-1.7.12-portable.zip"
+        },
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.7.12-universal-release.apk",
+          "size": 98548340,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.12/DiskGram-1.7.12-universal-release.apk"
+        },
+        {
+          "downloads": 1,
+          "name": "DiskGram-1.7.12.msi",
+          "size": 231763435,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.12/DiskGram-1.7.12.msi"
+        }
+      ],
+      "name": "DiskGram 1.7.12",
+      "prerelease": false,
+      "published": "2026-12-11T15:48:53Z",
+      "tag": "v1.7.12",
+      "url": "https://github.com/danielprestes808-star/DiskGram/releases/tag/v1.7.12"
+    },
+    {
+      "assets": [
+        {
+          "downloads": 1,
+          "name": "DiskGram-1.7.11-portable.zip",
+          "size": 230551122,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.11/DiskGram-1.7.11-portable.zip"
+        },
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.7.11-universal-release.apk",
+          "size": 98548340,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.11/DiskGram-1.7.11-universal-release.apk"
+        },
+        {
+          "downloads": 1,
+          "name": "DiskGram-1.7.11.msi",
+          "size": 231755242,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.11/DiskGram-1.7.11.msi"
+        }
+      ],
+      "name": "DiskGram 1.7.11",
+      "prerelease": false,
+      "published": "2026-12-11T14:54:10Z",
+      "tag": "v1.7.11",
+      "url": "https://github.com/danielprestes808-star/DiskGram/releases/tag/v1.7.11"
+    },
+    {
+      "assets": [
+        {
+          "downloads": 1,
+          "name": "DiskGram-1.7.10-portable.zip",
+          "size": 230542674,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.10/DiskGram-1.7.10-portable.zip"
+        },
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.7.10-universal-release.apk",
+          "size": 98548340,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.10/DiskGram-1.7.10-universal-release.apk"
+        },
+        {
+          "downloads": 1,
+          "name": "DiskGram-1.7.10.msi",
+          "size": 231751148,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.10/DiskGram-1.7.10.msi"
+        }
+      ],
+      "name": "DiskGram 1.7.10",
+      "prerelease": false,
+      "published": "2026-12-11T14:20:02Z",
+      "tag": "v1.7.10",
+      "url": "https://github.com/danielprestes808-star/DiskGram/releases/tag/v1.7.10"
+    },
+    {
+      "assets": [],
+      "name": "DiskGram 1.7.9",
+      "prerelease": false,
+      "published": "2026-12-10T23:55:22Z",
+      "tag": "v1.7.9",
+      "url": "https://github.com/danielprestes808-star/DiskGram/releases/tag/v1.7.9"
+    },
+    {
+      "assets": [
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.7.8-portable.zip",
+          "size": 230542629,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.8/DiskGram-1.7.8-portable.zip"
+        },
+        {
+          "downloads": 3,
+          "name": "DiskGram-1.7.8-universal-release.apk",
+          "size": 98548348,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.8/DiskGram-1.7.8-universal-release.apk"
+        },
+        {
+          "downloads": 3,
+          "name": "DiskGram-1.7.8.msi",
+          "size": 231747048,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.8/DiskGram-1.7.8.msi"
+        }
+      ],
+      "name": "DiskGram 1.7.8",
+      "prerelease": false,
+      "published": "2026-12-10T20:49:06Z",
+      "tag": "v1.7.8",
+      "url": "https://github.com/danielprestes808-star/DiskGram/releases/tag/v1.7.8"
+    },
+    {
+      "assets": [
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.7.7-portable.zip",
+          "size": 230542617,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.7/DiskGram-1.7.7-portable.zip"
+        },
+        {
+          "downloads": 3,
+          "name": "DiskGram-1.7.7-universal-release.apk",
+          "size": 98547716,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.7/DiskGram-1.7.7-universal-release.apk"
+        },
+        {
+          "downloads": 3,
+          "name": "DiskGram-1.7.7.msi",
+          "size": 231747044,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.7/DiskGram-1.7.7.msi"
+        }
+      ],
+      "name": "DiskGram 1.7.7",
+      "prerelease": false,
+      "published": "2026-12-10T20:19:19Z",
+      "tag": "v1.7.7",
+      "url": "https://github.com/danielprestes808-star/DiskGram/releases/tag/v1.7.7"
+    },
+    {
+      "assets": [
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.7.6-portable.zip",
+          "size": 230538752,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.6/DiskGram-1.7.6-portable.zip"
+        },
+        {
+          "downloads": 3,
+          "name": "DiskGram-1.7.6-universal-release.apk",
+          "size": 98531240,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.6/DiskGram-1.7.6-universal-release.apk"
+        },
+        {
+          "downloads": 3,
+          "name": "DiskGram-1.7.6.msi",
+          "size": 231742950,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.6/DiskGram-1.7.6.msi"
+        }
+      ],
+      "name": "DiskGram 1.7.6",
+      "prerelease": false,
+      "published": "2026-12-10T19:58:13Z",
+      "tag": "v1.7.6",
+      "url": "https://github.com/danielprestes808-star/DiskGram/releases/tag/v1.7.6"
+    },
+    {
+      "assets": [
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.7.5-portable.zip",
+          "size": 230538892,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.5/DiskGram-1.7.5-portable.zip"
+        },
+        {
+          "downloads": 4,
+          "name": "DiskGram-1.7.5-universal-release.apk",
+          "size": 98531244,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.5/DiskGram-1.7.5-universal-release.apk"
+        },
+        {
+          "downloads": 3,
+          "name": "DiskGram-1.7.5.msi",
+          "size": 231742949,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.5/DiskGram-1.7.5.msi"
+        }
+      ],
+      "name": "DiskGram 1.7.5",
+      "prerelease": false,
+      "published": "2026-12-10T19:40:50Z",
+      "tag": "v1.7.5",
+      "url": "https://github.com/danielprestes808-star/DiskGram/releases/tag/v1.7.5"
+    },
+    {
+      "assets": [
+        {
+          "downloads": 3,
+          "name": "DiskGram-1.7.4-portable.zip",
+          "size": 230537517,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.4/DiskGram-1.7.4-portable.zip"
+        },
+        {
+          "downloads": 3,
+          "name": "DiskGram-1.7.4-universal-release.apk",
+          "size": 98547452,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.4/DiskGram-1.7.4-universal-release.apk"
+        },
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.7.4.msi",
+          "size": 231742952,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.4/DiskGram-1.7.4.msi"
+        }
+      ],
+      "name": "DiskGram 1.7.4",
+      "prerelease": false,
+      "published": "2026-12-10T18:31:05Z",
+      "tag": "v1.7.4",
+      "url": "https://github.com/danielprestes808-star/DiskGram/releases/tag/v1.7.4"
+    },
+    {
+      "assets": [
+        {
+          "downloads": 3,
+          "name": "DiskGram-1.7.3-portable.zip",
+          "size": 230517052,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.3/DiskGram-1.7.3-portable.zip"
+        },
+        {
+          "downloads": 3,
+          "name": "DiskGram-1.7.3-universal-release.apk",
+          "size": 98547328,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.3/DiskGram-1.7.3-universal-release.apk"
+        },
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.7.3.msi",
+          "size": 231722470,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.3/DiskGram-1.7.3.msi"
+        }
+      ],
+      "name": "DiskGram 1.7.3",
+      "prerelease": false,
+      "published": "2026-12-10T17:43:41Z",
+      "tag": "v1.7.3",
+      "url": "https://github.com/danielprestes808-star/DiskGram/releases/tag/v1.7.3"
+    },
+    {
+      "assets": [
+        {
+          "downloads": 3,
+          "name": "DiskGram-1.7.2-portable.zip",
+          "size": 230506479,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.2/DiskGram-1.7.2-portable.zip"
+        },
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.7.2-universal-release.apk",
+          "size": 98530788,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.2/DiskGram-1.7.2-universal-release.apk"
+        },
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.7.2.msi",
+          "size": 231710185,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.2/DiskGram-1.7.2.msi"
+        }
+      ],
+      "name": "DiskGram 1.7.2",
+      "prerelease": false,
+      "published": "2026-12-10T16:13:46Z",
+      "tag": "v1.7.2",
+      "url": "https://github.com/danielprestes808-star/DiskGram/releases/tag/v1.7.2"
+    },
+    {
+      "assets": [
+        {
+          "downloads": 4,
+          "name": "DiskGram-1.7.1-portable.zip",
+          "size": 200211156,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.1/DiskGram-1.7.1-portable.zip"
+        },
+        {
+          "downloads": 2,
+          "name": "DiskGram-1.7.1.msi",
+          "size": 201489469,
+          "url": "https://github.com/danielprestes808-star/DiskGram/releases/download/v1.7.1/DiskGram-1.7.1.msi"
+        }
+      ],
+      "name": "DiskGram 1.7.1",
+      "prerelease": false,
+      "published": "2026-12-09T23:07:01Z",
+      "tag": "v1.7.1",
+      "url": "https://github.com/danielprestes808-star/DiskGram/releases/tag/v1.7.1"
+    }
+  ]
+}
