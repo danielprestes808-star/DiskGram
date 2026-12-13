@@ -104,6 +104,16 @@ class ChannelBackups(
         return catalog.list(key.name, ids.map { it.id }, kind, search, offset)
     }
 
+    /** Clears the saved cursors so the next run rescans the whole history of the selected channels. */
+    suspend fun reset(drive: Long) {
+        val key = key(drive)
+        store.edit { prefs ->
+            prefs[key] = codec.encodeToString(decode(prefs[key]).map {
+                if (it.enabled) it.copy(media = MediaCursor(), restricted = 0) else it
+            })
+        }
+    }
+
     suspend fun choices(drive: Long): List<BackupChannel> = client.backupChannels().filter { it.id != drive }
 
     suspend fun select(drive: Long, channel: BackupChannel, enabled: Boolean) {

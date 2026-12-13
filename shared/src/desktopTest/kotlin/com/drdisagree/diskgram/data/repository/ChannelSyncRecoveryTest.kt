@@ -80,6 +80,23 @@ class ChannelSyncRecoveryTest {
         }
     }
 
+    @Test fun resetRescansHistoryWithoutDuplicatingEntries() = runBlocking {
+        Fixture().use { f ->
+            val service = f.service()
+            service.select(TEST_CHAT, f.source, true)
+            assertTrue(service.run(TEST_CHAT))
+            assertEquals(3, f.copies)
+            assertEquals(3L, service.selected(TEST_CHAT).single().media.latest)
+            service.reset(TEST_CHAT)
+            assertEquals(0L, service.selected(TEST_CHAT).single().media.latest)
+            assertEquals(0L, service.selected(TEST_CHAT).single().media.page)
+            assertTrue(service.run(TEST_CHAT))
+            assertEquals(3, f.copies)
+            assertEquals(3, f.markers.size)
+            assertEquals(3L, service.selected(TEST_CHAT).single().media.latest)
+        }
+    }
+
     @Test fun protectedChannelIsSelectableAndIndexed() = runBlocking {
         Fixture().use { f ->
             f.sources = listOf(BackupChannel(10, "Fotos", true))

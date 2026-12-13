@@ -121,6 +121,13 @@ internal fun ChannelSyncPanel(drive: Long, backups: ChannelBackups = koinInject(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { backups.syncNow(drive) }, enabled = !status.busy && !loading && !saving && selected.isNotEmpty()) { Text("Sincronizar agora") }
                         if (status.busy && status.drive == drive) OutlinedButton(onClick = { backups.stop(drive) }) { Text("Parar") }
+                        OutlinedButton(onClick = {
+                            scope.launch {
+                                try { backups.reset(drive); error = "" }
+                                catch (e: CancellationException) { throw e }
+                                catch (e: Exception) { error = e.message ?: "Não foi possível reiniciar a indexação." }
+                            }
+                        }, enabled = canEdit && selected.isNotEmpty()) { Text("Reindexar") }
                         OutlinedButton(onClick = { reload++ }, enabled = !loading && !saving) { Text("Atualizar canais") }
                     }
                     Text("A seleção é salva automaticamente. Você pode sair desta tela durante a sincronização.", style = MaterialTheme.typography.bodySmall)

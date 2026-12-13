@@ -1,4 +1,4 @@
-# Catálogo de canais — 1.8.1
+# Catálogo de canais — 1.8.2
 
 ## Como usar
 
@@ -23,6 +23,7 @@ Os logs guardam os últimos 200 eventos por conta e unidade, inclusive entre rei
 - **Filtros por tipo corrigidos.** Os GIFs eram gravados como vídeo e o filtro "GIFs" nunca encontrava nada; agora o catálogo guarda o tipo (`image`, `video`, `audio`, `gif`, `file`) e a Galeria tem o filtro **Arquivos**.
 - **Indexação muito mais rápida.** O checkpoint passou a ser gravado por página em vez de por mídia, sem perder a retomada: reindexar uma página só reconta entradas existentes. Antes cada mídia gerava uma gravação completa da seleção no armazenamento.
 - **Interrupção responsiva.** Parar, perder conexão, desmarcar o canal ou trocar de unidade/conta continua sendo detectado durante a página, com o progresso preservado.
+- **Reindexar** no painel de sincronização zera os cursores dos canais marcados para varrer o histórico inteiro de novo. É o caminho para catálogos criados antes de 1.8.1 receberem documentos e GIFs; entradas repetidas são reconhecidas, não duplicadas.
 - A navegação **Sincronização** deixou de abrir Arquivos e **Log** deixou de abrir Transferências. Arquivos continua disponível no menu.
 - Seleção em lote passa a ser uma única gravação: uma falha não deixa a tela fingindo que os canais foram salvos.
 - O estado ocupado cobre também a descoberta dos canais. Execuções simultâneas não iniciam indexações concorrentes.
