@@ -101,8 +101,12 @@ object NavigationTransitions {
         return when {
             current.hasRoute(Route.Home::class) ||
                     current.hasRoute(Route.Gallery::class) ||
+                    current.hasRoute(Route.Offline::class) ||
+                    current.hasRoute(Route.Trash::class) ||
                     current.hasRoute(Route.Settings::class) ||
                     current.hasRoute(Route.Transfers::class) ||
+                    current.hasRoute(Route.ChannelSync::class) ||
+                    current.hasRoute(Route.SyncLogs::class) ||
                     current.hasRoute(Route.Channels::class) -> true
 
             current.hasRoute(Route.Files::class) -> toRoute<Route.Files>().folderId == null

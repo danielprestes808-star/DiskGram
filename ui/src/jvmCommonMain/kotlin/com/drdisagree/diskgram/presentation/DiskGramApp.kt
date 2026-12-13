@@ -404,7 +404,7 @@ private fun MainScaffold(
                                             navController,
                                             tabSwitch,
                                             from,
-                                            TopLevelDestination.SYNC,
+                                            TopLevelDestination.FILES,
                                             destinations
                                         )
                                     } else {
@@ -423,7 +423,7 @@ private fun MainScaffold(
                                                     navController,
                                                     tabSwitch,
                                                     from,
-                                                    TopLevelDestination.SYNC,
+                                                    TopLevelDestination.FILES,
                                                     destinations
                                                 )
                                             }
@@ -971,6 +971,7 @@ private fun NavDestination?.belongsTo(destination: TopLevelDestination, rail: Bo
     if (this == null) return false
     if (hasRoute(destination.route::class)) return true
     return when (destination) {
+        TopLevelDestination.SYNC -> !rail && hasRoute(Route.SyncLogs::class)
         TopLevelDestination.GALLERY -> hasRoute(Route.GalleryAlbum::class)
         TopLevelDestination.SETTINGS, TopLevelDestination.OPTIONS -> rail && (
                 hasRoute(Route.SettingsSection::class) ||

@@ -44,6 +44,7 @@ kotlin {
                 implementation(libs.cmp.ui.test.junit4)
                 implementation(libs.junit)
                 implementation(libs.kotlinx.coroutines.test)
+                implementation(libs.kotlinx.coroutines.swing)
             }
         }
         commonMain {

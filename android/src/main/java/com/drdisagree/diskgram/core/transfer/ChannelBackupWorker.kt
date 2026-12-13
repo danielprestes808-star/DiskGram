@@ -15,8 +15,8 @@ class ChannelBackupWorker(context: Context, params: WorkerParameters,
     override suspend fun doWork(): Result {
         val drive = settings.preferences.first().takeIf { it.onboardingComplete }?.storageChatId ?: return Result.success()
         if (auth.startFromStoredCredentials().getOrNull() != true) return Result.retry()
-        if (auth.authState.first { it != TelegramAuthState.Initializing } == TelegramAuthState.Ready) backups.run(drive)
-        return Result.success()
+        if (auth.authState.first { it != TelegramAuthState.Initializing } != TelegramAuthState.Ready) return Result.retry()
+        return if (backups.run(drive)) Result.success() else Result.retry()
     }
     companion object {
         fun schedule(context: Context, enabled: Boolean) {

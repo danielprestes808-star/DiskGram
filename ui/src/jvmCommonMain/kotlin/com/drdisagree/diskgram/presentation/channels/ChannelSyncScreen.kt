@@ -1,0 +1,192 @@
+package com.drdisagree.diskgram.presentation.channels
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.drdisagree.diskgram.core.telegram.BackupChannel
+import com.drdisagree.diskgram.data.repository.ChannelBackups
+import com.drdisagree.diskgram.domain.model.UserPreferences
+import com.drdisagree.diskgram.domain.repository.ChannelRepository
+import com.drdisagree.diskgram.domain.repository.SettingsRepository
+import com.drdisagree.diskgram.presentation.components.glass.GlassScaffold
+import com.drdisagree.diskgram.presentation.navigation.LocalBottomBarInset
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
+import java.text.DateFormat
+import java.util.Date
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ChannelSyncScreen(
+    logsOnly: Boolean, onSync: () -> Unit, onLogs: () -> Unit, onChannels: () -> Unit,
+    settings: SettingsRepository = koinInject(), channels: ChannelRepository = koinInject()
+) {
+    val prefs by settings.preferences.collectAsStateWithLifecycle(UserPreferences())
+    val drives by remember(channels) { channels.observeChannels() }.collectAsStateWithLifecycle(emptyList())
+    val drive = prefs.storageChatId
+    GlassScaffold(topBar = {
+        TopAppBar(title = { Text(if (logsOnly) "Logs de sincronização" else "Sincronização de canais") })
+    }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(bottom = LocalBottomBarInset.current)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Destino: ${drives.firstOrNull { it.chatId == drive }?.displayName ?: "nenhuma unidade"}", Modifier.weight(1f))
+                TextButton(onClick = onChannels) { Text("Unidades") }
+            }
+            ChannelSyncTabs(logsOnly, onSync, onLogs)
+            if (drive == null) {
+                Text("Escolha uma unidade de armazenamento para sincronizar seus canais.", Modifier.padding(24.dp))
+            } else key(drive) {
+                if (logsOnly) ChannelSyncLogsPanel(drive) else ChannelSyncPanel(drive)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ChannelSyncTabs(logs: Boolean, onSync: () -> Unit, onLogs: () -> Unit) {
+    PrimaryTabRow(selectedTabIndex = if (logs) 1 else 0) {
+        Tab(selected = !logs, onClick = onSync, text = { Text("Sincronizar") })
+        Tab(selected = logs, onClick = onLogs, text = { Text("Logs") })
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ChannelSyncPanel(drive: Long, backups: ChannelBackups = koinInject()) {
+    var available by remember(drive) { mutableStateOf(emptyList<BackupChannel>()) }
+    var query by rememberSaveable(drive) { mutableStateOf("") }
+    var loading by remember(drive) { mutableStateOf(true) }
+    var saving by remember(drive) { mutableStateOf(false) }
+    var error by remember(drive) { mutableStateOf("") }
+    var reload by remember(drive) { mutableIntStateOf(0) }
+    val subscriptions by remember(drive, backups, reload) {
+        backups.observeSelected(drive).catch { error = it.message ?: "Falha ao carregar seleção" }
+    }.collectAsStateWithLifecycle(emptyList())
+    val status by backups.status.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val selected = subscriptions.filter { it.enabled }.map { it.id }.toSet()
+    val missing = subscriptions.filter { it.enabled && available.none { ch -> ch.id == it.id } }
+    val channels = available + missing.map { BackupChannel(it.id, it.title, true) }
+    val visible = channels.filter { it.title.contains(query, true) || it.id.toString().contains(query) }
+    val targets = visible.filter { !it.protectedContent || it.id in selected }
+    val allSelected = targets.isNotEmpty() && targets.all { it.id in selected }
+    val canEdit = !loading && !saving && !status.busy
+
+    LaunchedEffect(drive, reload) {
+        loading = true
+        error = ""
+        try { available = backups.choices(drive) }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { error = e.message ?: "Não foi possível carregar os canais." }
+        finally { loading = false }
+    }
+
+    fun save(channels: List<BackupChannel>, enabled: Boolean) {
+        saving = true
+        scope.launch {
+            try { backups.selectMany(drive, channels, enabled); error = "" }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { error = e.message ?: "Não foi possível salvar a seleção." }
+            finally { saving = false }
+        }
+    }
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Text("Selecione os canais de origem. Fotos e vídeos são copiados para tópicos da unidade ativa; arquivos já copiados são reconhecidos ao retomar.", style = MaterialTheme.typography.bodyMedium)
+            Text("A unidade de destino precisa ser um supergrupo com permissão para criar tópicos. Conteúdo protegido pelo Telegram não pode ser copiado.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+        }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${selected.size} canal(is) selecionado(s)", style = MaterialTheme.typography.titleMedium)
+                    if (status.drive == drive) {
+                        if (status.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        if (status.text.isNotBlank()) Text(status.text, color = if (status.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                        Text("${status.copied} copiada(s) · ${status.existing} já existente(s) · ${status.restricted} restrita(s)")
+                    } else if (status.busy) Text("Outra unidade está sendo sincronizada. Aguarde a conclusão.")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { backups.syncNow(drive) }, enabled = !status.busy && !loading && !saving && selected.isNotEmpty()) { Text("Sincronizar agora") }
+                        if (status.busy && status.drive == drive) OutlinedButton(onClick = { backups.stop(drive) }) { Text("Parar") }
+                        OutlinedButton(onClick = { reload++ }, enabled = !loading && !saving) { Text("Atualizar canais") }
+                    }
+                    Text("A seleção é salva automaticamente. Você pode sair desta tela durante a sincronização.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        if (error.isNotEmpty()) item { Text(error, color = MaterialTheme.colorScheme.error) }
+        item {
+            OutlinedTextField(query, { query = it }, label = { Text("Buscar canal por nome ou ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            TextButton(onClick = { save(if (allSelected) targets else targets.filter { !it.protectedContent }, !allSelected) }, enabled = canEdit && targets.isNotEmpty()) {
+                Text(if (allSelected) "Desmarcar visíveis" else "Selecionar visíveis")
+            }
+            if (loading || saving) LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        items(visible, key = { it.id }) { channel ->
+            val checked = channel.id in selected
+            val enabled = canEdit && (checked || !channel.protectedContent)
+            Row(Modifier.fillMaxWidth().toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = { save(listOf(channel), it) }).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked, onCheckedChange = null, enabled = enabled)
+                Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                    Text(channel.title.ifBlank { "Canal ${channel.id}" }, style = MaterialTheme.typography.bodyLarge)
+                    val detail = when {
+                        missing.any { it.id == channel.id } -> "Indisponível nesta conta · ${channel.id}"
+                        channel.protectedContent -> "Conteúdo protegido · ${channel.id}"
+                        else -> "${channel.id}"
+                    }
+                    Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            HorizontalDivider()
+        }
+        if (!loading && visible.isEmpty()) item { Text(if (query.isBlank()) "Nenhum canal encontrado nesta conta." else "Nenhum canal corresponde à busca.") }
+    }
+}
+
+@Composable
+internal fun ChannelSyncLogsPanel(drive: Long, backups: ChannelBackups = koinInject()) {
+    var query by rememberSaveable(drive) { mutableStateOf("") }
+    var onlyProblems by rememberSaveable(drive) { mutableStateOf(false) }
+    var error by remember(drive) { mutableStateOf("") }
+    val logs by remember(drive, backups) {
+        backups.logs(drive).catch { error = it.message ?: "Falha ao carregar logs" }
+    }.collectAsStateWithLifecycle(emptyList())
+    val dateFormat = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM) }
+    val visible = logs.asReversed().filter {
+        (!onlyProblems || it.level != "INFO") && (it.channel.contains(query, true) || it.message.contains(query, true))
+    }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Text("Últimos 200 eventos desta conta e unidade, salvos entre sessões. Atualização automática durante a sincronização.", style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(query, { query = it }, label = { Text("Buscar nos logs") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+            FilterChip(selected = onlyProblems, onClick = { onlyProblems = !onlyProblems }, label = { Text("Somente avisos e erros") })
+        }
+        if (error.isNotBlank()) item { Text(error, color = MaterialTheme.colorScheme.error) }
+        if (visible.isEmpty()) item { Text(if (logs.isEmpty()) "Nenhuma sincronização registrada ainda." else "Nenhum registro corresponde aos filtros.") }
+        items(visible) { entry ->
+            Card(Modifier.fillMaxWidth()) {
+                SelectionContainer {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("${dateFormat.format(Date(entry.time))} · ${entry.level}", style = MaterialTheme.typography.labelMedium,
+                            color = if (entry.level == "ERRO") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                        if (entry.channel.isNotBlank()) Text(entry.channel, style = MaterialTheme.typography.titleSmall)
+                        Text(entry.message, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+    }
+}

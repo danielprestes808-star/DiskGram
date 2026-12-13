@@ -158,7 +158,7 @@ fun AppNavHost(
                     },
                     onOpenAlbum = { album ->
                         navController.navigateOnce(
-                            Route.GalleryAlbum(album.folderId, album.name ?: unfiledAlbumName)
+                            Route.GalleryAlbum(album.folderId, album.name ?: unfiledAlbumName, album.origin?.name)
                         )
                     }
                 )
@@ -212,11 +212,43 @@ fun AppNavHost(
                 onOpenFolder = { navController.navigateOnce(Route.Files(it)) }
             )
         }
+        composable<Route.Offline> {
+            CollectionScreen(
+                onBack = { navController.popBackStackOnce() },
+                onOpenFile = { id, sequence ->
+                    navController.navigateOnce(sequence.routeFor(id))
+                },
+                onOpenFolder = { navController.navigateOnce(Route.Files(it)) }
+            )
+        }
         composable<Route.NoteEditor> {
             NoteEditorScreen(onBack = { navController.popBackStackOnce() })
         }
         composable<Route.Channels> {
             ChannelsScreen(onBack = { navController.popBackStackOnce() })
+        }
+        composable<Route.ChannelSync> {
+            UnderBottomBar {
+                com.drdisagree.diskgram.presentation.channels.ChannelSyncScreen(
+                    logsOnly = false,
+                    onSync = {},
+                    onLogs = { navController.navigateOnce(Route.SyncLogs) },
+                    onChannels = { navController.navigateOnce(Route.Channels) }
+                )
+            }
+        }
+        composable<Route.SyncLogs> {
+            UnderBottomBar {
+                com.drdisagree.diskgram.presentation.channels.ChannelSyncScreen(
+                    logsOnly = true,
+                    onSync = {
+                        if (!navController.popBackStack(Route.ChannelSync, inclusive = false))
+                            navController.navigateOnce(Route.ChannelSync)
+                    },
+                    onLogs = {},
+                    onChannels = { navController.navigateOnce(Route.Channels) }
+                )
+            }
         }
         composable<Route.Trash> {
             TrashScreen(onBack = { navController.popBackStackOnce() })

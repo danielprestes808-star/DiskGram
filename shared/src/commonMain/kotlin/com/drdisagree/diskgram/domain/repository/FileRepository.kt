@@ -39,7 +39,7 @@ interface FileRepository {
 
     fun observeRecent(limit: Int): Flow<List<DriveFile>>
 
-    fun observeAlbums(showHidden: Boolean, showArchived: Boolean): Flow<List<MediaAlbum>>
+    fun observeAlbums(showHidden: Boolean, showArchived: Boolean, origin: FileOrigin? = null): Flow<List<MediaAlbum>>
 
     fun observeFolders(
         parentId: String?,

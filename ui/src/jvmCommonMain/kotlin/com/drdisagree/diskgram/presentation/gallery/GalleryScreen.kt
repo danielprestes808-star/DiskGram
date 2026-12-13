@@ -6,6 +6,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -178,6 +181,7 @@ import com.drdisagree.diskgram.resources.gallery_photos_videos_appear_here
 import com.drdisagree.diskgram.resources.gallery_title
 import com.drdisagree.diskgram.resources.info_details
 import com.drdisagree.diskgram.resources.nav_gallery
+import com.drdisagree.diskgram.resources.files_origin_unknown
 import com.drdisagree.diskgram.resources.preview_remove_favorites
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -197,6 +201,19 @@ private fun DayHeaderRow(dayStartMillis: Long, modifier: Modifier = Modifier) {
             .semantics { heading() }
             .padding(start = 4.dp, top = 12.dp, bottom = 4.dp)
     )
+}
+
+@Composable
+internal fun MediaOriginSelector(selected: GalleryOrigin, onSelect: (GalleryOrigin) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        GalleryOrigin.entries.forEach { origin ->
+            FilterChip(selected = selected == origin, onClick = { onSelect(origin) },
+                label = { Text(stringResource(origin.labelRes)) })
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -265,7 +282,7 @@ private fun TabButtonRow(
     compact: Boolean
 ) {
     Row(
-        modifier = if (compact) Modifier else Modifier.fillMaxWidth(),
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
     ) {
         GalleryTab.entries.forEachIndexed { index, tab ->
@@ -289,7 +306,7 @@ private fun TabButtonRow(
                 } else {
                     ToggleButtonDefaults.toggleButtonColors()
                 },
-                modifier = (if (compact) Modifier else Modifier.weight(1f)).then(
+                modifier = Modifier.then(
                     if (backdrop != null && checked) {
                         Modifier.liquidGlass(
                             backdrop,
@@ -456,12 +473,12 @@ fun GalleryScreen(
 
     AppBackHandler(enabled = state.selectionMode) { viewModel.clearSelection() }
 
-    val mediaListState = rememberSaveable(state.tab, saver = LazyListState.Saver) {
+    val mediaListState = rememberSaveable(state.tab, state.origin, saver = LazyListState.Saver) {
         LazyListState()
     }
     val allSelected by viewModel.allSelected.collectAsStateWithLifecycle()
     val previewSequence by viewModel.previewSequence.collectAsStateWithLifecycle()
-    val mediaGridState = rememberSaveable(state.tab, saver = LazyGridState.Saver) {
+    val mediaGridState = rememberSaveable(state.tab, state.origin, saver = LazyGridState.Saver) {
         LazyGridState()
     }
     val scrolled = if (state.viewMode == ViewMode.LIST) mediaListState else mediaGridState
@@ -698,7 +715,7 @@ fun GalleryScreen(
         val mediaScrolls by remember(scrolled) {
             derivedStateOf { scrolled.canScrollForward || scrolled.canScrollBackward }
         }
-        LaunchedEffect(state.tab) { tabsVisible = true }
+        LaunchedEffect(state.tab, state.origin) { tabsVisible = true }
         LaunchedEffect(mediaScrolls) { if (!mediaScrolls) tabsVisible = true }
         val tabScrollConnection = remember {
             object : NestedScrollConnection {
@@ -850,10 +867,13 @@ fun GalleryScreen(
                                 enter = expandVertically() + fadeIn(),
                                 exit = shrinkVertically() + fadeOut()
                             ) {
-                                GalleryTabSelector(
-                                    selected = state.tab,
-                                    onSelect = viewModel::setTab
-                                )
+                                Column {
+                                    MediaOriginSelector(state.origin, viewModel::setOrigin)
+                                    GalleryTabSelector(
+                                        selected = state.tab,
+                                        onSelect = viewModel::setTab
+                                    )
+                                }
                             }
                         }
                     }
@@ -924,7 +944,7 @@ fun GalleryScreen(
                 val locator = remember { LazyIndexLocator() }
                 val clickSelection by viewModel.clickSelection.collectAsStateWithLifecycle()
                 val pointerItems = rememberPointerItems(
-                    resetKey = state.tab,
+                    resetKey = state.tab to state.origin,
                     selectionActive = state.selectionMode,
                     itemCount = media.itemCount,
                     clickSelection = clickSelection,
@@ -1069,6 +1089,9 @@ fun GalleryScreen(
                                             val file = item.file
                                             FileListItem(
                                                 file = file,
+                                                sourceLabel = stringResource(GalleryOrigin.entries
+                                                    .firstOrNull { it.origin == file.origin }?.labelRes
+                                                    ?: Res.string.files_origin_unknown),
                                                 selected = file.id in state.selection,
                                                 checked = file.id in state.selection && ticks,
                                                 selectionMode = state.selectionMode,
@@ -1153,6 +1176,9 @@ fun GalleryScreen(
                                             val file = item.file
                                             FileGridItem(
                                                 file = file,
+                                                sourceLabel = stringResource(GalleryOrigin.entries
+                                                    .firstOrNull { it.origin == file.origin }?.labelRes
+                                                    ?: Res.string.files_origin_unknown),
                                                 selected = file.id in state.selection,
                                                 checked = file.id in state.selection && ticks,
                                                 compact = true,

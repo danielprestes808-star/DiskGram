@@ -47,6 +47,7 @@ fun FileGridItem(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    sourceLabel: String? = null,
     checked: Boolean = selected
 ) {
     Column(
@@ -91,6 +92,12 @@ fun FileGridItem(
                         .alpha(BADGE_ALPHA)
                 )
             }
+        }
+        if (sourceLabel != null) {
+            Text(sourceLabel, style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
         }
         if (!compact) {
             Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {

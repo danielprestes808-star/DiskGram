@@ -48,6 +48,7 @@ fun FileListItem(
     showFavorite: Boolean = true,
     showAvailableOffline: Boolean = true,
     status: (@Composable () -> Unit)? = null,
+    sourceLabel: String? = null,
     checked: Boolean = selected
 ) {
     val compact = LocalCompactLayout.current
@@ -101,6 +102,10 @@ fun FileListItem(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
+            }
+            if (sourceLabel != null) {
+                Text(sourceLabel, style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (!compact) {
                 Text(

@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.drdisagree.diskgram.core.files.MimeTypes
+import com.drdisagree.diskgram.core.common.SafeLog
 import com.drdisagree.diskgram.core.telegram.BackupChannel
 import com.drdisagree.diskgram.core.telegram.TelegramAuthState
 import com.drdisagree.diskgram.core.telegram.TelegramClient
@@ -13,11 +14,17 @@ import com.drdisagree.diskgram.domain.repository.SyncRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.Serializable
@@ -32,7 +39,19 @@ data class ChannelSelection(
     val media: MediaCursor = MediaCursor(), val restricted: Long = 0
 )
 
-data class ChannelBackupStatus(val busy: Boolean = false, val text: String = "")
+data class ChannelBackupStatus(
+    val busy: Boolean = false, val text: String = "", val drive: Long? = null,
+    val copied: Int = 0, val existing: Int = 0, val restricted: Int = 0,
+    val failed: Boolean = false
+)
+
+@Serializable
+data class ChannelSyncLog(
+    val time: Long = System.currentTimeMillis(), val level: String = "INFO",
+    val channel: String = "", val message: String
+)
+
+private class SyncInterrupted(message: String) : Exception(message)
 
 /** Each Telegram account and destination has independent subscriptions and resumable cursors. */
 class ChannelBackups(
@@ -41,7 +60,9 @@ class ChannelBackups(
     private val store: DataStore<Preferences>
 ) {
     private val lock = Mutex()
-    val status = MutableStateFlow(ChannelBackupStatus())
+    private val mutableStatus = MutableStateFlow(ChannelBackupStatus())
+    val status = mutableStatus.asStateFlow()
+    @Volatile private var stopRequested = false
     private val codec = Json { ignoreUnknownKeys = true }
 
     private suspend fun key(drive: Long) =
@@ -51,27 +72,68 @@ class ChannelBackups(
 
     suspend fun selected(drive: Long): List<ChannelSelection> = decode(store.data.first()[key(drive)])
 
+    fun observeSelected(drive: Long) = flow {
+        val accountKey = key(drive)
+        emitAll(store.data.map { decode(it[accountKey]) }.distinctUntilChanged())
+    }
+
+    private fun logKey(key: Preferences.Key<String>) = stringPreferencesKey("${key.name}_logs")
+
+    fun logs(drive: Long) = flow {
+        val logKey = logKey(key(drive))
+        emitAll(store.data.map { prefs ->
+            prefs[logKey]?.let { codec.decodeFromString<List<ChannelSyncLog>>(it) }.orEmpty()
+        }.distinctUntilChanged())
+    }
+
+    private suspend fun log(key: Preferences.Key<String>, message: String, level: String = "INFO", channel: String = "") {
+        val logKey = logKey(key)
+        try {
+            store.edit { prefs ->
+                val previous = prefs[logKey]?.let { codec.decodeFromString<List<ChannelSyncLog>>(it) }.orEmpty()
+                prefs[logKey] = codec.encodeToString((previous + ChannelSyncLog(level = level, channel = channel, message = message.take(500))).takeLast(200))
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            SafeLog.w("ChannelBackups", "Could not persist synchronization log", e)
+        }
+    }
+
     suspend fun choices(drive: Long): List<BackupChannel> = client.backupChannels().filter { it.id != drive }
 
     suspend fun select(drive: Long, channel: BackupChannel, enabled: Boolean) {
-        require(channel.id != drive && (!enabled || !channel.protectedContent))
+        selectMany(drive, listOf(channel), enabled)
+    }
+
+    suspend fun selectMany(drive: Long, channels: List<BackupChannel>, enabled: Boolean) {
+        require(channels.all { it.id != drive && (!enabled || !it.protectedContent) })
         val key = key(drive)
         store.edit { prefs ->
             val all = decode(prefs[key]).associateBy { it.id }.toMutableMap()
-            all[channel.id] = (all[channel.id] ?: ChannelSelection(channel.id, channel.title))
-                .copy(enabled = enabled, title = channel.title)
+            channels.forEach { channel ->
+                all[channel.id] = (all[channel.id] ?: ChannelSelection(channel.id, channel.title))
+                    .copy(enabled = enabled, title = channel.title)
+            }
             prefs[key] = codec.encodeToString(all.values.toList())
         }
     }
 
     val hasSelections = store.data.map { prefs ->
         prefs.asMap().any { (key, value) ->
-            key.name.startsWith("channel_backups_") && value is String && decode(value).any { it.enabled }
+            key.name.startsWith("channel_backups_") && !key.name.endsWith("_logs") && value is String && decode(value).any { it.enabled }
         }
     }.distinctUntilChanged()
 
     private lateinit var appScope: CoroutineScope
     fun syncNow(drive: Long) { appScope.launch(Dispatchers.IO) { run(drive) } }
+
+    fun stop(drive: Long) {
+        if (status.value.busy && status.value.drive == drive) {
+            stopRequested = true
+            mutableStatus.update { it.copy(text = "Parando após concluir a cópia atual…") }
+        }
+    }
 
     fun start(scope: CoroutineScope, poll: Boolean = true) {
         appScope = scope
@@ -87,41 +149,88 @@ class ChannelBackups(
         }
     }
 
-    suspend fun run(drive: Long) {
-        if (!lock.tryLock()) return
+    suspend fun run(drive: Long): Boolean {
+        if (!lock.tryLock()) return false
+        var accountKey: Preferences.Key<String>? = null
+        stopRequested = false
+        mutableStatus.value = ChannelBackupStatus(busy = true, drive = drive, text = "Preparando sincronização…")
         try {
             val key = key(drive)
+            accountKey = key
+            ensureActive(key, drive)
             val sources = decode(store.data.first()[key]).filter { it.enabled }
-            if (sources.isEmpty()) return
+            if (sources.isEmpty()) {
+                mutableStatus.value = ChannelBackupStatus(drive = drive, text = "Selecione pelo menos um canal para sincronizar.")
+                return true
+            }
+            mutableStatus.value = ChannelBackupStatus(busy = true, drive = drive, text = "Carregando canais…")
+            log(key, "Sincronização iniciada: ${sources.size} canal(is).")
             val failures = mutableListOf<String>()
             val channels = choices(drive).associateBy { it.id }
             for (source in sources) {
-                if (settings.preferences.first().storageChatId != drive) break
+                ensureActive(key, drive)
                 try {
                     if (decode(store.data.first()[key]).none { it.id == source.id && it.enabled }) continue
                     val channel = channels[source.id] ?: error("Canal indisponível")
                     check(!channel.protectedContent) { "Conteúdo protegido pelo canal" }
-                    status.value = ChannelBackupStatus(true, channel.title)
+                    mutableStatus.update { it.copy(text = "Sincronizando ${channel.title}") }
+                    log(key, "Verificando mídias e retomando do último ponto salvo.", channel = channel.title)
                     val others = decode(store.data.first()[key]).filter { it.id != source.id }.mapNotNull { it.topic }.toSet()
                     val topic = topics.channelTopic(drive, channel.title, source.topic, others)
                     val resume = if (source.topic != null && source.topic != topic)
                         source.copy(media = MediaCursor()) else source
-                    update(key, source.id) { it.copy(title = channel.title, topic = topic, media = resume.media) }
+                    update(key, source.id) { it.copy(title = channel.title, topic = topic, media = resume.media,
+                        restricted = if (source.topic != null && source.topic != topic) 0 else it.restricted) }
+                    val before = status.value
                     scan(key, drive, resume, topic)
+                    val after = status.value
+                    val restrictedCount = after.restricted - before.restricted
+                    log(key, "Canal processado: ${after.copied - before.copied} copiada(s), ${after.existing - before.existing} já existente(s), $restrictedCount restrita(s).",
+                        if (restrictedCount > 0) "AVISO" else "INFO", channel.title)
                 } catch (e: CancellationException) { throw e }
-                catch (e: Exception) { failures += "${source.title}: ${e.message}" }
+                catch (e: SyncInterrupted) { throw e }
+                catch (e: Exception) {
+                    val message = e.message ?: "Falha ao processar o canal"
+                    failures += "${source.title}: $message"
+                    log(key, message, "ERRO", source.title)
+                }
             }
-            if (settings.preferences.first().storageChatId == drive && !sync.incrementalSync().isSuccess)
+            ensureActive(key, drive)
+            mutableStatus.update { it.copy(text = "Atualizando o índice de arquivos…") }
+            if (!sync.incrementalSync().isSuccess)
                 failures += "As mídias foram processadas. A atualização das pastas ainda está pendente."
-            val restricted = decode(store.data.first()[key]).filter { it.enabled }.sumOf { it.restricted }
+            ensureActive(key, drive)
+            val restricted = status.value.restricted
             if (restricted > 0) failures += "$restricted mídia(s) com cópia restrita pelo Telegram."
-            status.value = ChannelBackupStatus(text = failures.joinToString("\n").ifEmpty { "Sincronização concluída" })
-        } catch (e: CancellationException) { throw e }
-        catch (e: Exception) { status.value = ChannelBackupStatus(text = e.message ?: "Falha ao sincronizar") }
+            val text = if (failures.isEmpty()) "Sincronização concluída" else "Sincronização concluída com avisos.\n${failures.joinToString("\n")}"
+            mutableStatus.update { it.copy(text = text, failed = failures.isNotEmpty()) }
+            log(key, "$text\n${status.value.copied} copiada(s), ${status.value.existing} já existente(s).", if (failures.isEmpty()) "INFO" else "AVISO")
+            return failures.isEmpty()
+        } catch (e: CancellationException) {
+            mutableStatus.update { it.copy(text = "Sincronização interrompida. O progresso foi salvo.", failed = true) }
+            withContext(NonCancellable) {
+                accountKey?.let { savedKey ->
+                    runCatching { log(savedKey, "Sincronização interrompida pelo sistema. O progresso foi salvo.", "AVISO") }
+                }
+            }
+            throw e
+        } catch (e: Exception) {
+            val text = e.message ?: "Falha ao sincronizar"
+            mutableStatus.update { it.copy(drive = drive, text = text, failed = true) }
+            accountKey?.let { log(it, text, if (e is SyncInterrupted) "AVISO" else "ERRO") }
+            return false
+        }
         finally {
-            status.value = status.value.copy(busy = false)
+            mutableStatus.update { it.copy(busy = false) }
             lock.unlock()
         }
+    }
+
+    private suspend fun ensureActive(key: Preferences.Key<String>, drive: Long) {
+        if (stopRequested) throw SyncInterrupted("Sincronização interrompida pelo usuário. O progresso foi salvo; use Sincronizar agora para retomar.")
+        if (client.authState.value != TelegramAuthState.Ready) throw SyncInterrupted("Conexão com o Telegram indisponível. O progresso foi salvo.")
+        if (settings.preferences.first().storageChatId != drive || key(drive) != key)
+            throw SyncInterrupted("A conta ou unidade ativa mudou. Sincronização interrompida com progresso salvo.")
     }
 
     private suspend fun update(key: Preferences.Key<String>, id: Long, change: (ChannelSelection) -> ChannelSelection) {
@@ -131,28 +240,33 @@ class ChannelBackups(
     private suspend fun scan(key: Preferences.Key<String>, drive: Long, source: ChannelSelection, topic: Long) {
         var cursor = source.media
         do {
-            if (settings.preferences.first().storageChatId != drive ||
-                client.authState.value != TelegramAuthState.Ready || key(drive) != key ||
-                decode(store.data.first()[key]).none { it.id == source.id && it.enabled }) return
+            ensureActive(key, drive)
+            if (decode(store.data.first()[key]).none { it.id == source.id && it.enabled })
+                throw SyncInterrupted("O canal foi desmarcado. Sincronização interrompida com progresso salvo.")
             val page = client.channelMediaPage(source.id, cursor.page)
             val newest = maxOf(cursor.newest, page.newestScannedId)
             for (item in page.documents) {
                 if (item.messageId <= cursor.latest) break
                 val mime = MimeTypes.effective(item.mimeType, item.fileName)
-                if (!mime.startsWith("image/") && !mime.startsWith("video/")) continue
-                if (settings.preferences.first().storageChatId != drive ||
-                    decode(store.data.first()[key]).none { it.id == source.id && it.enabled }) return
+                if (!mime.startsWith("image/") && !mime.startsWith("video/") && !mime.startsWith("audio/")) continue
+                ensureActive(key, drive)
+                if (decode(store.data.first()[key]).none { it.id == source.id && it.enabled })
+                    throw SyncInterrupted("O canal foi desmarcado. Sincronização interrompida com progresso salvo.")
                 val marker = "DGMedia${source.id.toULong().toString(36)}x${item.messageId.toString(36)}"
                 var restricted = false
                 if (!client.backupMarkerExists(drive, topic, item, marker)) {
-                    try { client.copyChannelMedia(item, drive, topic, marker) }
+                    try {
+                        client.copyChannelMedia(item, drive, topic, marker)
+                        mutableStatus.update { it.copy(copied = it.copied + 1) }
+                    }
                     catch (_: com.drdisagree.diskgram.core.telegram.ChannelMediaRestricted) { restricted = true }
-                }
+                } else mutableStatus.update { it.copy(existing = it.existing + 1) }
+                if (restricted) mutableStatus.update { it.copy(restricted = it.restricted + 1) }
                 update(key, source.id) { it.copy(media = cursor.copy(page = item.messageId, newest = newest),
                     restricted = it.restricted + if (restricted) 1 else 0) }
             }
             val done = page.nextFromMessageId == 0L || page.nextFromMessageId <= cursor.latest
-            check(done || page.nextFromMessageId != cursor.page) { "O Telegram repetiu a página de mídias" }
+            check(done || cursor.page == 0L || page.nextFromMessageId < cursor.page) { "O Telegram não avançou a página de mídias. Tente novamente." }
             cursor = if (done) MediaCursor(latest = maxOf(newest, cursor.latest))
                 else cursor.copy(page = page.nextFromMessageId, newest = newest)
             update(key, source.id) { it.copy(media = cursor) }

@@ -71,7 +71,7 @@
 
     <!-- Bottom navigation -->
     <string name="nav_files">Arquivos</string>
-    <string name="nav_gallery">Galeria</string>
+    <string name="nav_gallery">Mídias</string>
     <string name="nav_home">Início</string>
     <string name="nav_unit">Unidade</string>
     <string name="nav_sync">Sincronizar</string>
@@ -452,12 +452,12 @@
     <string name="gallery_albums_appear_organise_media">Os álbuns aparecem conforme você organiza as mídias em pastas.</string>
     <string name="gallery_no_albums">Nenhum álbum</string>
     <string name="gallery_no_media">Nenhuma mídia</string>
-    <string name="gallery_photos_videos_appear_here">Fotos e vídeos aparecem aqui após importação ou backup.</string>
+    <string name="gallery_photos_videos_appear_here">Fotos, vídeos e áudios aparecem aqui após importação ou backup.</string>
     <string name="gallery_tab_albums">Álbuns</string>
     <string name="gallery_tab_all">Tudo</string>
     <string name="gallery_tab_photos">Fotos</string>
     <string name="gallery_tab_videos">Vídeos</string>
-    <string name="gallery_title">Galeria</string>
+    <string name="gallery_title">Mídias</string>
 
     <!-- Preview -->
     <string name="preview_add_favorites">Adicionar aos favoritos</string>
@@ -1103,4 +1103,7 @@
     <string name="about_update_on_exit">Atualização pronta. Saia do DiskGram para instalar.</string>
     <string name="about_update_sent">Atualização enviada ao instalador do sistema</string>
     <string name="about_update_check_failed">Não foi possível consultar o GitHub. Tente novamente.</string>
+    <string name="media_origin_all">Todas</string>
+    <string name="media_origin_channels">Canais</string>
+    <string name="gallery_tab_audio">Áudios</string>
 </resources>

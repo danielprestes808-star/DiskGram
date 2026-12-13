@@ -22,7 +22,7 @@ sealed interface Route {
     data object Gallery : Route
 
     @Serializable
-    data class GalleryAlbum(val folderId: String?, val title: String) : Route
+    data class GalleryAlbum(val folderId: String?, val title: String, val origin: String? = null) : Route
 
     @Serializable
     /**
@@ -58,6 +58,12 @@ sealed interface Route {
     data object Channels : Route
 
     @Serializable
+    data object ChannelSync : Route
+
+    @Serializable
+    data object SyncLogs : Route
+
+    @Serializable
     data class NoteEditor(
         val fileId: String? = null,
         val folderId: String? = null,
@@ -67,6 +73,9 @@ sealed interface Route {
 
     @Serializable
     data class Collection(val type: String) : Route
+
+    @Serializable
+    data class Offline(val type: String = "AVAILABLE_OFFLINE") : Route
 
     @Serializable
     data object Settings : Route

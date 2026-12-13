@@ -71,7 +71,7 @@
 
     <!-- Bottom navigation -->
     <string name="nav_files">Files</string>
-    <string name="nav_gallery">Gallery</string>
+    <string name="nav_gallery">Media</string>
     <string name="nav_home">Home</string>
     <string name="nav_unit">Unit</string>
     <string name="nav_sync">Sync</string>
@@ -452,12 +452,12 @@
     <string name="gallery_albums_appear_organise_media">Albums appear as you organise media into folders.</string>
     <string name="gallery_no_albums">No albums</string>
     <string name="gallery_no_media">No media</string>
-    <string name="gallery_photos_videos_appear_here">Photos and videos appear here after import or backup.</string>
+    <string name="gallery_photos_videos_appear_here">Photos, videos and audio appear here after import or backup.</string>
     <string name="gallery_tab_albums">Albums</string>
     <string name="gallery_tab_all">All</string>
     <string name="gallery_tab_photos">Photos</string>
     <string name="gallery_tab_videos">Videos</string>
-    <string name="gallery_title">Gallery</string>
+    <string name="gallery_title">Media</string>
 
     <!-- Preview -->
     <string name="preview_add_favorites">Add to favorites</string>
@@ -1106,4 +1106,7 @@
     <string name="about_update_on_exit">Update ready. Quit DiskGram to install it.</string>
     <string name="about_update_sent">Update sent to the system installer</string>
     <string name="about_update_check_failed">Could not check GitHub. Try again.</string>
+    <string name="media_origin_all">All</string>
+    <string name="media_origin_channels">Channels</string>
+    <string name="gallery_tab_audio">Audio</string>
 </resources>

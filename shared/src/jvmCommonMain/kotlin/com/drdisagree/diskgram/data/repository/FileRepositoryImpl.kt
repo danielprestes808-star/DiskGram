@@ -187,11 +187,12 @@ class FileRepositoryImpl(
 
     override fun observeAlbums(
         showHidden: Boolean,
-        showArchived: Boolean
+        showArchived: Boolean,
+        origin: FileOrigin?
     ): Flow<List<MediaAlbum>> =
         activeChannel.observe().flatMapLatest { chatId ->
-            fileDao.observeAlbumsScoped(showHidden, showArchived, chatId).map { list ->
-                list.map { it.toDomain() }
+            fileDao.observeAlbumsScoped(showHidden, showArchived, chatId, origin?.name).map { list ->
+                list.map { it.toDomain().copy(origin = origin) }
             }
         }
 

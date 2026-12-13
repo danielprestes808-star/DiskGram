@@ -17,6 +17,12 @@ import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.filled.OfflinePin
+import androidx.compose.material.icons.outlined.OfflinePin
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.outlined.Delete
+import com.drdisagree.diskgram.resources.home_status_offline
+import com.drdisagree.diskgram.resources.trash
 import com.drdisagree.diskgram.resources.Res
 import com.drdisagree.diskgram.resources.nav_files
 import com.drdisagree.diskgram.resources.nav_gallery
@@ -43,7 +49,7 @@ enum class TopLevelDestination(
     GALLERY(Route.Gallery, Res.string.nav_gallery, Icons.Outlined.Photo, Icons.Filled.Photo),
     UNIT(Route.Home, Res.string.nav_unit, Icons.Outlined.Home, Icons.Filled.Home),
     SYNC(
-        Route.Files(),
+        Route.ChannelSync,
         Res.string.nav_sync,
         Icons.Outlined.Sync,
         Icons.Filled.Sync
@@ -54,12 +60,14 @@ enum class TopLevelDestination(
         Icons.Outlined.CloudQueue,
         Icons.Filled.CloudQueue
     ),
+    OFFLINE(Route.Offline(), Res.string.home_status_offline, Icons.Outlined.OfflinePin, Icons.Filled.OfflinePin),
+    TRASH(Route.Trash, Res.string.trash, Icons.Outlined.Delete, Icons.Filled.Delete),
     OPTIONS(Route.Settings, Res.string.nav_options, Icons.Outlined.Settings, Icons.Filled.Settings),
-    LOG(Route.Transfers, Res.string.nav_log, Icons.Outlined.History, Icons.Filled.History),
+    LOG(Route.SyncLogs, Res.string.nav_log, Icons.Outlined.History, Icons.Filled.History),
     SETTINGS(Route.Settings, Res.string.nav_options, Icons.Outlined.Settings, Icons.Filled.Settings);
 
     companion object {
-        val mobileEntries = listOf(HOME, FILES, GALLERY, SETTINGS)
-        val desktopEntries = listOf(UNIT, SYNC, CHANNELS, LOG, OPTIONS)
+        val mobileEntries = listOf(HOME, FILES, GALLERY, SYNC, SETTINGS)
+        val desktopEntries = listOf(HOME, FILES, GALLERY, SYNC, OFFLINE, TRASH, LOG, OPTIONS)
     }
 }

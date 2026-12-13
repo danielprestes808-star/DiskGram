@@ -7,6 +7,7 @@ import com.drdisagree.diskgram.domain.model.ViewMode
 import com.drdisagree.diskgram.presentation.components.SelectionCapabilities
 
 data class GalleryUiState(
+    val origin: GalleryOrigin = GalleryOrigin.ALL,
     val tab: GalleryTab = GalleryTab.ALL,
     val albums: List<MediaAlbum> = emptyList(),
     val albumTitle: String? = null,

@@ -524,10 +524,9 @@ class TdLibTelegramClient(
     }
 
     override suspend fun channelMediaPage(source: Long, cursor: Long): RemoteDocumentPage {
-        val page = send(TdApi.GetChatHistory(source, cursor, 0, 100, false))
-        val messages = page.messages.filter { cursor == 0L || it.id < cursor }
-        return RemoteDocumentPage(messages.mapNotNull { it.toRemoteDocument() },
-            messages.lastOrNull()?.id ?: 0L, messages.firstOrNull()?.id ?: 0L)
+        return channelMediaHistoryPage(cursor,
+            fetch = { from -> send(TdApi.GetChatHistory(source, from, 0, 100, false)).messages.toList() },
+            messageId = { it.id }, document = { it.toRemoteDocument() })
     }
 
     override suspend fun backupMarkerExists(destination: Long, topic: Long, source: RemoteDocument, marker: String): Boolean {

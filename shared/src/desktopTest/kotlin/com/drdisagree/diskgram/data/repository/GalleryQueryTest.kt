@@ -80,6 +80,36 @@ class GalleryQueryTest {
         assertEquals(listOf("phone"), files.idList(FileQueryBuilder.buildIds(spec)))
     }
 
+    @Test
+    fun `media origins filter timeline counts selections and audio albums`() = runBlocking {
+        val taken = at(2026, 3, 1, 9)
+        files.upsert(photo("phone", taken).copy(origin = FileOrigin.PHONE))
+        files.upsert(photo("computer", taken).copy(origin = FileOrigin.COMPUTER))
+        files.upsert(photo("channel-audio", taken).copy(origin = FileOrigin.SYNC_CHANNEL,
+            category = FileCategory.AUDIO, mimeType = "audio/mpeg", name = "song.mp3"))
+        files.upsert(photo("unknown", taken))
+        files.upsert(photo("other-drive", taken + 1000).copy(chatId = TEST_CHAT + 1,
+            origin = FileOrigin.PHONE))
+        files.upsert(photo("hidden", taken).copy(origin = FileOrigin.PHONE, isHidden = true))
+        files.upsert(photo("trashed", taken).copy(origin = FileOrigin.PHONE, trashedAt = taken))
+        val media = listOf(FileCategory.IMAGE, FileCategory.VIDEO, FileCategory.AUDIO)
+        for ((origin, expected) in listOf(null to setOf("phone", "computer", "channel-audio", "unknown"),
+            FileOrigin.PHONE to setOf("phone"), FileOrigin.COMPUTER to setOf("computer"),
+            FileOrigin.SYNC_CHANNEL to setOf("channel-audio"))) {
+            val spec = spec(SortDirection.DESCENDING).copy(categories = media, origin = origin)
+            val page = files.galleryPagingSource(FileQueryBuilder.buildGallery(spec)).load(
+                PagingSource.LoadParams.Refresh(key = null, loadSize = 50, placeholdersEnabled = true)
+            ) as PagingSource.LoadResult.Page
+            assertEquals(expected, page.data.mapNotNull { it.file?.id }.toSet())
+            assertEquals(expected, files.idList(FileQueryBuilder.buildIds(spec)).toSet())
+            assertEquals(expected.size, files.observeGalleryDays(FileQueryBuilder.buildGalleryDays(spec))
+                .first().sumOf { it.count })
+            val album = files.observeAlbumsScoped(false, false, TEST_CHAT, origin?.name).first().single()
+            assertEquals(expected.size, album.itemCount)
+            org.junit.Assert.assertTrue(album.coverFileId in expected)
+        }
+    }
+
     private fun spec(direction: SortDirection) = FileQuerySpec(
         categories = listOf(FileCategory.IMAGE),
         sortField = FileSortField.DATE_TAKEN,

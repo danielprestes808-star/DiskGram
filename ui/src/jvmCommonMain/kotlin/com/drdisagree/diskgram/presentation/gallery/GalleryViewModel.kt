@@ -92,7 +92,11 @@ class GalleryViewModel(
     private val albumFolderId: String? = route?.folderId
     private val isAlbumView: Boolean = route != null
 
+    private val origin = savedStateHandle.getStateFlow("mediaOrigin",
+        GalleryOrigin.entries.firstOrNull { it.origin?.name == route?.origin } ?: GalleryOrigin.ALL)
+    private val savedState = savedStateHandle
     private val tab = MutableStateFlow(GalleryTab.ALL)
+    private val filters = combine(tab, origin) { tab, origin -> tab to origin }
     private val sort = settingsRepository.preferences
         .map { it.gallerySortField to it.gallerySortDirection }
         .distinctUntilChanged()
@@ -107,17 +111,19 @@ class GalleryViewModel(
     val allSelected: StateFlow<Boolean> = _allSelected.asStateFlow()
 
     private val spec: Flow<FileQuerySpec> = combine(
-        tab,
+        filters,
         sort,
         settingsRepository.preferences
-    ) { currentTab, (field, direction), _ ->
+    ) { (currentTab, currentOrigin), (field, direction), _ ->
         FileQuerySpec(
             folderId = albumFolderId,
             filterByFolder = isAlbumView,
+            origin = currentOrigin.origin,
             categories = when (currentTab) {
                 GalleryTab.PHOTOS -> listOf(FileCategory.IMAGE)
                 GalleryTab.VIDEOS -> listOf(FileCategory.VIDEO)
-                else -> listOf(FileCategory.IMAGE, FileCategory.VIDEO)
+                GalleryTab.AUDIO -> listOf(FileCategory.AUDIO)
+                else -> listOf(FileCategory.IMAGE, FileCategory.VIDEO, FileCategory.AUDIO)
             },
             showHidden = false,
             showArchived = false,
@@ -126,22 +132,22 @@ class GalleryViewModel(
         )
     }.distinctUntilChanged()
 
-    private val albums: Flow<List<MediaAlbum>> = settingsRepository.preferences
-        .map { it.showHiddenFiles to it.showArchivedFiles }
-        .distinctUntilChanged()
-        .flatMapLatest {
-            if (isAlbumView) flowOf(emptyList())
-            else fileRepository.observeAlbums(showHidden = false, showArchived = false)
-        }
+    private val albums: Flow<List<MediaAlbum>> = origin.flatMapLatest { currentOrigin ->
+        if (isAlbumView) flowOf(emptyList())
+        else fileRepository.observeAlbums(showHidden = false, showArchived = false,
+            origin = currentOrigin.origin)
+    }
 
-    val previewSequence: StateFlow<PreviewSequence> = combine(tab, sort) { current, (field, dir) ->
+    val previewSequence: StateFlow<PreviewSequence> = combine(filters, sort) { (current, currentOrigin), (field, dir) ->
         PreviewSequence(
             folderId = albumFolderId,
             filterByFolder = isAlbumView,
+            origin = currentOrigin.origin,
             categories = when (current) {
                 GalleryTab.PHOTOS -> listOf(FileCategory.IMAGE)
                 GalleryTab.VIDEOS -> listOf(FileCategory.VIDEO)
-                else -> listOf(FileCategory.IMAGE, FileCategory.VIDEO)
+                GalleryTab.AUDIO -> listOf(FileCategory.AUDIO)
+                else -> listOf(FileCategory.IMAGE, FileCategory.VIDEO, FileCategory.AUDIO)
             },
             sortField = field,
             sortDirection = dir
@@ -162,7 +168,7 @@ class GalleryViewModel(
         }
 
     val uiState: StateFlow<GalleryUiState> = combine(
-        tab,
+        filters,
         sort,
         selectionCapabilities,
         settingsRepository.preferences
@@ -172,12 +178,13 @@ class GalleryViewModel(
             albums,
             settingsRepository.preferences.map { it.galleryViewMode }.distinctUntilChanged()
         ) { albumList, mode -> albumList to mode }
-    ) { currentTab, (field, direction), selectionState, sizes, extras ->
+    ) { (currentTab, currentOrigin), (field, direction), selectionState, sizes, extras ->
         val (selected, capabilities) = selectionState
         val (albumList, mode) = extras
         val (gridSize, albumGridSize) = sizes
         GalleryUiState(
             tab = currentTab,
+            origin = currentOrigin,
             albums = albumList,
             albumTitle = route?.title,
             viewMode = mode,
@@ -202,7 +209,7 @@ class GalleryViewModel(
         sortField == FileSortField.DATE_TAKEN || sortField == FileSortField.DATE_ADDED
 
     private fun pagedItems(spec: FileQuerySpec): Flow<PagingData<GalleryListItem>> {
-        val scope = spec.categories.joinToString("+") { it.name }
+        val scope = "${spec.origin}:" + spec.categories.joinToString("+") { it.name }
         if (!spec.isDated()) {
             return fileRepository.pagedFiles(spec).map { data ->
                 data.map<DriveFile, GalleryListItem> { GalleryListItem.Media(it, scope) }
@@ -234,6 +241,11 @@ class GalleryViewModel(
             if (elapsed < MIN_REFRESH_VISIBLE_MS) delay((MIN_REFRESH_VISIBLE_MS - elapsed).milliseconds)
             _refreshing.update { false }
         }
+    }
+
+    fun setOrigin(value: GalleryOrigin) {
+        clearSelection()
+        savedState["mediaOrigin"] = value
     }
 
     fun setTab(value: GalleryTab) {
