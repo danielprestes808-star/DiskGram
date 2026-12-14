@@ -16,6 +16,15 @@ interface StorageChannelDao {
     @Query("SELECT * FROM storage_channels ORDER BY lastOpenedAt DESC")
     suspend fun all(): List<StorageChannelEntity>
 
+    @Query("""SELECT chatId FROM storage_channels
+        UNION SELECT chatId FROM folders WHERE chatId IS NOT NULL AND trashedAt IS NULL
+        UNION SELECT chatId FROM files WHERE chatId IS NOT NULL AND trashedAt IS NULL
+        LIMIT 2""")
+    suspend fun rememberedDrives(): List<Long>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun registerIfMissing(channel: StorageChannelEntity)
+
     @Query("SELECT * FROM storage_channels WHERE chatId = :chatId")
     suspend fun byId(chatId: Long): StorageChannelEntity?
 

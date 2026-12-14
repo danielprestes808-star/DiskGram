@@ -19,6 +19,10 @@ interface TelegramClient {
     /** Scanning every chat is skipped once a name search finds all of [knownChatIds]. */
     suspend fun listStorageChannels(knownChatIds: List<Long> = emptyList()): List<StorageChannel>
 
+    /** Validate a previously used drive against the current signed-in account. */
+    suspend fun recoverDrive(chatId: Long): StorageChannel? =
+        listStorageChannels(listOf(chatId)).singleOrNull { it.chatId == chatId }
+
     suspend fun permitsExplorer(chatId: Long): Boolean =
         conversationChoices().any { it.id == chatId && !it.protectedContent }
     suspend fun conversationChoices(): List<BackupChannel>

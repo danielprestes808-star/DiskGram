@@ -120,19 +120,25 @@ class AppViewModel(
             .onEach { _sessionRevoked.value = true }
             .launchIn(viewModelScope)
         combine(
-            telegramAuthRepository.authState.map { it == TelegramAuthState.Ready },
-            uiState.map { it.onboardingComplete }
-        ) { ready, onboarded -> ready && onboarded }
+            telegramAuthRepository.authState,
+            settingsRepository.preferences,
+            telegramAuthRepository.connectionState
+        ) { auth, prefs, connection ->
+            val ready = auth == TelegramAuthState.Ready && prefs.onboardingComplete
+            val waiting = prefs.storageChatId == null &&
+                connection != com.drdisagree.diskgram.core.telegram.TelegramConnectionState.READY
+            (ready && !waiting) to (prefs.storageChatId != null)
+        }
             .distinctUntilChanged()
-            .onEach { ready ->
-                if (!ready) {
+            .onEach { (ready, hasDrive) ->
+                if (!ready || !hasDrive) {
                     driveReady = false
                     stopFollowing()
                 }
-            }
-            .filter { it }
-            .onEach {
+                if (!ready) return@onEach
                 channelRepository.refreshKnown()
+                // A recovered selection emits a second event. Only that event starts indexing.
+                if (!hasDrive && settingsRepository.preferences.first().storageChatId != null) return@onEach
                 if (channelRepository.activeDriveMissing()) {
                     _driveMissing.tryEmit(Unit)
                     return@onEach

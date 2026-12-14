@@ -230,6 +230,13 @@ class GalleryViewModel(
     private fun timestampFor(file: DriveFile, sortField: FileSortField): Long =
         if (sortField == FileSortField.DATE_ADDED) file.addedAt else file.createdAt
 
+    val driveSelected = settingsRepository.preferences.map { it.storageChatId != null }.distinctUntilChanged()
+    val indexing get() = syncRepository.syncing
+    val indexed get() = syncRepository.indexedSoFar
+    val lockedCount = settingsRepository.preferences.combine(syncRepository.lockedFileCounts) { prefs, counts ->
+        prefs.storageChatId?.let { counts[it] } ?: 0
+    }
+
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
@@ -238,10 +245,13 @@ class GalleryViewModel(
         _refreshing.update { true }
         viewModelScope.launch {
             val startedAt = System.currentTimeMillis()
-            syncRepository.fullResync()
-            val elapsed = System.currentTimeMillis() - startedAt
-            if (elapsed < MIN_REFRESH_VISIBLE_MS) delay((MIN_REFRESH_VISIBLE_MS - elapsed).milliseconds)
-            _refreshing.update { false }
+            try {
+                syncRepository.fullResync().reportFailure()
+                val elapsed = System.currentTimeMillis() - startedAt
+                if (elapsed < MIN_REFRESH_VISIBLE_MS) delay((MIN_REFRESH_VISIBLE_MS - elapsed).milliseconds)
+            } finally {
+                _refreshing.update { false }
+            }
         }
     }
 

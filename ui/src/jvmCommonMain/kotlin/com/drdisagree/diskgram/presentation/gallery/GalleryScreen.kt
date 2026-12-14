@@ -419,6 +419,7 @@ fun GalleryScreen(
     onOpenFile: (String, PreviewSequence) -> Unit,
     onOpenAlbum: (MediaAlbum) -> Unit = {},
     onBack: (() -> Unit)? = null,
+    onOpenDrives: () -> Unit = {},
     viewModel: GalleryViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -428,6 +429,10 @@ fun GalleryScreen(
     }
     val media = viewModel.pagedMedia.collectAsLazyPagingItems()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
+    val driveSelected by viewModel.driveSelected.collectAsStateWithLifecycle(initialValue = true)
+    val indexing by viewModel.indexing.collectAsStateWithLifecycle(initialValue = false)
+    val indexed by viewModel.indexed.collectAsStateWithLifecycle(initialValue = 0)
+    val lockedCount by viewModel.lockedCount.collectAsStateWithLifecycle(initialValue = 0)
     var confirmTrash by remember { mutableStateOf(false) }
     var showSelectionOverflow by remember { mutableStateOf(false) }
     var showMovePicker by remember { mutableStateOf(false) }
@@ -1053,12 +1058,40 @@ fun GalleryScreen(
                             )
                         }
 
-                        media.itemCount == 0 -> EmptyState(
-                            icon = Icons.Outlined.Photo,
-                            title = stringResource(Res.string.gallery_no_media),
-                            description = stringResource(Res.string.gallery_photos_videos_appear_here),
-                            modifier = Modifier.padding(top = contentTop)
-                        )
+                        media.itemCount == 0 -> Column(
+                            Modifier.fillMaxSize().padding(top = contentTop).padding(24.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            val filtered = state.origin != GalleryOrigin.ALL || state.tab != GalleryTab.ALL
+                            when {
+                                !driveSelected -> {
+                                    Text("Nenhuma unidade selecionada", style = MaterialTheme.typography.titleLarge)
+                                    Text("Para ver seus arquivos, abra a mesma unidade usada no celular.")
+                                    androidx.compose.material3.Button(onClick = onOpenDrives) { Text("Escolher unidade") }
+                                }
+                                indexing || refreshing -> {
+                                    androidx.compose.material3.LinearProgressIndicator()
+                                    Text("Sincronizando com o Telegram · $indexed arquivos indexados")
+                                }
+                                lockedCount > 0 -> {
+                                    Text("$lockedCount arquivos bloqueados")
+                                    Text("Restaure a chave de criptografia em Ajustes para acessar esses arquivos.")
+                                }
+                                filtered -> {
+                                    Text("Nenhuma mídia com estes filtros")
+                                    androidx.compose.material3.TextButton(onClick = {
+                                        viewModel.setOrigin(GalleryOrigin.ALL)
+                                        viewModel.setTab(GalleryTab.ALL)
+                                    }) { Text("Mostrar todas as mídias") }
+                                }
+                                else -> {
+                                    Text(stringResource(Res.string.gallery_no_media))
+                                    Text(stringResource(Res.string.gallery_photos_videos_appear_here))
+                                    androidx.compose.material3.TextButton(onClick = onOpenDrives) { Text("Verificar unidade") }
+                                }
+                            }
+                        }
 
                         state.viewMode == ViewMode.LIST -> Box(Modifier.fillMaxSize()) {
                             LazyColumn(

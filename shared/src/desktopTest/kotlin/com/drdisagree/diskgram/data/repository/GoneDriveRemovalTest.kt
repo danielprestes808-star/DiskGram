@@ -11,6 +11,8 @@ import com.drdisagree.diskgram.domain.repository.SyncRepository
 import com.drdisagree.diskgram.testing.unused
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
+import com.drdisagree.diskgram.core.telegram.StorageChannel
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -47,9 +49,55 @@ class GoneDriveRemovalTest {
         assertTrue(channels.byId(2) != null)
     }
 
+    private var recovery: StorageChannel? = null
+
+    @Test
+    fun recoversOnlyTheVerifiedDriveAndIndexesPhoneFiles() = runBlocking {
+        harness.settings.update { it.copy(storageChatId = null,onboardingComplete = true) }
+        harness.folderPaths.resolveOrCreate("Photos",chatId=TEST_CHAT)
+        val repo = repository()
+        repo.refreshKnown()
+        assertNull(harness.activeChannel.id())
+        assertTrue(repo.activeDriveMissing())
+        recovery = StorageChannel(TEST_CHAT + 1,"Other",1)
+        repo.refreshKnown()
+        assertNull(harness.activeChannel.id())
+        recovery = StorageChannel(TEST_CHAT,"Old drive",1)
+        repo.refreshKnown()
+        assertEquals(TEST_CHAT,harness.activeChannel.id())
+        assertEquals(1,channels.all().size)
+        val video = manifest("phone","video.mp4").copy(
+            mimeType = "video/mp4", origin = com.drdisagree.diskgram.domain.model.FileOrigin.PHONE)
+        harness.telegram.documents = listOf(document(40,harness.caption(video)))
+        assertTrue(harness.newSync().syncOnStart() is AppResult.Success)
+        assertEquals(1,channels.fileCount(TEST_CHAT))
+        val spec = com.drdisagree.diskgram.domain.model.FileQuerySpec(
+            chatId = TEST_CHAT, personalMedia = true,
+            origin = com.drdisagree.diskgram.domain.model.FileOrigin.PHONE,
+            categories = listOf(com.drdisagree.diskgram.domain.model.FileCategory.VIDEO))
+        val ids = harness.database.fileDao().idList(com.drdisagree.diskgram.data.local.FileQueryBuilder.buildIds(spec))
+        assertEquals(listOf("phone"),ids)
+        repo.refreshKnown()
+        assertEquals(1,channels.all().size)
+    }
+
+    @Test
+    fun doesNotPickBetweenDifferentPreviousDrives() = runBlocking {
+        harness.settings.update { it.copy(storageChatId = null,onboardingComplete = true) }
+        harness.folderPaths.resolveOrCreate("Photos",chatId=TEST_CHAT)
+        harness.folderPaths.resolveOrCreate("Photos",chatId=TEST_CHAT+1)
+        recovery = StorageChannel(TEST_CHAT,"Old drive",1)
+        repository().refreshKnown()
+        assertNull(harness.activeChannel.id())
+        assertTrue(channels.all().isEmpty())
+    }
+
     private fun repository() = ChannelRepositoryImpl(
         channelDao = channels,
         telegramClient = object : TelegramClient by unused() {
+            override suspend fun recoverDrive(chatId: Long) = recovery
+            override suspend fun ensureStorageChat(knownChatId: Long?) = requireNotNull(knownChatId)
+            override suspend fun fetchChannelPhoto(chatId: Long): String? = null
             override suspend fun deleteStorageChannel(chatId: Long) {
                 throw TelegramException(400, "The chat can't be deleted")
             }
@@ -63,7 +111,9 @@ class GoneDriveRemovalTest {
             harness.database.folderDao(),
             harness.database.exclusionDao()
         ),
-        exclusionRepository = unused<ExclusionRepository>(),
+        exclusionRepository = object : ExclusionRepository by unused() {
+            override suspend fun ensureDefaults(chatId: Long) = Unit
+        },
         photoPreparer = unused<ChannelPhotoPreparer>(),
         storagePaths = unused<AppStoragePaths>(),
         topicImporter = TopicImporter(harness.telegram, harness.database.folderDao())

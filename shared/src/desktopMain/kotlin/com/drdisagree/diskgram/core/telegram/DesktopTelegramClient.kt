@@ -772,7 +772,8 @@ class DesktopTelegramClient(
             }
         }
     } catch (e: TelegramException) {
-        if (e.code == 400) false else null
+        // A cold TDLib cache can return 400 for a chat that is still on the account.
+        null
     }
 
     override suspend fun deleteStorageChannel(chatId: Long) {
@@ -804,6 +805,15 @@ class DesktopTelegramClient(
      * Also adopts an own private channel with the drive title whose description never took, and
      * writes the marker back.
      */
+    override suspend fun recoverDrive(chatId: Long): StorageChannel? {
+        awaitAuthorized()
+        val known = validateCandidates(setOf(chatId), knownDrive = true).singleOrNull()
+        if (known != null) return known
+        // Loading the chat lists also warms up GetChat after a new session.
+        return listStorageChannels(listOf(chatId)).firstOrNull { it.chatId == chatId }
+            ?: validateCandidates(setOf(chatId), knownDrive = true).singleOrNull()
+    }
+
     override suspend fun listStorageChannels(knownChatIds: List<Long>): List<StorageChannel> {
         awaitAuthorized()
 

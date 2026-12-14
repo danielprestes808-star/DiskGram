@@ -118,7 +118,29 @@ class ChannelRepositoryImpl(
         return found
     }
 
+    private suspend fun recoverSelection() {
+        val initial = settingsRepository.preferences.first()
+        if (!initial.onboardingComplete || initial.storageChatId != null) return
+        val previous = channelDao.rememberedDrives().singleOrNull() ?: return
+        val remote = withTimeoutOrNull(DISCOVERY_BUDGET_MS.milliseconds) {
+            telegramClient.recoverDrive(previous)
+        } ?: return
+        if (remote.chatId != previous || telegramClient.ensureStorageChat(previous) != previous) return
+        if (channelDao.rememberedDrives().singleOrNull() != previous) return
+        val prefs = settingsRepository.preferences.first()
+        if (!prefs.onboardingComplete || prefs.storageChatId != null) return
+        val now = System.currentTimeMillis()
+        channelDao.registerIfMissing(StorageChannelEntity(
+            chatId = previous, title = remote.title, remoteFileCount = remote.documentCount,
+            addedAt = now, lastOpenedAt = now
+        ))
+        settingsRepository.update {
+            if (it.onboardingComplete && it.storageChatId == null) it.copy(storageChatId = previous) else it
+        }
+    }
+
     override suspend fun refreshKnown(): AppResult<Unit> = runTelegram {
+        recoverSelection()
         for (channel in channelDao.all()) {
             seedDefaultsOnce(channel.chatId)
             refreshPhoto(channel.chatId)
@@ -127,7 +149,7 @@ class ChannelRepositoryImpl(
     }
 
     override suspend fun activeDriveMissing(): Boolean {
-        val activeId = settingsRepository.preferences.first().storageChatId ?: return false
+        val activeId = settingsRepository.preferences.first().storageChatId ?: return true
         return runCatching { telegramClient.chatExists(activeId) }.getOrNull() == false
     }
 
@@ -196,7 +218,7 @@ class ChannelRepositoryImpl(
         seedDefaultsOnce(chatId)
 
         topicImporter.synchronize(chatId, known.backupFolders.toFolderSet())
-        if (current == chatId) return@runTelegram AppResult.Success(Unit)
+        if (current == chatId && (!index || channelDao.fileCount(chatId) > 0)) return@runTelegram AppResult.Success(Unit)
 
         settingsRepository.update { it.copy(storageChatId = chatId) }
         if (!index) return@runTelegram AppResult.Success(Unit)

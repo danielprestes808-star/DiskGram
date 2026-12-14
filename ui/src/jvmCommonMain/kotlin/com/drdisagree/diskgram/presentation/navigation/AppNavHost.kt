@@ -153,6 +153,7 @@ fun AppNavHost(
             UnderBottomBar {
                 val unfiledAlbumName = stringResource(Res.string.album_not_in_folder)
                 GalleryScreen(
+                    onOpenDrives = { navController.navigateOnce(Route.Channels) },
                     onOpenFile = { id, sequence ->
                         navController.navigateOnce(sequence.routeFor(id))
                     },
@@ -167,6 +168,7 @@ fun AppNavHost(
         composable<Route.GalleryAlbum> {
             UnderBottomBar {
                 GalleryScreen(
+                    onOpenDrives = { navController.navigateOnce(Route.Channels) },
                     onOpenFile = { id, sequence ->
                         navController.navigateOnce(sequence.routeFor(id))
                     },
