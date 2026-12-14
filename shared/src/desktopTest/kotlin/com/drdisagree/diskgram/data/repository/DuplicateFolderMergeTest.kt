@@ -105,6 +105,69 @@ class DuplicateFolderMergeTest {
             assertEquals("remote", files.byId("photo")!!.folderId)
         }
 
+    @Test
+    fun numberedCopiesMergeWithoutReplacingFilesOrRecreatingTopics() = runBlocking {
+        val base = "Galeria _ Camera"
+        folders.upsert(folder("main",base,createdAt=5).copy(topicId=101))
+        folders.upsert(folder("copy","$base (14)",createdAt=1).copy(topicId=102))
+        folders.upsert(folder("more","$base (25)",createdAt=2).copy(topicId=103,isFavorite=true))
+        folders.upsert(folder("other","Other",createdAt=1))
+        folders.upsert(folder("other2","Other (2)",createdAt=2))
+        folders.upsert(folder("unrelated",base,"other",createdAt=3))
+        files.upsert(file("a","main"))
+        files.upsert(file("b","copy").copy(name="a.jpg"))
+        files.upsert(file("c","more"))
+        val merger = harness.folderMerger
+        val preview = merger.preview(TEST_CHAT,null)
+        assertEquals(2,preview.size)
+        val camera = preview.single { it.title == base }
+        assertEquals(2,merger.mergeSelected(TEST_CHAT,null,listOf(camera)))
+        assertEquals(true,folders.byId("main")!!.isFavorite)
+        assertEquals(setOf("a.jpg","a (1).jpg","c.jpg"),files.namesInFolder("main").toSet())
+        assertEquals("other",folders.byId("unrelated")!!.parentId)
+        assertNotNull(folders.byId("other2"))
+        assertEquals("main",harness.folderPaths.resolveOrCreate("$base (25)",chatId=TEST_CHAT))
+        val client = object : com.drdisagree.diskgram.core.telegram.TelegramClient by com.drdisagree.diskgram.testing.unused() {
+            override suspend fun listTopics(chatId: Long, enableForum: Boolean) =
+                listOf(101L,102L,103L).map { com.drdisagree.diskgram.core.telegram.TopicInfo(it,base) }
+        }
+        TopicImporter(client,folders).synchronize(TEST_CHAT,emptySet())
+        assertEquals(1,merger.preview(TEST_CHAT,null).size)
+        assertEquals(3,folders.childrenOf(null,TEST_CHAT).size)
+    }
+
+    @Test
+    fun numberedOnlyAndStaleSelection() = runBlocking {
+        val merger = harness.folderMerger
+        folders.upsert(folder("x","Trips (2)",createdAt=1))
+        folders.upsert(folder("y","trips (10)",createdAt=2))
+        folders.upsert(folder("z","Trips (2025)",createdAt=3))
+        val selection = merger.preview(TEST_CHAT,null)
+        assertEquals("Trips",selection.single().title)
+        folders.rename("x","Private",4)
+        assertEquals(true,runCatching { merger.mergeSelected(TEST_CHAT,null,selection) }.isFailure)
+        assertNotNull(folders.byId("y"))
+        folders.rename("x","Trips (2)",5)
+        assertEquals(1,merger.mergeSelected(TEST_CHAT,null,selection))
+        assertEquals("Trips",folders.byId("x")!!.name)
+        assertNotNull(folders.byId("z"))
+    }
+
+    @Test
+    fun remoteNumberedMergePreservesLocalFiles() = runBlocking {
+        folders.upsert(folder("local","Photos (2)",createdAt=100))
+        files.upsert(file("pending","local"))
+        val aliases = kotlinx.serialization.json.JsonArray(listOf(kotlinx.serialization.json.JsonPrimitive("local")))
+        harness.telegram.publishFolderState(RemoteFolderState(
+            folders=listOf(RemoteFolderEntry(id="main",name="Photos",createdAt=50,modifiedAt=200,
+                extra=mapOf("dgFolders" to aliases))),
+            deleted=listOf(RemoteFolderTombstone("local",System.currentTimeMillis()))
+        ))
+        harness.newSync().fullResync()
+        assertEquals("main",files.byId("pending")!!.folderId)
+        assertNull(folders.byId("local"))
+    }
+
     private fun folder(
         id: String,
         name: String,

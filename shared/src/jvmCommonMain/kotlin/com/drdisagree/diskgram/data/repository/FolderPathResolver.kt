@@ -37,7 +37,7 @@ class FolderPathResolver(
         var parentId: String? = null
         for (segment in path.split('/').filter { it.isNotBlank() }.take(MAX_DEPTH)) {
             val match = folderDao.childrenOf(parentId, owner)
-                .firstOrNull { it.name.equals(segment, ignoreCase = true) }
+                .findSegment(segment)
                 ?: return null
             parentId = match.id
         }
@@ -69,7 +69,7 @@ class FolderPathResolver(
             val segments = path.split('/').filter { it.isNotBlank() }.take(MAX_DEPTH)
             for ((index, segment) in segments.withIndex()) {
                 val existing = folderDao.childrenOf(parentId, owner)
-                    .firstOrNull { it.name.equals(segment, ignoreCase = true) }
+                    .findSegment(segment)
                 parentId = existing?.id ?: run {
                     val now = System.currentTimeMillis()
                     val folder = FolderEntity(
@@ -88,6 +88,9 @@ class FolderPathResolver(
             parentId
         }
     }
+
+    private fun List<FolderEntity>.findSegment(name: String) =
+        firstOrNull { it.name.equals(name, true) } ?: firstOrNull { it.hasAlias("dgNames",name.lowercase()) }
 
     companion object {
         private const val MAX_DEPTH = 64

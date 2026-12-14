@@ -442,6 +442,10 @@ class SyncRepositoryImpl(
                 cache[manifest.folderPath] = id
                 return id
             }
+            folderDao.aliasCandidates(chatId).firstOrNull { it.hasAlias("dgFolders",id) }?.let {
+                cache[manifest.folderPath] = it.id
+                return it.id
+            }
         }
         if (cache.containsKey(manifest.folderPath)) return cache[manifest.folderPath]
         val resolved = if (manifest.trashedAt != null) {
@@ -500,7 +504,10 @@ class SyncRepositoryImpl(
             local != null && choice.keepsLocal { it.folderId } ->
                 local.folderId ?: local.preTrashFolderId
 
-            manifest == null -> existing?.folderId ?: document.forumTopicId?.let { folderDao.folderForTopic(document.chatId, it) }
+            manifest == null -> existing?.folderId ?: document.forumTopicId?.let { topic ->
+                folderDao.folderForTopic(document.chatId, topic)
+                    ?: folderDao.aliasCandidates(document.chatId).firstOrNull { it.hasAlias("dgTopics",topic.toString()) }?.id
+            }
             laterPart -> manifest.folderId?.takeIf {
                 folderPathResolver.exists(it, document.chatId)
             }

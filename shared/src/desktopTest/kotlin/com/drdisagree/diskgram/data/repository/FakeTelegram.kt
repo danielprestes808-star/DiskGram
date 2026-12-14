@@ -34,7 +34,7 @@ internal class FakeTelegram : TelegramClient by unused() {
 
     fun publishFolderState(state: RemoteFolderState, messageId: Long = 1_000_000) {
         val file = File.createTempFile("folders", ".json").also { stateFiles += it }
-        file.writeText(Json.encodeToString(RemoteFolderState.serializer(), state))
+        file.writeText(com.drdisagree.diskgram.data.remote.telegram.FolderStateCodec.encode(state))
         folderStateFile = file
         folderStateDocument = RemoteDocument(
             chatId = TEST_CHAT,

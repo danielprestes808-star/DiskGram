@@ -288,6 +288,7 @@ fun FilesScreen(
     val allSelected by viewModel.allSelected.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
+    var showMerge by remember(state.folderId) { mutableStateOf(false) }
     var showCreateFolder by remember { mutableStateOf(false) }
     var showOriginMenu by remember { mutableStateOf(false) }
     var showMediaSourceMenu by remember { mutableStateOf(false) }
@@ -501,6 +502,7 @@ fun FilesScreen(
     var screenOrigin by remember { mutableStateOf(Offset.Zero) }
     var contextCreatedSelection by remember { mutableStateOf(false) }
     val backgroundActions = listOf(
+        MenuAction(label = "Mesclar pastas", icon = Icons.Filled.CreateNewFolder) { showMerge = true },
         MenuAction(
             label = stringResource(Res.string.files_new_folder),
             icon = Icons.Filled.CreateNewFolder
@@ -902,6 +904,11 @@ fun FilesScreen(
                             }
                         ) {
                             FloatingActionButtonMenuItem(
+                                onClick = { showAddMenu = false; showMerge = true },
+                                icon = { Icon(Icons.Filled.CreateNewFolder, contentDescription = null) },
+                                text = { Text("Mesclar pastas") }
+                            )
+                            FloatingActionButtonMenuItem(
                                 onClick = {
                                     showAddMenu = false
                                     onPickUploads()
@@ -1089,6 +1096,7 @@ fun FilesScreen(
             }
         )
     }
+    if (showMerge) FolderMergeDialog(state.folderId) { showMerge = false }
     if (showCreateFolder) {
         RenameDialog(
             title = stringResource(Res.string.files_new_folder),

@@ -52,7 +52,9 @@ class TopicImporter(
     }
 
     private suspend fun bind(chatId: Long, topicId: Long, name: String, folders: MutableList<FolderEntity>) {
-        if (folders.any { it.topicId == topicId }) return
+        if (folders.any { it.topicId == topicId || it.hasAlias("dgTopics",topicId.toString()) }) return
+        // A merge can commit while Telegram is listing topics.
+        if (folderDao.aliasCandidates(chatId).any { it.hasAlias("dgTopics",topicId.toString()) }) return
         val now = System.currentTimeMillis()
         val roots = folders.filter { it.parentId == null && it.trashedAt == null }
         val match = roots.firstOrNull { it.topicId == null && it.name.equals(name, ignoreCase = true) }

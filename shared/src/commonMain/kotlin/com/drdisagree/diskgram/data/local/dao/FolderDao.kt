@@ -304,6 +304,9 @@ interface FolderDao {
     @Query("SELECT * FROM folders WHERE chatId IS :chatId")
     suspend fun allFolders(chatId: Long?): List<FolderEntity>
 
+    @Query("SELECT * FROM folders WHERE chatId = :chatId AND extra IS NOT NULL AND trashedAt IS NULL")
+    suspend fun aliasCandidates(chatId: Long): List<FolderEntity>
+
     @Query("SELECT * FROM folders")
     suspend fun allFoldersAnyOwner(): List<FolderEntity>
 

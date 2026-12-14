@@ -232,7 +232,9 @@ class FolderStateSynchronizer(
                 SafeLog.d(TAG, "Kept deleted folder ${folder.id}: it changed after the deletion")
                 continue
             }
-            folderDao.delete(folder.id)
+            val survivor = all.firstOrNull { it.id != folder.id && it.hasAlias("dgFolders",folder.id) }
+            if (survivor == null) folderDao.delete(folder.id)
+            else folderMerger.applyRedirect(chatId,folder.id,survivor.id,deletion.deletedAt)
             changed++
         }
         return changed
