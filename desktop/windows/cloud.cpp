@@ -4,6 +4,12 @@
 #define _WIN32_WINNT 0x0A00
 #include <windows.h>
 #include <cfapi.h>
+#include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.Storage.Provider.h>
+#include <winrt/Windows.Security.Cryptography.h>
+#include <sddl.h>
+#include <shlobj.h>
+#include <thumbcache.h>
 #include <winhttp.h>
 #include <filesystem>
 #include <iostream>
@@ -91,6 +97,7 @@ static HRESULT manage(const fs::path& full, const string& action) {
         if (SUCCEEDED(hr)) hr=CfDehydratePlaceholder(h,zero,end,CF_DEHYDRATE_FLAG_NONE,nullptr);
     }
     CfCloseHandle(h);
+    if (SUCCEEDED(hr)) SHChangeNotify(SHCNE_UPDATEITEM,SHCNF_PATHW,full.c_str(),nullptr);
     return hr;
 }
 
@@ -145,6 +152,46 @@ static HRESULT add(const fs::path& root, const string& line, const string& actio
     return FAILED(hr) ? hr : manage(full,action);
 }
 
+static bool shellRegister(const fs::path& root,const string& identity,bool remove) try {
+    using namespace winrt::Windows::Storage;
+    using namespace winrt::Windows::Storage::Provider;
+    using namespace winrt::Windows::Security::Cryptography;
+    winrt::init_apartment();
+    HANDLE token;
+    if (!OpenProcessToken(GetCurrentProcess(),TOKEN_QUERY,&token)) return false;
+    alignas(8) BYTE data[2048];
+    DWORD size=0;
+    auto ok=GetTokenInformation(token,TokenUser,data,sizeof(data),&size);
+    CloseHandle(token);
+    LPWSTR sid=nullptr;
+    if (!ok || !ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(data)->User.Sid,&sid)) return false;
+    wstring id=wstring(L"DiskGram!")+sid+L"!"+wstring(identity.begin(),identity.end());
+    LocalFree(sid);
+    if (remove) {
+        StorageProviderSyncRootManager::Unregister(id);
+        return true;
+    }
+    StorageProviderSyncRootInfo info;
+    info.Id(id);
+    info.Path(StorageFolder::GetFolderFromPathAsync(root.wstring()).get());
+    info.Context(CryptographicBuffer::ConvertStringToBinary(winrt::to_hstring(identity),BinaryStringEncoding::Utf8));
+    info.DisplayNameResource(L"DiskGram · "+root.filename().wstring());
+    wchar_t exe[MAX_PATH]{};
+    GetModuleFileNameW(nullptr,exe,MAX_PATH);
+    auto icon=fs::path(exe).parent_path().parent_path().parent_path().parent_path()/L"DiskGram.exe";
+    wchar_t sys[MAX_PATH]{};
+    GetSystemDirectoryW(sys,MAX_PATH);
+    info.IconResource(fs::exists(icon)?icon.wstring()+L",0":wstring(sys)+L"\\shell32.dll,3");
+    info.Version(L"3.1.0");
+    info.AllowPinning(true);
+    info.HydrationPolicy(StorageProviderHydrationPolicy::Partial);
+    info.PopulationPolicy(StorageProviderPopulationPolicy::AlwaysFull);
+    info.InSyncPolicy(StorageProviderInSyncPolicy::FileLastWriteTime);
+    info.ShowSiblingsAsGroup(false);
+    StorageProviderSyncRootManager::Register(info);
+    return true;
+} catch(const winrt::hresult_error& e) { cerr<<"SHELL_ERROR "<<hex<<e.code().value<<endl; return false; }
+
 static HRESULT registerRoot(const fs::path& root, const string& identity) {
     if (!keyValid(identity) || !root.is_absolute() || (GetFileAttributesW(root.c_str())&FILE_ATTRIBUTE_REPARSE_POINT)) return E_INVALIDARG;
     alignas(8) BYTE data[8192]{};
@@ -152,13 +199,14 @@ static HRESULT registerRoot(const fs::path& root, const string& identity) {
     if (SUCCEEDED(hr)) {
         auto current=reinterpret_cast<CF_SYNC_ROOT_STANDARD_INFO*>(data);
         return current->SyncRootIdentityLength==identity.size() &&
-            !memcmp(current->SyncRootIdentity,identity.data(),identity.size()) ? S_FALSE : E_ACCESSDENIED;
+            !memcmp(current->SyncRootIdentity,identity.data(),identity.size()) ? (shellRegister(root,identity,false), S_FALSE) : E_ACCESSDENIED;
     }
     if (!fs::is_empty(root)) return HRESULT_FROM_WIN32(ERROR_DIR_NOT_EMPTY);
+    if (shellRegister(root,identity,false)) return S_OK;
     CF_SYNC_REGISTRATION reg{};
     reg.StructSize=sizeof(reg);
     reg.ProviderName=L"DiskGram";
-    reg.ProviderVersion=L"3.0";
+    reg.ProviderVersion=L"3.1";
     reg.ProviderId={0x07adc879,0x8783,0x45bc,{0x91,0x2d,0x48,0xa1,0xa8,0x52,0xf0,0x12}};
     reg.SyncRootIdentity=identity.data();
     reg.SyncRootIdentityLength=static_cast<DWORD>(identity.size());
@@ -181,6 +229,17 @@ int wmain(int argc, wchar_t** argv) try {
         if (sync->SyncRootIdentityLength!=id.size() || memcmp(sync->SyncRootIdentity,id.data(),id.size())) return 8;
         auto attrs=GetFileAttributesW(target.c_str());
         if (attrs==INVALID_FILE_ATTRIBUTES || (attrs&FILE_ATTRIBUTE_DIRECTORY)) return 9;
+        if (verb==L"THUMB") {
+            winrt::init_apartment();
+            winrt::com_ptr<IShellItem> item;
+            winrt::com_ptr<IThumbnailCache> cache;
+            winrt::com_ptr<ISharedBitmap> image;
+            if (FAILED(SHCreateItemFromParsingName(target.c_str(),nullptr,IID_PPV_ARGS(item.put()))) ||
+                FAILED(CoCreateInstance(CLSID_LocalThumbnailCache,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(cache.put()))) ||
+                FAILED(cache->GetThumbnail(item.get(),256,WTS_EXTRACT,image.put(),nullptr,nullptr))) return 12;
+            SHChangeNotify(SHCNE_UPDATEITEM,SHCNF_PATHW,target.c_str(),nullptr);
+            return 0;
+        }
         if (verb==L"STATUS") {
             auto status=(attrs&FILE_ATTRIBUTE_PINNED) ? L"Fixado para acesso offline" :
                 (attrs&(FILE_ATTRIBUTE_OFFLINE|FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS)) ? L"Sob demanda" : L"Disponível localmente";
@@ -195,7 +254,7 @@ int wmain(int argc, wchar_t** argv) try {
         return 0;
     }
     if (argc!=2) return 2;
-    fs::path root(argv[1]);
+    fs::path root=fs::path(argv[1]).make_preferred();
     string id,path,line;
     if (!(cin>>id>>port>>path) || !port || path.empty() || path.front()!='/') return 3;
     getline(cin,line);
@@ -217,6 +276,6 @@ int wmain(int argc, wchar_t** argv) try {
         else if (FAILED(add(root,line,action))) ++conflicts;
     }
     CfDisconnectSyncRoot(connection);
-    if (detach && FAILED(CfUnregisterSyncRoot(root.c_str()))) return 6;
+    if (detach && !shellRegister(root,id,true) && FAILED(CfUnregisterSyncRoot(root.c_str()))) return 6;
     return 0;
 } catch (...) { return 5; }

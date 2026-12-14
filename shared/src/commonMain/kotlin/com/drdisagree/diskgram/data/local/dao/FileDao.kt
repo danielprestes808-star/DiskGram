@@ -80,6 +80,10 @@ interface FileDao {
     @Query("SELECT * FROM files WHERE pendingPublish = 1 LIMIT :limit")
     suspend fun pendingPublish(limit: Int): List<FileEntity>
 
+    @Query("""UPDATE files SET sizeBytes = :size, modifiedAt = :modified, contentHash = NULL
+        WHERE id = :id AND localPath = :path AND chatId = :drive AND messageId IS NULL AND trashedAt IS NULL""")
+    suspend fun finalizeDocument(id: String, path: String, drive: Long, size: Long, modified: Long): Int
+
     @Query("SELECT * FROM files WHERE id = :id")
     suspend fun byId(id: String): FileEntity?
 

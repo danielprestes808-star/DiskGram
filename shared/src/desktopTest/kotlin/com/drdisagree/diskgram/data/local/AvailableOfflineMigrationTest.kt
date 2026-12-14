@@ -57,6 +57,28 @@ class AvailableOfflineMigrationTest {
             }
         }
 
+    @Test
+    fun documentWritesAreScopedToTheOriginalLocalFile() = runBlocking {
+        val db = File.createTempFile("diskgram-provider", ".db")
+        db.delete()
+        createLegacyDatabase(db, 13, file("test",null,false,false))
+        val database = openMigrated(db)
+        try {
+            val dao = database.fileDao()
+            val row = requireNotNull(dao.byId("test")).copy(localPath = "owned")
+            dao.upsert(row)
+            assertEquals(0, dao.finalizeDocument("test","owned",7,25,50))
+            dao.upsert(row.copy(messageId = null))
+            assertEquals(0, dao.finalizeDocument("test","other",7,25,50))
+            assertEquals(0, dao.finalizeDocument("test","owned",8,25,50))
+            assertEquals(1, dao.finalizeDocument("test","owned",7,25,50))
+            assertEquals(25L, dao.byId("test")!!.sizeBytes)
+        } finally {
+            database.close()
+            db.delete()
+        }
+    }
+
     private fun folder(id: String, parentId: String?, pinned: Boolean) =
         """INSERT INTO folders (id, chatId, parentId, name, isHidden, isArchived, isFavorite,
                isPinned, trashedAt, preTrashParentId, pendingPublish, createdAt, modifiedAt,

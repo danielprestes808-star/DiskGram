@@ -102,6 +102,11 @@ class ExplorerWebDavTest {
                         assertEquals(0, folder.publish(snapshot))
                         assertEquals(sample.readText(), movie.readText())
                         val scope = digest("test" + root.canonicalPath.lowercase())
+                        val picture = File(root,"preview.png")
+                        try {
+                            javax.imageio.ImageIO.write(java.awt.image.BufferedImage(256,256,1),"png",picture)
+                            assertEquals(0, ProcessBuilder(path,"THUMB",scope,picture.path).start().waitFor())
+                        } finally { picture.delete() }
                         assertEquals(0, ProcessBuilder(path,"PIN",scope,movie.path).start().waitFor())
                         assertEquals(8, ProcessBuilder(path,"FREE","0".repeat(64),movie.path).start().waitFor())
                         assertEquals(0, folder.publish(snapshot, "PIN"))

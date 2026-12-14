@@ -25,7 +25,7 @@ A tarefa Gradle `:desktop:prepareCloud` usa Visual Studio Build Tools com C++ x6
 
 Em Unidade, use Outro perfil deste PC para abrir uma janela separada. Entre na segunda conta e configure outra letra. Guarde o nome do perfil para reabri-lo. Cada janela mantém o próprio banco de dados, cache de sessão e configuração de montagem.
 
-Em Pasta nativa, ative o atalho no Acesso rápido e o menu de contexto conforme necessário. No Windows 11 os comandos podem ficar em Mostrar mais opções. O atalho pode permanecer após desmontar. O comando de disponibilidade mostra o estado de um arquivo. O Windows controla ícones e miniaturas no Explorador.
+Em Pasta nativa, ative o atalho no Acesso rápido e o menu de contexto conforme necessário. No Windows 11 os comandos podem ficar em Mostrar mais opções. O atalho pode permanecer após desmontar. O comando de disponibilidade mostra o estado de um arquivo. A pasta NTFS é registrada como raiz de sincronização do Windows. Os estados de disponibilidade aparecem conforme a configuração de exibição do Explorador. O comando Gerar miniatura solicita uma prévia ao cache do sistema e pode baixar conteúdo. A prévia depende do formato e dos codecs instalados. Se o Windows recusar o registro visual, o aplicativo ainda tenta disponibilizar arquivos sob demanda pelo Cloud Files.
 
 Em Revisar, compare os caminhos e selecione a versão a manter. O histórico registra as substituições feitas pelos vínculos a partir desta versão. Restaurar gera uma cópia com nome novo na pasta local. A busca de duplicados lê arquivos locais de mesmo tamanho e compara SHA-256. Não há remoção automática.
 

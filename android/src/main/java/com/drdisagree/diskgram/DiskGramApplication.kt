@@ -23,6 +23,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.android.ext.koin.androidContext
@@ -71,6 +73,14 @@ class DiskGramApplication : Application(), SingletonImageLoader.Factory {
         }
         val channelBackups: com.drdisagree.diskgram.data.repository.ChannelBackups by inject()
         channelBackups.start(applicationScope, poll = false)
+        val lock: com.drdisagree.diskgram.core.security.AppLockManager by inject()
+        applicationScope.launch {
+            combine(settingsRepository.preferences,lock.locked) { prefs,locked ->
+                Triple(prefs.storageChatId,prefs.onboardingComplete,locked || (prefs.appLockEnabled && !lock.hasStarted))
+            }.distinctUntilChanged().collect {
+                contentResolver.notifyChange(android.provider.DocumentsContract.buildRootsUri("$packageName.documents"),null)
+            }
+        }
         applicationScope.launch {
             channelBackups.hasSelections.collect { com.drdisagree.diskgram.core.transfer.ChannelBackupWorker.schedule(this@DiskGramApplication, it) }
         }

@@ -15,7 +15,8 @@ class AppLockManager(
     val locked: StateFlow<Boolean> = _locked.asStateFlow()
 
     private var backgroundedAt: Long? = null
-    private var initialized = false
+    @Volatile private var initialized = false
+    val hasStarted: Boolean get() = initialized
 
     suspend fun onAppStarted() {
         val prefs = settingsRepository.preferences.first()

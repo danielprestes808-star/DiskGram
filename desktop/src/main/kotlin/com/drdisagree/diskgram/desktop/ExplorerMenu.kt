@@ -9,7 +9,7 @@ internal class ExplorerMenu(root: File, private val tool: File, profile: String)
     private val id = digest(profile + folder.lowercase())
     private val hk = WinReg.HKEY_CURRENT_USER
     private fun key(verb: String) = "Software\\Classes\\*\\shell\\DiskGram-$id-$verb"
-    private val labels = mapOf("PIN" to "Manter offline", "FREE" to "Liberar espaço", "STATUS" to "Ver disponibilidade")
+    private val labels = mapOf("PIN" to "Manter offline", "FREE" to "Liberar espaço", "STATUS" to "Ver disponibilidade", "THUMB" to "Gerar miniatura")
     fun install(continuous: Boolean) {
         require(tool.isFile)
         close()
