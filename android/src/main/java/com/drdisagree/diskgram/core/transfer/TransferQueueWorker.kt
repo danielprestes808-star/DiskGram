@@ -62,6 +62,7 @@ class TransferQueueWorker(
                 }
             ).also { progress.cancel() }
         }
+        runCatching { com.drdisagree.diskgram.DiskGramWidget.render(applicationContext) }
         return when (result) {
             TransferDrainResult.COMPLETED -> Result.success()
             TransferDrainResult.INTERRUPTED -> Result.retry()
@@ -128,6 +129,10 @@ class TransferQueueWorker(
         val totalBytes = seen.sumOf { it.sizeBytes }
         val doneBytes = finished.sumOf { it.sizeBytes } +
                 running.sumOf { it.transferredBytes.coerceAtMost(it.sizeBytes) }
+        runCatching {
+            com.drdisagree.diskgram.DiskGramWidget.render(applicationContext,
+                "Transferências · $position/$total · ${android.text.format.Formatter.formatFileSize(applicationContext, doneBytes)}")
+        }
         val percent = if (totalBytes > 0) (doneBytes * 100 / totalBytes).toInt() else 0
 
         return baseNotification()

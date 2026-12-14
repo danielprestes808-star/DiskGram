@@ -8,6 +8,9 @@ internal data class ExplorerSettings(
     val filter: ExplorerFilter = ExplorerFilter(),
     val readOnly: Boolean = false,
     val mediaLetter: String = "",
+    val continuous: Boolean = false,
+    val shellMenu: Boolean = false,
+    val shortcut: Boolean = false,
     val nativeFolder: Boolean = false,
     val root: String = "",
     val cacheGB: Int = 0,
@@ -39,6 +42,9 @@ internal data class ExplorerSettings(
         p.putInt("minMinutes", filter.minMinutes)
         p.putBoolean("readOnly", readOnly)
         p.put("mediaLetter", mediaLetter)
+        p.putBoolean("continuous", continuous)
+        p.putBoolean("shellMenu",shellMenu)
+        p.putBoolean("shortcut", shortcut)
         p.putBoolean("nativeFolder", nativeFolder)
         p.put("root", root)
         p.putInt("cacheGB", cacheGB)
@@ -65,6 +71,8 @@ internal data class ExplorerSettings(
                 p.get("types","").split(',').filter { it.isNotEmpty() }.toSet(),
                 p.getInt("days",0), p.getInt("minMB",0), p.getInt("minHeight",0), p.getInt("minMinutes",0)),
             readOnly = p.getBoolean("readOnly",false), mediaLetter = p.get("mediaLetter",""),
+            shellMenu = p.getBoolean("shellMenu",false),
+            continuous = p.getBoolean("continuous",false), shortcut = p.getBoolean("shortcut",false),
             nativeFolder = p.getBoolean("nativeFolder",false),
             root = p.get("root", File(System.getProperty("user.home"),"DiskGram/$profile").absolutePath),
             cacheGB = p.getInt("cacheGB",0), cacheDays = p.getInt("cacheDays",7),

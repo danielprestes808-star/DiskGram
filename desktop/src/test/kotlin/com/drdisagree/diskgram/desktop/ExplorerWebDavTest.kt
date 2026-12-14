@@ -101,6 +101,9 @@ class ExplorerWebDavTest {
                     try {
                         assertEquals(0, folder.publish(snapshot))
                         assertEquals(sample.readText(), movie.readText())
+                        val scope = digest("test" + root.canonicalPath.lowercase())
+                        assertEquals(0, ProcessBuilder(path,"PIN",scope,movie.path).start().waitFor())
+                        assertEquals(8, ProcessBuilder(path,"FREE","0".repeat(64),movie.path).start().waitFor())
                         assertEquals(0, folder.publish(snapshot, "PIN"))
                         assertEquals(0, folder.publish(snapshot, "FREE"))
                         assertEquals(sample.readText(), movie.readText())

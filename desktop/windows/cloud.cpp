@@ -76,6 +76,14 @@ static HRESULT manage(const fs::path& full, const string& action) {
     LARGE_INTEGER zero{}, end{};
     end.QuadPart=CF_EOF;
     if (action=="PIN") {
+        ULARGE_INTEGER freeBytes{};
+        WIN32_FILE_ATTRIBUTE_DATA attrs{};
+        if (!GetDiskFreeSpaceExW(full.parent_path().c_str(),&freeBytes,nullptr,nullptr) ||
+            !GetFileAttributesExW(full.c_str(),GetFileExInfoStandard,&attrs) ||
+            freeBytes.QuadPart < ((ULONGLONG(attrs.nFileSizeHigh)<<32)|attrs.nFileSizeLow) + 536870912ULL) {
+            CfCloseHandle(h);
+            return HRESULT_FROM_WIN32(ERROR_DISK_FULL);
+        }
         hr=CfSetPinState(h,CF_PIN_STATE_PINNED,CF_SET_PIN_FLAG_NONE,nullptr);
         if (SUCCEEDED(hr)) hr=CfHydratePlaceholder(h,zero,end,CF_HYDRATE_FLAG_NONE,nullptr);
     } else {
@@ -115,7 +123,11 @@ static HRESULT add(const fs::path& root, const string& line, const string& actio
         CloseHandle(h);
         auto info=reinterpret_cast<CF_PLACEHOLDER_BASIC_INFO*>(data);
         if (SUCCEEDED(hr) && info->FileIdentityLength==key.size() &&
-            !memcmp(info->FileIdentity,key.data(),key.size())) return manage(full,action);
+            !memcmp(info->FileIdentity,key.data(),key.size())) {
+            if (action=="PIN" && info->PinState==CF_PIN_STATE_PINNED &&
+                !(GetFileAttributesW(full.c_str()) & (FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS))) return S_OK;
+            return manage(full,action);
+        }
         // Never overwrite user edits or a conflicting file.
         return HRESULT_FROM_WIN32(ERROR_FILE_EXISTS);
     }
@@ -146,7 +158,7 @@ static HRESULT registerRoot(const fs::path& root, const string& identity) {
     CF_SYNC_REGISTRATION reg{};
     reg.StructSize=sizeof(reg);
     reg.ProviderName=L"DiskGram";
-    reg.ProviderVersion=L"2.6";
+    reg.ProviderVersion=L"3.0";
     reg.ProviderId={0x07adc879,0x8783,0x45bc,{0x91,0x2d,0x48,0xa1,0xa8,0x52,0xf0,0x12}};
     reg.SyncRootIdentity=identity.data();
     reg.SyncRootIdentityLength=static_cast<DWORD>(identity.size());
@@ -158,6 +170,30 @@ static HRESULT registerRoot(const fs::path& root, const string& identity) {
     return CfRegisterSyncRoot(root.c_str(),&reg,&policies,CF_REGISTER_FLAG_NONE);
 }
 int wmain(int argc, wchar_t** argv) try {
+    if (argc==4) {
+        const wstring verb=argv[1], expected=argv[2];
+        const fs::path target(argv[3]);
+        alignas(8) BYTE data[8192]{};
+        if (!target.is_absolute() || expected.size()!=64 ||
+            FAILED(CfGetSyncRootInfoByPath(target.c_str(),CF_SYNC_ROOT_INFO_STANDARD,data,sizeof(data),nullptr))) return 7;
+        auto sync=reinterpret_cast<CF_SYNC_ROOT_STANDARD_INFO*>(data);
+        string id(expected.begin(),expected.end());
+        if (sync->SyncRootIdentityLength!=id.size() || memcmp(sync->SyncRootIdentity,id.data(),id.size())) return 8;
+        auto attrs=GetFileAttributesW(target.c_str());
+        if (attrs==INVALID_FILE_ATTRIBUTES || (attrs&FILE_ATTRIBUTE_DIRECTORY)) return 9;
+        if (verb==L"STATUS") {
+            auto status=(attrs&FILE_ATTRIBUTE_PINNED) ? L"Fixado para acesso offline" :
+                (attrs&(FILE_ATTRIBUTE_OFFLINE|FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS)) ? L"Sob demanda" : L"Disponível localmente";
+            MessageBoxW(nullptr,status,L"DiskGram",MB_OK|MB_ICONINFORMATION);
+            return 0;
+        }
+        if (verb!=L"PIN" && verb!=L"FREE") return 10;
+        if (FAILED(manage(target,verb==L"PIN"?"PIN":"FREE"))) {
+            MessageBoxW(nullptr,L"Não foi possível atualizar o arquivo. Verifique a conexão e o espaço livre.",L"DiskGram",MB_OK|MB_ICONWARNING);
+            return 11;
+        }
+        return 0;
+    }
     if (argc!=2) return 2;
     fs::path root(argv[1]);
     string id,path,line;

@@ -16,7 +16,43 @@ internal data class FolderLink(val local: String, val remote: String, val mode: 
 internal data class LinkResult(val sent: Int, val received: Int, val conflicts: Int)
 
 /** Only propagate changes from a known baseline. A missing file is never a delete request. */
+internal data class LinkIssue(val local: Path, val remote: Path, val localHash: String, val remoteHash: String)
+internal data class LinkArchive(val path: Path, val original: Path)
 internal class FolderReplicator(private val journal: File) {
+    val conflictsFound = mutableListOf<LinkIssue>()
+    val history = mutableListOf<LinkArchive>()
+    private fun track(a: Path, b: Path) { conflictsFound += LinkIssue(a,b,hash(a),hash(b)) }
+    private fun archive(file: Path): Path {
+        val id = UUID.randomUUID().toString()
+        val target = file.resolveSibling(".dg-previous-" + id)
+        val index = File(journal.parentFile, journal.name + ".history")
+        index.mkdirs()
+        File(index, id).writeText(file.toString())
+        Files.move(file, target)
+        history += LinkArchive(target, file)
+        return target
+    }
+
+    fun resolve(issue: LinkIssue, useLocal: Boolean) {
+        check(hash(issue.local) == issue.localHash && hash(issue.remote) == issue.remoteHash)
+        val from = if (useLocal) issue.local else issue.remote
+        val to = if (useLocal) issue.remote else issue.local
+        val temp = to.resolveSibling(".dg-" + UUID.randomUUID())
+        try {
+            Files.copy(from, temp)
+            check(hash(temp) == (if (useLocal) issue.localHash else issue.remoteHash))
+            check(hash(to) == (if (useLocal) issue.remoteHash else issue.localHash))
+            val old = archive(to)
+            try { Files.move(temp, to) } catch (e: Exception) {
+                if (!Files.exists(to)) Files.move(old, to)
+                throw e
+            }
+        } finally { Files.deleteIfExists(temp) }
+    }
+
+    fun duplicates(root: Path) = entries(root).values.groupBy { Files.size(it) }.values
+        .filter { it.size > 1 }.flatMap { group -> group.groupBy { hash(it) }.values.filter { it.size > 1 } }
+
     private fun entries(root: Path): Map<String, Path> {
         check(Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS))
         val result = mutableMapOf<String, Path>()
@@ -48,6 +84,15 @@ internal class FolderReplicator(private val journal: File) {
 
     suspend fun sync(local: Path, remote: Path, mode: LinkMode, permitted: suspend () -> Boolean): LinkResult {
         check(!local.startsWith(remote) && !remote.startsWith(local))
+        history.clear()
+        conflictsFound.clear()
+        File(journal.parentFile, journal.name + ".history").listFiles()?.forEach { record ->
+            if (!record.name.matches(Regex("[a-f0-9-]{36}"))) return@forEach
+            val original = Path.of(record.readText()).normalize()
+            val old = original.resolveSibling(".dg-previous-" + record.name)
+            if ((old.startsWith(local) || old.startsWith(remote)) && Files.isRegularFile(old, LinkOption.NOFOLLOW_LINKS))
+                history += LinkArchive(old, original)
+        }
         val previous = Properties()
         if (journal.exists()) journal.inputStream().use(previous::load)
         val left = entries(local)
@@ -70,10 +115,10 @@ internal class FolderReplicator(private val journal: File) {
                 a == null -> if (mode == LinkMode.BACKUP) continue else false
                 b == null -> if (mode == LinkMode.MIRROR) continue else true
                 hash(a) == hash(b) -> { previous.setProperty(key, signature); continue }
-                baseline == null -> { conflicts++; continue }
+                baseline == null -> { track(a,b); conflicts++; continue }
                 baseline[1] == remoteStamp && mode != LinkMode.MIRROR -> true
                 baseline[0] == localStamp && mode != LinkMode.BACKUP -> false
-                else -> { conflicts++; continue }
+                else -> { track(a,b); conflicts++; continue }
             }
             val source = requireNotNull(if (upload) a else b)
             val root = if (upload) remote else local
@@ -93,8 +138,7 @@ internal class FolderReplicator(private val journal: File) {
                     stamp(dest.takeIf { Files.exists(it) }) != expected) { conflicts++; continue }
                 if (expected != "-") {
                     // Keep prior versions outside the replicated set, even if the last move fails.
-                    val archive = dest.resolveSibling(".dg-previous-" + UUID.randomUUID())
-                    Files.move(dest, archive)
+                    val archive = archive(dest)
                     try { Files.move(temp, dest) }
                     catch (e: Exception) {
                         if (!Files.exists(dest)) Files.move(archive, dest)

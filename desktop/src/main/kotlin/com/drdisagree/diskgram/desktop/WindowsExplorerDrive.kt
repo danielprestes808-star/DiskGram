@@ -25,7 +25,9 @@ internal class WindowsExplorerDrive(
     val backups: ChannelBackups,
     private val serverFactory: (ExplorerConversations, suspend () -> Boolean) -> ExplorerWebDav
 ) {
-    private val prefs = Preferences.userRoot().node("DiskGram/explorer")
+    private val profileSuffix = System.getProperty("diskgram.profile")?.let { "/profiles/account-$it" } ?: ""
+    private val prefs = Preferences.userRoot().node("DiskGram/explorer$profileSuffix")
+    private var menu: ExplorerMenu? = null
     private val mutex = Mutex()
     private val refreshMutex = Mutex()
     val state = MutableStateFlow(MountState())
@@ -38,7 +40,56 @@ internal class WindowsExplorerDrive(
     private var lastRefresh = 0L
     private val resources get() = File(System.getProperty("compose.application.resources.dir", ""))
     private val data get() = File(System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home"), "DiskGram/Explorer")
-    private fun profile(binding: Pair<Long, Long>) = digest("${binding.first}/${binding.second}").take(14)
+    private fun profile(binding: Pair<Long, Long>) = digest("${binding.first}/${binding.second}$profileSuffix").take(14)
+    data class Review(val engine: FolderReplicator, val mode: LinkMode, val local: java.nio.file.Path)
+    val reviews = MutableStateFlow<List<Review>>(emptyList())
+    val duplicates = MutableStateFlow<List<String>>(emptyList())
+    suspend fun review(item: Review, issue: LinkIssue? = null, useLocal: Boolean = false, version: LinkArchive? = null) = withContext(Dispatchers.IO) {
+        if (!refreshMutex.tryLock()) return@withContext
+        try {
+            val srv = server ?: return@withContext
+            if (item !in reviews.value || current() != identity || srv.paused) return@withContext
+            state.update { it.copy(activity = "Verificando arquivos…") }
+            val message = when {
+                issue != null -> {
+                    require(issue in item.engine.conflictsFound)
+                    require(if (useLocal) item.mode != LinkMode.MIRROR else item.mode != LinkMode.BACKUP)
+                    item.engine.resolve(issue,useLocal)
+                    "Conflito resolvido. Atualize para verificar."
+                }
+                version != null -> {
+                    require(version in item.engine.history)
+                    val target = item.local.resolve("Restaurado-" + java.util.UUID.randomUUID().toString().take(8) + "-" + version.original.fileName)
+                    java.nio.file.Files.copy(version.path,target)
+                    "Cópia restaurada em $target"
+                }
+                else -> {
+                    val groups = item.engine.duplicates(item.local)
+                    if (server === srv) duplicates.value = groups.map { it.joinToString("\n") }
+                    "${groups.size} grupos de duplicados"
+                }
+            }
+            if (server === srv) state.update { it.copy(activity = message) }
+        } catch (e: Exception) { state.update { it.copy(activity = "Atualize e tente novamente. " + e.message) } }
+        finally { refreshMutex.unlock() }
+    }
+    val connectSession = MutableStateFlow<ExplorerConnect?>(null)
+    suspend fun share(directory: File, lan: Boolean, receive: Boolean) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            connectSession.value?.close()
+            connectSession.value = null
+            val binding = identity ?: return@withLock
+            val srv = server ?: return@withLock
+            try {
+                check(current() == binding && !srv.paused)
+                connectSession.value = ExplorerConnect(directory, lan, receive) {
+                    server === srv && !srv.paused && current() == binding
+                }
+            } catch (e: Exception) { state.update { it.copy(message = e.message ?: "Falha no Connect") } }
+        }
+    }
+    fun stopSharing() { connectSession.getAndUpdate { null }?.close() }
+
     val library = MutableStateFlow<ExplorerConversations?>(null)
     private suspend fun current(): Pair<Long, Long>? {
         if (lock.locked.value || client.authState.value != TelegramAuthState.Ready) return null
@@ -55,6 +106,7 @@ internal class WindowsExplorerDrive(
         scope.launch {
             while (isActive) {
                 delay(30_000)
+                if (connectSession.value?.expired == true) stopSharing()
                 reconcile()
                 if (state.value.mounted && !state.value.paused && System.nanoTime() - lastRefresh > 120_000_000_000L)
                     refresh("LIST")
@@ -185,6 +237,15 @@ internal class WindowsExplorerDrive(
                 try { cloud = CloudFolder(File(cfg.root), File(resources, "cloud/DiskGramCloud.exe"), srv, profile(binding)) }
                 catch (e: Exception) { warnings += e.message.orEmpty() }
             }
+            if (cloud != null && cfg.shellMenu) runCatching {
+                menu = ExplorerMenu(File(cfg.root), File(resources,"cloud/DiskGramCloud.exe"), profile(binding))
+                menu!!.install(cfg.continuous)
+            }.onFailure { warnings += "Falha ao ativar menu do Explorador." }
+            if (cloud != null && cfg.shortcut) runCatching {
+                val cmd = "(New-Object -ComObject Shell.Application).Namespace(\$env:DG_ROOT).Self.InvokeVerb('pintohome')"
+                ProcessBuilder("powershell.exe","-NoProfile","-NonInteractive","-WindowStyle","Hidden","-Command",cmd)
+                    .apply { environment()["DG_ROOT"] = cfg.root }.start()
+            }.onFailure { warnings += "Não foi possível fixar a pasta." }
             state.update { it.copy(mounted = true, native = cloud != null, secondary = mediaProcess != null,
                 backend = if (mountProcess != null) "WinFsp" else "WebClient", message = warnings.joinToString("\n")) }
         } catch (e: Exception) {
@@ -212,16 +273,19 @@ internal class WindowsExplorerDrive(
             if (folder != null) {
                 val entries = srv.snapshot(true)
                 check(server === srv && current() == binding)
-                if (action == "PIN") {
-                    val bytes = entries.sumOf { it.size }
-                    check(folder.directory.usableSpace > bytes + 512L * 1048576) {
-                        "Espaço insuficiente para ${bytes / 1048576} MB e reserva de 512 MB."
-                    }
+                val mode = if (action == "LIST" && cfg.continuous) "PIN" else action
+                var skipped = 0
+                var processed = 0
+                for (batch in entries.chunked(if (mode == "PIN") 1 else 256)) {
+                    if (server !== srv || srv.paused || lock.locked.value) return@withContext
+                    if (mode == "PIN") state.update { it.copy(activity = "Offline · $processed/${entries.size} · ${batch.first().path}") }
+                    skipped += folder.publish(batch, mode)
+                    processed += batch.size
                 }
-                val skipped = folder.publish(entries, action)
                 notices += "${entries.size - skipped} arquivos · $skipped conflitos ou erros"
             }
             if (action == "LIST" && cfg.inWindow(java.time.LocalTime.now().hour)) {
+                val reports = mutableListOf<Review>()
                 for (link in cfg.links) {
                     if (server !== srv || srv.paused || current() != binding) return@withContext
                     val local = File(link.local).canonicalFile
@@ -243,8 +307,10 @@ internal class WindowsExplorerDrive(
                     val result = sync.sync(local.toPath(), root.toPath(), link.mode) {
                         server === srv && !srv.paused && current() == binding
                     }
+                    reports += Review(sync,link.mode,local.toPath())
                     notices += "${link.remote} · ↑ ${result.sent} ↓ ${result.received} · ${result.conflicts} conflitos"
                 }
+                if (server === srv) reviews.value = reports
             }
             if (server === srv) state.update { it.copy(activity = notices.joinToString("\n")) }
         } catch (e: CancellationException) { throw e }
@@ -255,7 +321,12 @@ internal class WindowsExplorerDrive(
     private fun disconnect() {
         val srv = server ?: return
         server = null
+        reviews.value = emptyList()
+        duplicates.value = emptyList()
+        stopSharing()
         try {
+            runCatching { menu?.close() }
+            menu = null
             runCatching { cloud?.close() }
             cloud = null
             val drive = state.value.letter + ":"

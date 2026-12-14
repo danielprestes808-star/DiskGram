@@ -31,6 +31,8 @@ import org.koin.core.component.inject
 
 class DiskGramDocumentsProvider : DocumentsProvider(), KoinComponent {
 
+    private val appLock: com.drdisagree.diskgram.core.security.AppLockManager by inject()
+    private val settings: com.drdisagree.diskgram.domain.repository.SettingsRepository by inject()
     private val channelRepository: ChannelRepository by inject()
     private val fileRepository: FileRepository by inject()
     private val transferRepository: TransferRepository by inject()
@@ -55,7 +57,8 @@ class DiskGramDocumentsProvider : DocumentsProvider(), KoinComponent {
                             ?: context?.getString(R.string.documents_connect_prompt)
                             ?: CONNECT_PROMPT
                         ),
-                DocumentsContract.Root.COLUMN_FLAGS to DocumentsContract.Root.FLAG_SUPPORTS_CREATE,
+                DocumentsContract.Root.COLUMN_FLAGS to (DocumentsContract.Root.FLAG_SUPPORTS_CREATE or
+                    DocumentsContract.Root.FLAG_SUPPORTS_SEARCH or DocumentsContract.Root.FLAG_SUPPORTS_RECENTS),
                 DocumentsContract.Root.COLUMN_ICON to R.mipmap.ic_launcher,
                 DocumentsContract.Root.COLUMN_MIME_TYPES to "*/*"
             )
@@ -90,6 +93,25 @@ class DiskGramDocumentsProvider : DocumentsProvider(), KoinComponent {
             else -> throw FileNotFoundException("Unknown DiskGram document")
         }
         return cursor
+    }
+
+    override fun queryRecentDocuments(rootId: String, projection: Array<out String>?): Cursor =
+        matching(rootId, projection, null)
+
+    override fun querySearchDocuments(rootId: String, query: String, projection: Array<out String>?): Cursor =
+        matching(rootId, projection, query)
+
+    private fun matching(rootId: String, projection: Array<out String>?, query: String?): Cursor {
+        val result = MatrixCursor(projection ?: DOCUMENT_PROJECTION)
+        if (rootId != ROOT_ID || appLock.locked.value) return result
+        if (query == null && runBlocking(Dispatchers.IO) { settings.preferences.first().appLockEnabled }) return result
+        val items = runBlocking(Dispatchers.IO) {
+            fileRepository.observeFiles(FileQuerySpec(nameQuery = query)).first()
+        }
+        items.asSequence().filter { !it.isHidden && !it.isArchived && !it.isTrashed }
+            .sortedByDescending { it.modifiedAt }.take(if (query == null) 32 else 100)
+            .forEach { result.addFile(it) }
+        return result
     }
 
     override fun queryChildDocuments(

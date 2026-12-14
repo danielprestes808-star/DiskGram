@@ -484,6 +484,14 @@ fun MediaPlayer(
                 modifier = Modifier.matchParentSize()
             )
         }
+        if (player != null && controlsVisible && !locked && !inPipMode && !tv && isActivePage) {
+            androidx.compose.material3.TextButton(onClick = {
+                runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_CAST_SETTINGS)) }.onFailure {
+                    android.widget.Toast.makeText(context,"Transmissão indisponível neste aparelho",android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }, modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd)
+                .padding(top = 64.dp, end = 16.dp)) { Text("Transmitir tela") }
+        }
         if (player != null) {
             PlayerControls(
                 player = player,

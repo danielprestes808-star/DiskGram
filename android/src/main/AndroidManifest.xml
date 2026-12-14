@@ -308,5 +308,9 @@
             android:name=".core.update.UpdateSkipReceiver"
             android:exported="false" />
 
+        <receiver android:name=".DiskGramWidget" android:exported="false" android:label="DiskGram">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/diskgram_widget" />
+        </receiver>
     </application>
 </manifest>

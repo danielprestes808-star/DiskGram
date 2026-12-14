@@ -85,6 +85,10 @@ import org.koin.core.context.startKoin
 import org.koin.java.KoinJavaComponent.getKoin
 
 fun main(args: Array<String>) {
+    args.firstOrNull { it.startsWith("--dg-profile=") }?.substringAfter('=')?.let {
+        require(it.matches(Regex("[a-z0-9_-]{1,24}")))
+        System.setProperty("diskgram.profile",it)
+    }
     SafeLog.verbose = true
     startKoin {
         modules(desktopModule)
@@ -232,7 +236,7 @@ fun main(args: Array<String>) {
                 }
             },
             visible = windowVisible,
-            title = stringResource(SharedRes.string.app_name),
+            title = stringResource(SharedRes.string.app_name) + (System.getProperty("diskgram.profile")?.let { " · $it" } ?: ""),
             icon = appIcon,
             state = windowState
         ) {

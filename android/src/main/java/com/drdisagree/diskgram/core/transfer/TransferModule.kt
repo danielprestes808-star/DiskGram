@@ -23,6 +23,7 @@ val transferModule = module {
     workerOf(::MediaSweepWorker)
     workerOf(::MediaWatchWorker)
     workerOf(::ScheduledBackupWorker)
+    workerOf(::OfflineRefreshWorker)
     workerOf(::ChannelBackupWorker)
     workerOf(::TransferQueueWorker)
     workerOf(::TrashCleanupWorker)

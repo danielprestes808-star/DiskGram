@@ -1,0 +1,4 @@
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/diskgram_status" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:text="@string/app_name" android:textSize="15sp" android:gravity="center_vertical"
+    android:background="#142136" android:textColor="#CDFFF2" android:padding="16dp" />

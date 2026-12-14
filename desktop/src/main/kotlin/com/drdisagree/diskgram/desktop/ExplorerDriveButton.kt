@@ -34,7 +34,7 @@ private fun NumberOption(label: String, number: Int, enabled: Boolean, max: Int 
 }
 
 @Composable
-private fun DirectoryField(label: String, path: String, edit: Boolean, change: (String) -> Unit) {
+internal fun DirectoryField(label: String, path: String, edit: Boolean, change: (String) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(path, change, Modifier.weight(1f), enabled = edit, label = { Text(label) }, singleLine = true)
         TextButton(enabled = edit, onClick = {
@@ -88,7 +88,7 @@ internal fun ExplorerDriveButton(drive: WindowsExplorerDrive) {
                     style = MaterialTheme.typography.headlineSmall)
                 if (state.stats.isNotEmpty()) Text(state.stats, color = MaterialTheme.colorScheme.primary)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Unidade", "Mídias", "Pasta nativa", "Vínculos", "Desempenho").forEachIndexed { i, title ->
+                    listOf("Unidade", "Mídias", "Pasta nativa", "Vínculos", "Desempenho", "Connect", "Revisar").forEachIndexed { i, title ->
                         FilterChip(page == i, { page = i }, { Text(title) })
                     }
                 }
@@ -97,6 +97,28 @@ internal fun ExplorerDriveButton(drive: WindowsExplorerDrive) {
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         when (page) {
+                            6 -> {
+                                val reports by drive.reviews.collectAsState()
+                                val copies by drive.duplicates.collectAsState()
+                                Text("Após sincronizar os vínculos, escolha qual versão conservar. A versão substituída vai para o histórico. Restaurar cria uma cópia na pasta local, que poderá ser enviada pelo vínculo.")
+                                if (reports.isEmpty()) Text("Sem vínculos sincronizados nesta montagem.")
+                                reports.forEach { report ->
+                                    Text(report.local.toString(),style = MaterialTheme.typography.titleMedium)
+                                    TextButton({ scope.launch { drive.review(report) } }) { Text("Buscar duplicados locais por conteúdo") }
+                                    report.engine.conflictsFound.forEach { conflict ->
+                                        Text("Conflito · ${conflict.local} ↔ ${conflict.remote}")
+                                        Row {
+                                            if (report.mode != LinkMode.MIRROR) TextButton({scope.launch { drive.review(report,conflict,true) }}) { Text("Usar local") }
+                                            if (report.mode != LinkMode.BACKUP) TextButton({scope.launch { drive.review(report,conflict,false) }}) { Text("Usar remoto") }
+                                        }
+                                    }
+                                    report.engine.history.toList().forEach { version ->
+                                        TextButton({scope.launch { drive.review(report,version=version) }}) { Text("Restaurar cópia · ${version.original} · ${version.path.fileName.toString().takeLast(8)}") }
+                                    }
+                                }
+                                copies.forEach { Text("Duplicados\n$it") }
+                            }
+                            5 -> ConnectPanel(drive, state)
                             0 -> {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedTextField(draft.label, { draft = draft.copy(label = it.take(30)) },
@@ -105,6 +127,15 @@ internal fun ExplorerDriveButton(drive: WindowsExplorerDrive) {
                                         Modifier.width(130.dp), enabled = edit, singleLine = true, label = { Text("Letra D–Z") })
                                 }
                                 Check("Montar ao iniciar o DiskGram", auto, edit) { auto = it }
+                                var profile by remember { mutableStateOf("") }
+                                OutlinedTextField(profile,{profile = it.lowercase().filter { c -> c in 'a'..'z' || c in "0123456789_-" }.take(24)},label={Text("Outro perfil deste PC")}, singleLine=true)
+                                TextButton({
+                                    runCatching {
+                                        val app = checkNotNull(System.getProperty("jpackage.app-path")) { "Use a versão instalada ou portátil." }
+                                        ProcessBuilder(app,"--dg-profile=$profile").start()
+                                    }.onFailure { error = it.message.orEmpty() }
+                                }, enabled=profile.isNotEmpty()) { Text("Abrir outra conta em janela separada") }
+                                Text("Use o mesmo nome para reabrir um perfil e escolha letras diferentes para cada conta.")
                                 Check("Somente leitura em toda a unidade", draft.readOnly, edit) { draft = draft.copy(readOnly = it) }
                                 Text("Com a unidade montada, fechar a janela mantém o aplicativo na bandeja. Use Sair para encerrar.")
                                 Text("As conversas são sempre de leitura. Nas pastas pessoais, excluir envia o item à lixeira. O app limita exclusões, substituições e mudanças de nome em sequência.")
@@ -143,6 +174,10 @@ internal fun ExplorerDriveButton(drive: WindowsExplorerDrive) {
                                 Check("Criar arquivos sob demanda com o Windows Cloud Files", draft.nativeFolder, edit) {
                                     draft = draft.copy(nativeFolder = it)
                                 }
+                                Check("Menu de contexto de arquivos durante a montagem",draft.shellMenu,edit && draft.nativeFolder) { draft = draft.copy(shellMenu=it) }
+                                Check("Fixar no Acesso rápido ao montar", draft.shortcut, edit && draft.nativeFolder) { draft = draft.copy(shortcut = it) }
+                                Check("Baixar tudo e manter novos arquivos offline automaticamente", draft.continuous, edit && draft.nativeFolder) { draft = draft.copy(continuous = it) }
+                                Text("O modo contínuo inclui arquivos pessoais e mídias. Reserva 512 MB e tenta novamente a cada ciclo. Desative-o para liberar espaço.")
                                 DirectoryField("Pasta vazia em NTFS", draft.root, edit) { draft = draft.copy(root = it) }
                                 Text("A pasta acompanha a montagem e cria entradas de leitura para arquivos pessoais e mídias selecionadas. Apenas uma cópia por conversa. Use Vínculos para enviar alterações.")
                                 Text("Arquivos já baixados permanecem neste PC após desmontar, ocultar ou desmarcar. Não use uma pasta compartilhada. Itens antigos e conflitos são preservados.")
@@ -150,7 +185,7 @@ internal fun ExplorerDriveButton(drive: WindowsExplorerDrive) {
                                     TextButton({ drive.open(true) }) { Text("Abrir pasta nativa") }
                                     Row {
                                         Button({ confirmation = "PIN" }, enabled = !state.paused) { Text("Baixar tudo") }
-                                        TextButton({ confirmation = "FREE" }) { Text("Liberar espaço") }
+                                        TextButton({ confirmation = "FREE" }, enabled = !draft.continuous) { Text("Liberar espaço") }
                                     }
                                 }
                             }

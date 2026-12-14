@@ -45,6 +45,7 @@ compose.resources {
 }
 
 dependencies {
+    implementation("com.squareup.okhttp3:okhttp-tls:4.12.0")
     implementation(project(":shared"))
     implementation(project(":ui"))
     implementation(compose.desktop.currentOs)

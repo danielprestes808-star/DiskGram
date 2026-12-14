@@ -34,6 +34,12 @@ class ExplorerLinkTest {
             assertEquals("local", a.resolve("file").readText())
             assertEquals("different", b.resolve("file").readText())
             assertEquals("remote", a.resolve("other").readText())
+            sync.resolve(sync.conflictsFound.single(), true)
+            assertEquals("local", b.resolve("file").readText())
+            assertEquals(LinkResult(0,0,0),runLink(LinkMode.BOTH))
+            assertEquals(2,sync.history.size)
+            a.resolve("copy").writeText("local")
+            assertEquals(2,sync.duplicates(a.toPath()).single().size)
         } finally { dir.deleteRecursively() }
     }
 }

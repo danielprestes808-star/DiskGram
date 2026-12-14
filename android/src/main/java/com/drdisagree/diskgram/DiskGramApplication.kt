@@ -74,6 +74,7 @@ class DiskGramApplication : Application(), SingletonImageLoader.Factory {
         applicationScope.launch {
             channelBackups.hasSelections.collect { com.drdisagree.diskgram.core.transfer.ChannelBackupWorker.schedule(this@DiskGramApplication, it) }
         }
+        com.drdisagree.diskgram.core.transfer.OfflineRefreshWorker.schedule(this)
         appNotifications.createChannels()
         mediaStoreWatcher.start()
         proxyFailover.start(applicationScope)

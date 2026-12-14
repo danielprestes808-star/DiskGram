@@ -31,7 +31,7 @@ class DesktopAutoStart {
                 WinReg.HKEY_CURRENT_USER,
                 RUN_KEY,
                 ENTRY_NAME,
-                "\"$path\" $BACKGROUND_ARG"
+                "\"$path\" $BACKGROUND_ARG" + (profile?.let { " --dg-profile=$it" } ?: "")
             )
         } else if (exists) {
             Advapi32Util.registryDeleteValue(WinReg.HKEY_CURRENT_USER, RUN_KEY, ENTRY_NAME)
@@ -95,7 +95,8 @@ class DesktopAutoStart {
         private const val TAG = "DesktopAutoStart"
         private const val APP_PATH_PROPERTY = "jpackage.app-path"
         private const val RUN_KEY = "Software\\Microsoft\\Windows\\CurrentVersion\\Run"
-        private const val ENTRY_NAME = "DiskGram"
+        private val profile = System.getProperty("diskgram.profile")
+        private val ENTRY_NAME = profile?.let { "DiskGram-$it" } ?: "DiskGram"
         private const val MAC_LABEL = "com.drdisagree.diskgram"
         private const val LINUX_ENTRY = "diskgram.desktop"
     }

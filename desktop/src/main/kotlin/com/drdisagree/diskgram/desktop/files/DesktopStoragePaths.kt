@@ -19,7 +19,12 @@ class DesktopStoragePaths : AppStoragePaths {
             else -> System.getenv("XDG_DATA_HOME")?.let(::File)
                 ?: File(home, ".local/share")
         }
-        File(base, "DiskGram").apply { mkdirs() }
+        val main = File(base, "DiskGram")
+        val profile = System.getProperty("diskgram.profile")
+        (if (profile == null) main else {
+            require(profile.matches(Regex("[a-z0-9_-]{1,24}")))
+            File(main, "profiles/account-$profile")
+        }).apply { mkdirs() }
     }
 
     override val filesDir: File

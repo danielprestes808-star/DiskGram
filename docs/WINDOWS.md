@@ -5,7 +5,7 @@
 1. Em Sincronização de canais, escolha as fontes automáticas. Revise canais, grupos, Mensagens Salvas e conversas privadas separadamente. Fontes protegidas são ignoradas. A indexação registra o catálogo e pode levar vários ciclos.
 2. Abra Explorador no DiskGram. Escolha uma letra livre e as mídias que devem aparecer. Use uma segunda letra para separar a biblioteca em modo de leitura com WinFsp.
 3. Para abrir arquivos sob demanda, ative Windows Cloud Files e escolha uma pasta vazia em NTFS, fora de outras nuvens. Monte a unidade e abra a pasta nativa. No Explorador do Windows, use Fixar no Acesso rápido para ter um atalho lateral.
-4. Mantenha o DiskGram em execução na bandeja para acessar conteúdo online. Use Baixar tudo para disponibilizar os arquivos atuais da pasta nativa sem internet. Isso inclui os arquivos pessoais e a seleção de mídias. O cálculo de espaço considera o tamanho total e reserva 512 MB. Novas entradas continuam sob demanda.
+4. Mantenha o DiskGram em execução na bandeja para acessar conteúdo online. Use Baixar tudo para disponibilizar os arquivos atuais da pasta nativa sem internet. Isso inclui os arquivos pessoais e a seleção de mídias. O cálculo de espaço considera o tamanho total e reserva 512 MB. Para baixar também as próximas entradas, marque o modo contínuo antes de montar. Desative-o antes de liberar espaço. A reserva de 512 MB é verificada por arquivo e depende do uso simultâneo do disco.
 5. Use Liberar espaço enquanto a seleção ainda estiver ativa. Desmontar, trocar de perfil, ocultar ou desmarcar uma fonte preserva arquivos locais. Prefira uma pasta privada por perfil. Arquivos já baixados podem permanecer legíveis mesmo com o aplicativo bloqueado.
 
 ## Vínculos
@@ -20,3 +20,20 @@ Comece com uma pasta de teste. Cada vínculo usa uma pasta local e uma pasta na 
 ## Compilação no Windows
 
 A tarefa Gradle `:desktop:prepareCloud` usa Visual Studio Build Tools com C++ x64 e Windows SDK. O executável DiskGramCloud.exe é distribuído em cloud nos recursos da aplicação.
+
+## Perfis e integração
+
+Em Unidade, use Outro perfil deste PC para abrir uma janela separada. Entre na segunda conta e configure outra letra. Guarde o nome do perfil para reabri-lo. Cada janela mantém o próprio banco de dados, cache de sessão e configuração de montagem.
+
+Em Pasta nativa, ative o atalho no Acesso rápido e o menu de contexto conforme necessário. No Windows 11 os comandos podem ficar em Mostrar mais opções. O atalho pode permanecer após desmontar. O comando de disponibilidade mostra o estado de um arquivo. O Windows controla ícones e miniaturas no Explorador.
+
+Em Revisar, compare os caminhos e selecione a versão a manter. O histórico registra as substituições feitas pelos vínculos a partir desta versão. Restaurar gera uma cópia com nome novo na pasta local. A busca de duplicados lê arquivos locais de mesmo tamanho e compara SHA-256. Não há remoção automática.
+
+## DiskGram Connect
+
+1. Monte a unidade e abra Connect. Selecione uma pasta. A sessão mostra os arquivos diretamente nela, sem percorrer subpastas. Use uma pasta dedicada e não inclua segredos.
+2. Para conectar o celular, habilite a rede local privada. O acesso padrão fica neste PC. Para receber arquivos, habilite também o recebimento antes de iniciar.
+3. Abra o link temporário em um navegador. O certificado é gerado para a sessão. Confira a impressão SHA-256 exibida no PC antes de aceitar. Se o navegador não permitir verificar, interrompa. Quem tiver o link poderá acessar os arquivos durante a sessão. Não publique o link nem abra portas no roteador.
+4. Use a busca, as prévias opcionais e o reprodutor. Prévias podem gerar tráfego. A posição é compartilhada ao reabrir a mídia em outro navegador na mesma sessão. Transmitir vídeo depende da função de reprodução remota do navegador e do receptor.
+5. Os envios chegam em Downloads/DiskGram dentro de uma pasta por sessão, com sufixo .download. Confira a origem e o conteúdo antes de remover o sufixo. O limite é de 1 GiB por arquivo e 2 GiB por sessão.
+6. Encerre no PC. A sessão expira em 30 minutos e é fechada ao desmontar. Arquivos já transferidos permanecem nos aparelhos.
