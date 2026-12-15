@@ -64,7 +64,13 @@ class MediaStreamServer(private val responseLimit: Long? = null) {
 
     private fun respond(exchange: HttpExchange, stream: ActiveStream) {
         val size = lockedRead(stream) { stream.source.size() }
-        val requested = parseRange(exchange.requestHeaders.getFirst("Range"), size)
+        val header = exchange.requestHeaders.getFirst("Range")
+        val requested = parseRange(header, size)
+        if (header != null && requested == null) {
+            exchange.responseHeaders.set("Content-Range", "bytes */$size")
+            exchange.sendResponseHeaders(416, -1)
+            return
+        }
         val range = if (responseLimit != null && requested != null) {
             val (from, to) = requested
             from to minOf(to, from + responseLimit - 1)
@@ -79,6 +85,7 @@ class MediaStreamServer(private val responseLimit: Long? = null) {
             exchange.responseHeaders.add("Content-Range", "bytes $start-$end/$size")
         }
         if (exchange.requestMethod.equals("HEAD", ignoreCase = true)) {
+            exchange.responseHeaders.set("Content-Length", length.toString())
             exchange.sendResponseHeaders(if (range != null) 206 else 200, -1)
             return
         }
@@ -114,6 +121,7 @@ class MediaStreamServer(private val responseLimit: Long? = null) {
         return when {
             startText.isEmpty() -> {
                 val suffix = endText.toLongOrNull() ?: return null
+                if (suffix <= 0 || size <= 0) return null
                 (size - suffix).coerceAtLeast(0) to size - 1
             }
 

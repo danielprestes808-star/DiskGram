@@ -156,7 +156,10 @@ fun MediaPlayer(
                 .build()
             when (content) {
                 is PreviewContent.LocalMedia -> {
-                    setMediaItem(MediaItem.fromUri(Uri.fromFile(File(content.path))))
+                    val uri = Uri.parse(content.path)
+                    setMediaItem(MediaItem.fromUri(
+                        if (uri.scheme == null) Uri.fromFile(File(content.path)) else uri
+                    ))
                 }
 
                 is PreviewContent.StreamedMedia -> {
@@ -207,7 +210,7 @@ fun MediaPlayer(
 
     val lifecycleOwner = LocalLifecycleOwner.current
     val backgroundAllowed by rememberUpdatedState(allowBackgroundPlayback)
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, player) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP && !backgroundAllowed) {
                 player?.pause()
@@ -242,6 +245,10 @@ fun MediaPlayer(
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
+            }
+
+            override fun onRenderedFirstFrame() {
+                sized = true
             }
 
             override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -281,6 +288,7 @@ fun MediaPlayer(
             }
         }
         player.addListener(listener)
+        player.playerError?.let(listener::onPlayerError)
         onDispose { player.removeListener(listener) }
     }
 
@@ -425,6 +433,9 @@ fun MediaPlayer(
                     modifier = Modifier.fillMaxSize()
                 )
             }
+        }
+        if (!audioOnly && !sized && !decoderFailed && !playbackFailed && isActivePage) {
+            androidx.compose.material3.CircularProgressIndicator(Modifier.align(Alignment.Center))
         }
         if (decoderFailed || playbackFailed) {
             Column(

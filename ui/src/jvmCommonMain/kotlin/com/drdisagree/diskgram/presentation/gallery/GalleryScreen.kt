@@ -213,6 +213,12 @@ internal fun MediaOriginSelector(selected: GalleryOrigin, onSelect: (GalleryOrig
     ) {
         GalleryOrigin.entries.forEach { origin ->
             FilterChip(selected = selected == origin, onClick = { onSelect(origin) },
+                shape = CircleShape,
+                colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
+                ),
                 label = { Text(stringResource(origin.labelRes)) })
         }
     }

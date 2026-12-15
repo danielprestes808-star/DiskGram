@@ -126,7 +126,7 @@ import com.drdisagree.diskgram.presentation.platform.LocalUrlOpener
 import com.drdisagree.diskgram.presentation.theme.DiskGramTheme
 import com.drdisagree.diskgram.presentation.theme.systemDarkTheme
 import com.drdisagree.diskgram.resources.Res
-import com.drdisagree.diskgram.resources.ic_launcher
+import androidx.compose.ui.graphics.Brush
 import com.drdisagree.diskgram.resources.app_name
 import com.drdisagree.diskgram.resources.desktop_sidebar_footer
 import com.drdisagree.diskgram.resources.desktop_sidebar_tagline
@@ -586,9 +586,13 @@ private fun DesktopSidebar(
     var channelsExpanded by remember { mutableStateOf(true) }
     Column(
         modifier = modifier
-            .width(236.dp)
+            .width(248.dp)
             .fillMaxHeight()
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .background(Brush.verticalGradient(listOf(
+                MaterialTheme.colorScheme.surfaceContainerHigh,
+                MaterialTheme.colorScheme.surfaceContainerLow,
+                MaterialTheme.colorScheme.surfaceContainer
+            )))
             .padding(horizontal = 12.dp, vertical = 16.dp)
     ) {
         Row(
@@ -601,7 +605,8 @@ private fun DesktopSidebar(
             Column(Modifier.padding(start = 10.dp)) {
                 Text(
                     text = stringResource(Res.string.app_name),
-                    style = MaterialTheme.typography.titleMedium
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleLarge
                 )
                 Text(
                     text = stringResource(Res.string.desktop_sidebar_tagline),
@@ -717,11 +722,11 @@ private fun SidebarDestinationItem(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(
-                if (selected) MaterialTheme.colorScheme.primaryContainer
-                else Color.Transparent
-            )
+            .clip(MaterialTheme.shapes.medium)
+            .then(if (selected) Modifier.background(Brush.horizontalGradient(listOf(
+                MaterialTheme.colorScheme.primaryContainer,
+                MaterialTheme.colorScheme.tertiaryContainer
+            ))) else Modifier)
             .selectable(
                 selected = selected,
                 role = Role.Tab,
@@ -855,7 +860,10 @@ private fun FloatingNavigationBar(
                                 )
                             } else {
                                 Modifier.background(
-                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    brush = Brush.horizontalGradient(listOf(
+                                        MaterialTheme.colorScheme.secondaryContainer,
+                                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
+                                    )),
                                     shape = CircleShape
                                 )
                             }
@@ -973,7 +981,7 @@ private fun barSlideSpec() = tween<IntOffset>(
     easing = FastOutSlowInEasing
 )
 
-private val BAR_CORNER = 32.dp
+private val BAR_CORNER = 25.dp
 private val BAR_MARGIN = 12.dp
 private val BAR_HEIGHT = 64.dp
 private val PILL_HEIGHT = 44.dp
@@ -1029,9 +1037,24 @@ private const val NAV_READY_POLL_MS = 50L
 
 @Composable
 internal fun BrandMark(modifier: Modifier) {
-    androidx.compose.foundation.Image(
-        org.jetbrains.compose.resources.painterResource(Res.drawable.ic_launcher),
-        contentDescription = null,
-        modifier = modifier
-    )
+    androidx.compose.foundation.Canvas(modifier) {
+        val u = size.minDimension / 48f
+        val mark = androidx.compose.ui.graphics.Path().apply {
+            fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+            moveTo(5*u, 8*u)
+            quadraticTo(5*u, 3*u, 10*u, 3*u)
+            lineTo(22*u, 3*u)
+            cubicTo(51*u, 3*u, 51*u, 45*u, 22*u, 45*u)
+            lineTo(10*u, 45*u)
+            quadraticTo(5*u, 45*u, 5*u, 40*u)
+            close()
+            moveTo(17*u, 14*u)
+            lineTo(33*u, 24*u)
+            lineTo(17*u, 34*u)
+            close()
+        }
+        drawPath(mark, Brush.linearGradient(listOf(Color(0xFF8965FF), Color(0xFF3478FF), Color(0xFF25E5C1))))
+        drawLine(Color(0xFF25E5C1), androidx.compose.ui.geometry.Offset(31*u, 29*u),
+            androidx.compose.ui.geometry.Offset(43*u, 29*u), 4*u, androidx.compose.ui.graphics.StrokeCap.Round)
+    }
 }

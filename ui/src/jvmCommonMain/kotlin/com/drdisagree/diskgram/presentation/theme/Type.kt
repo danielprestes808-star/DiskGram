@@ -6,7 +6,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.isSpecified
 
-private const val SCALE = 0.9f
+private const val SCALE = 0.95f
 
 private fun TextUnit.scaled(): TextUnit = if (isSpecified) this * SCALE else this
 
@@ -26,13 +26,13 @@ val DiskGramTypography: Typography = Typography().let { base ->
         displaySmallEmphasized = base.displaySmallEmphasized.scaled(),
         headlineLarge = base.headlineLarge.scaled(),
         headlineLargeEmphasized = base.headlineLargeEmphasized.scaled(),
-        headlineMedium = base.headlineMedium.scaled(),
+        headlineMedium = base.headlineMedium.scaled().copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
         headlineMediumEmphasized = base.headlineMediumEmphasized.scaled(),
-        headlineSmall = base.headlineSmall.scaled(),
+        headlineSmall = base.headlineSmall.scaled().copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
         headlineSmallEmphasized = base.headlineSmallEmphasized.scaled(),
-        titleLarge = base.titleLarge.scaled(),
+        titleLarge = base.titleLarge.scaled().copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
         titleLargeEmphasized = base.titleLargeEmphasized.scaled(),
-        titleMedium = base.titleMedium.scaled(),
+        titleMedium = base.titleMedium.scaled().copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
         titleMediumEmphasized = base.titleMediumEmphasized.scaled(),
         titleSmall = base.titleSmall.scaled(),
         titleSmallEmphasized = base.titleSmallEmphasized.scaled(),

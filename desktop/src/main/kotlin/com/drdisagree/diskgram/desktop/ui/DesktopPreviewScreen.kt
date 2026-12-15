@@ -628,7 +628,7 @@ private fun PreviewPane(
 
             is PreviewContent.LocalMedia -> if (VlcPlayback.available) {
                 DesktopMediaPlayer(
-                    mrl = current.path,
+                    mrl = java.io.File(current.path).toPath().toUri().toASCIIString(),
                     isAudio = current.isAudio,
                     preferredAudioLanguage = preferredAudioLanguage,
                     preferredSubtitleLanguage = preferredSubtitleLanguage,

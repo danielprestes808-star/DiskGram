@@ -71,11 +71,7 @@ fun FolderRow(
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Filled.Folder,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
+            AuroraFolder(Modifier.size(28.dp))
             if (checked) {
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,

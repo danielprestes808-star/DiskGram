@@ -664,6 +664,7 @@ private fun BackupCard(
                     Brush.linearGradient(
                         listOf(
                             MaterialTheme.colorScheme.primaryContainer,
+                            MaterialTheme.colorScheme.tertiaryContainer,
                             MaterialTheme.colorScheme.secondaryContainer
                         )
                     )

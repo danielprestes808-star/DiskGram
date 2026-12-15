@@ -29,12 +29,14 @@ class TelegramDataSource(
         position = dataSpec.position
 
         val totalSize = runTelegram("resolve") { source.size() }
-        bytesRemaining = if (dataSpec.length != C.LENGTH_UNSET.toLong()) {
-            dataSpec.length
-        } else {
-            totalSize - position
+        if (position > totalSize) {
+            source.close()
+            throw IOException("Position beyond end of file")
         }
-        if (bytesRemaining < 0) throw IOException("Position beyond end of file")
+        bytesRemaining = totalSize - position
+        if (dataSpec.length != C.LENGTH_UNSET.toLong()) {
+            bytesRemaining = minOf(bytesRemaining, dataSpec.length)
+        }
 
         opened = true
         transferStarted(dataSpec)

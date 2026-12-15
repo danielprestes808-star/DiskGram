@@ -113,6 +113,9 @@ fun DesktopMediaPlayer(
     onControlsVisibilityChange: (Boolean) -> Unit = {}
 ) {
     val factory = VlcPlayback.factory ?: return
+    var attempt by remember(mrl) { mutableIntStateOf(0) }
+    androidx.compose.runtime.key(mrl, isAudio, attempt) {
+    var failed by remember { mutableStateOf(false) }
     var frame by remember { mutableStateOf<ImageBitmap?>(null) }
     var playing by remember { mutableStateOf(false) }
     var finished by remember { mutableStateOf(false) }
@@ -171,6 +174,7 @@ fun DesktopMediaPlayer(
                 }
 
                 override fun error(mediaPlayer: MediaPlayer) {
+                    failed = true
                     playing = false
                     finished = true
                     buffering = false
@@ -197,9 +201,10 @@ fun DesktopMediaPlayer(
     }
     DisposableEffect(mrl) {
         val resume = playback?.item?.position ?: 0L
-        if (playback?.preview == true) player.media().play(mrl, ":no-audio", ":stop-time=7")
+        val accepted = if (playback?.preview == true) player.media().play(mrl, ":no-audio", ":stop-time=7")
         else if (resume > 0) player.media().play(mrl, ":start-time=" + resume / 1000.0)
         else player.media().play(mrl)
+        if (!accepted) failed = true
         onDispose {
             runCatching {
                 playback?.report(timeMs, ended, true)
@@ -382,7 +387,11 @@ fun DesktopMediaPlayer(
             )
         }
 
-        if (buffering && !finished) {
+        if (failed && playback?.preview != true) {
+            androidx.compose.material3.Button(onClick = { attempt++ }) {
+                androidx.compose.material3.Text("Falha na reprodução · Tentar novamente")
+            }
+        } else if (buffering && !finished && !failed) {
             CircularWavyProgressIndicator(modifier = Modifier.size(56.dp))
         }
 
@@ -429,6 +438,7 @@ fun DesktopMediaPlayer(
                 onScaling = { scaling = it }
             )
         }
+    }
     }
 }
 

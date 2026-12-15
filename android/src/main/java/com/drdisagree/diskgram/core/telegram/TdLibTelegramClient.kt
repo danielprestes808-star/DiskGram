@@ -1168,6 +1168,18 @@ class TdLibTelegramClient(
     override suspend fun getFileInfo(fileId: Int): TelegramFileInfo =
         send(TdApi.GetFile(fileId)).toInfo()
 
+    private val activeClaims = java.util.concurrent.ConcurrentHashMap<Int, Int>()
+
+    override fun claimFile(fileId: Int) {
+        activeClaims.merge(fileId, 1, Int::plus)
+    }
+
+    override fun releaseFile(fileId: Int) {
+        activeClaims.computeIfPresent(fileId) { _, count -> (count - 1).takeIf { it > 0 } }
+    }
+
+    override fun isFileClaimed(fileId: Int) = activeClaims.containsKey(fileId)
+
     override suspend fun requestFileRange(fileId: Int, offset: Long, limit: Long) {
         send(TdApi.DownloadFile(fileId, STREAM_PRIORITY, offset, limit, false))
     }

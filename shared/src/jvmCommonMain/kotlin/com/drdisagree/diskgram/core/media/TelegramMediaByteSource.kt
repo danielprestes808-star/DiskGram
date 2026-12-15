@@ -2,11 +2,11 @@ package com.drdisagree.diskgram.core.media
 
 import com.drdisagree.diskgram.core.telegram.TelegramClient
 import com.drdisagree.diskgram.core.telegram.TelegramFileInfo
-import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.flow.first
+import java.io.IOException
+import java.io.RandomAccessFile
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.withTimeoutOrNull
 
 class TelegramMediaByteSource(
     private val telegramClient: TelegramClient,
@@ -25,66 +25,88 @@ class TelegramMediaByteSource(
         resolve()
         val toRead = minOf(count.toLong(), totalSize - position)
         if (toRead <= 0) return ByteArray(0)
-        readDownloaded(fileId, position, toRead)?.let { return it }
-        awaitAvailable(position, toRead)
-        return telegramClient.readFilePart(fileId, position, toRead)
+        return withTimeout(30_000L) {
+            var info = telegramClient.getFileInfo(fileId)
+            var requested = false
+            var data = ByteArray(0)
+            while (data.isEmpty()) {
+                val remaining = info.downloadedPrefixSize - (position - info.downloadOffset)
+                val available = when {
+                    info.hasLocalCopy -> toRead
+                    position < info.downloadOffset -> 0L
+                    else -> minOf(toRead, remaining)
+                }
+                if (available > 0) {
+                    data = try {
+                        telegramClient.readFilePart(fileId, position, available)
+                    } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        if (!info.hasLocalCopy && requested) throw e
+                        ByteArray(0)
+                    }
+                    if (data.isNotEmpty()) break
+                    if (info.hasLocalCopy) {
+                        data = RandomAccessFile(info.localPath!!, "r").use { file ->
+                            file.seek(position)
+                            ByteArray(available.toInt()).also { file.readFully(it) }
+                        }
+                        break
+                    }
+                }
+                if (!requested || !info.isDownloadingActive || position < info.downloadOffset) {
+                    telegramClient.requestFileRange(fileId, position, 0)
+                    requested = true
+                }
+                delay(100)
+                info = telegramClient.getFileInfo(fileId)
+            }
+            data
+        }
     }
 
-    private suspend fun readDownloaded(
-        fileId: Int,
-        position: Long,
-        count: Long
-    ): ByteArray? = runCatching {
-        telegramClient.readFilePart(fileId, position, count).takeIf { it.isNotEmpty() }
-    }.getOrNull()
+    internal suspend fun readFully(position: Long, count: Int): ByteArray {
+        val result = ByteArray(count)
+        var offset = 0
+        while (offset < count) {
+            val bytes = read(position + offset, count - offset)
+            if (bytes.isEmpty()) throw IOException("Incomplete media frame")
+            bytes.copyInto(result, offset)
+            offset += bytes.size
+        }
+        return result
+    }
 
     private suspend fun resolve() {
-        if (totalSize >= 0) return
-        val info = telegramClient.resolveFile(remoteFileId)
+        if (totalSize > 0) return
+        var info = telegramClient.resolveFile(remoteFileId)
         fileId = info.fileId
-        totalSize = info.sizeBytes
         telegramClient.claimFile(fileId)
-        if (!info.hasLocalCopy) {
-            telegramClient.requestFileRange(fileId, 0, 0)
-        }
-    }
-
-    private suspend fun awaitAvailable(readPosition: Long, count: Long) {
-        val info = telegramClient.getFileInfo(fileId)
-        if (covers(info, readPosition, count)) return
-
-        val downloading = info.hasLocalCopy || info.isDownloadingActive
-        if (!downloading ||
-            readPosition < info.downloadOffset ||
-            readPosition > info.downloadOffset + info.downloadedPrefixSize
-        ) {
-            telegramClient.requestFileRange(fileId, readPosition, 0)
-        }
-        withTimeout(BUFFER_TIMEOUT_MS.milliseconds) {
-            while (!covers(telegramClient.getFileInfo(fileId), readPosition, count)) {
-                withTimeoutOrNull(RECHECK_INTERVAL_MS.milliseconds) {
-                    telegramClient.fileUpdates(fileId).first { covers(it, readPosition, count) }
+        try {
+            // GetRemoteFile may have no size until the first download update.
+            if (info.sizeBytes <= 0) {
+                telegramClient.requestFileRange(fileId, 0, 0)
+                withTimeout(30_000L) {
+                    while (info.sizeBytes <= 0) {
+                        info = telegramClient.getFileInfo(fileId)
+                        if (info.sizeBytes <= 0) delay(150)
+                    }
                 }
             }
+            totalSize = info.sizeBytes
+        } catch (e: Throwable) {
+            close()
+            throw e
         }
-    }
-
-    private fun covers(info: TelegramFileInfo, readPosition: Long, count: Long): Boolean {
-        if (info.isDownloadingCompleted) return info.hasLocalCopy
-        val start = info.downloadOffset
-        val end = start + info.downloadedPrefixSize
-        return readPosition >= start && readPosition + count <= end
     }
 
     override fun close() {
-        if (fileId != 0) {
-            telegramClient.releaseFile(fileId)
-            runCatching { runBlocking { telegramClient.cancelFileDownload(fileId) } }
+        val id = fileId
+        if (id == 0) return
+        fileId = 0
+        totalSize = -1
+        telegramClient.releaseFile(id)
+        if (!telegramClient.isFileClaimed(id)) {
+            runCatching { runBlocking { telegramClient.cancelFileDownload(id) } }
         }
-    }
-
-    private companion object {
-        const val BUFFER_TIMEOUT_MS = 30_000L
-        const val RECHECK_INTERVAL_MS = 500L
     }
 }

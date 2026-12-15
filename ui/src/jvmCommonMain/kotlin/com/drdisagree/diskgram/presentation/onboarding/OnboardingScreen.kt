@@ -558,12 +558,7 @@ private fun HeroShape(icon: ImageVector?, iconPainter: Painter?) {
         contentAlignment = Alignment.Center
     ) {
         when {
-            iconPainter != null -> Icon(
-                painter = iconPainter,
-                contentDescription = null,
-                modifier = Modifier.size(128.dp),
-                tint = MaterialTheme.colorScheme.onPrimaryContainer
-            )
+            iconPainter != null -> com.drdisagree.diskgram.presentation.BrandMark(Modifier.size(76.dp))
 
             icon != null -> Icon(
                 imageVector = icon,

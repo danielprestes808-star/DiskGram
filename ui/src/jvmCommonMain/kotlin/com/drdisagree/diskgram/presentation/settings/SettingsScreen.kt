@@ -121,8 +121,11 @@ private fun SectionRow(section: SettingsSectionType, onClick: () -> Unit) {
             modifier = Modifier
                 .size(40.dp)
                 .background(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = CircleShape
+                    brush = androidx.compose.ui.graphics.Brush.linearGradient(listOf(
+                        MaterialTheme.colorScheme.primaryContainer,
+                        MaterialTheme.colorScheme.tertiaryContainer
+                    )),
+                    shape = MaterialTheme.shapes.medium
                 ),
             contentAlignment = Alignment.Center
         ) {

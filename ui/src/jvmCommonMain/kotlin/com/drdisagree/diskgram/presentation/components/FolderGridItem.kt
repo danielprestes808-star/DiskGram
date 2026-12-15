@@ -66,12 +66,7 @@ fun FolderGridItem(
                 .aspectRatio(1f),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Filled.Folder,
-                contentDescription = null,
-                modifier = Modifier.size(48.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
+            AuroraFolder(Modifier.size(56.dp))
             if (!folder.isHidden && !folder.isArchived) {
                 com.drdisagree.diskgram.presentation.gallery.FolderCover(folder.id)
             }
@@ -125,5 +120,22 @@ fun FolderGridItem(
                 overflow = TextOverflow.Ellipsis
             )
         }
+    }
+}
+
+@Composable
+internal fun AuroraFolder(modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    androidx.compose.foundation.Canvas(modifier) {
+        val u = size.minDimension / 24f
+        val radius = androidx.compose.ui.geometry.CornerRadius(2*u)
+        drawRoundRect(colors.secondary, androidx.compose.ui.geometry.Offset(u, 3*u),
+            androidx.compose.ui.geometry.Size(10*u, 9*u), radius)
+        drawRoundRect(colors.secondary, androidx.compose.ui.geometry.Offset(u, 5*u),
+            androidx.compose.ui.geometry.Size(22*u, 15*u), radius)
+        drawRoundRect(colors.surface, androidx.compose.ui.geometry.Offset(3*u, 7*u),
+            androidx.compose.ui.geometry.Size(18*u, 9*u), radius)
+        drawRoundRect(androidx.compose.ui.graphics.Brush.linearGradient(listOf(colors.primary, colors.tertiary)),
+            androidx.compose.ui.geometry.Offset(u, 9*u), androidx.compose.ui.geometry.Size(22*u, 12*u), radius)
     }
 }
