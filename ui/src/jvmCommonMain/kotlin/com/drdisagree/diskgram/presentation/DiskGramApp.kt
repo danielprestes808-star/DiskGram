@@ -147,7 +147,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarHost
 import com.drdisagree.diskgram.presentation.common.platformConfiguration
-import com.drdisagree.diskgram.presentation.navigation.isReadyForNavigation
 
 @Composable
 fun DiskGramApp(
@@ -401,7 +400,7 @@ private fun MainScaffold(
                     destinations = sidebarDestinations,
                     selectedDestination = currentDestination,
                     onNavigate = { destination ->
-                        if (currentDestination?.hasRoute(destination.route::class) != true) {
+                        if (navController.currentDestination?.hasRoute(destination.route::class) != true) {
                             val from = destinations.indexOfFirst {
                                 currentDestination.belongsTo(it, useRail)
                             }
@@ -475,7 +474,7 @@ private fun MainScaffold(
                         NavigationRailItem(
                             selected = selected,
                             onClick = {
-                                if (currentDestination?.hasRoute(destination.route::class) != true) {
+                                if (navController.currentDestination?.hasRoute(destination.route::class) != true) {
                                     val from = destinations.indexOfFirst {
                                         currentDestination.belongsTo(it, useRail)
                                     }
@@ -534,10 +533,9 @@ private fun MainScaffold(
                 val topLevelIndex = destinations.indexOfFirst { destination ->
                     currentDestination.belongsTo(destination, useRail)
                 }
-                var selectedNavIndex by remember { mutableIntStateOf(0) }
-                LaunchedEffect(topLevelIndex) {
-                    if (topLevelIndex >= 0) selectedNavIndex = topLevelIndex
-                }
+                var lastVisibleIndex by remember { mutableIntStateOf(0) }
+                val selectedNavIndex = topLevelIndex.takeIf { it >= 0 } ?: lastVisibleIndex
+                androidx.compose.runtime.SideEffect { lastVisibleIndex = selectedNavIndex }
                 androidx.compose.animation.AnimatedVisibility(
                     visible = isTopLevel,
                     enter = slideInVertically(barSlideSpec()) { height -> height } +
@@ -873,7 +871,7 @@ private fun FloatingNavigationBar(
                     NavigationPillItem(
                         destination = destination,
                         selected = index == selectedIndex,
-                        onClick = { if (index != selectedIndex) onNavigate(destination) },
+                        onClick = { onNavigate(destination) },
                         modifier = Modifier.onGloballyPositioned { coordinates ->
                             val left = with(density) {
                                 coordinates.positionInParent().x.toDp()
@@ -998,22 +996,29 @@ private fun NavDestination?.belongsTo(destination: TopLevelDestination, rail: Bo
     }
 }
 
-private fun navigateTopLevel(
+internal fun navigateTopLevel(
     navController: NavHostController,
     tabSwitch: TabSwitch,
     from: Int,
     destination: TopLevelDestination,
     destinations: List<TopLevelDestination>
 ) {
-    if (!navController.isReadyForNavigation) return
+    // The tab bar outlives individual screens. A tap is valid even while the
+    // current entry is animating in and has not reached RESUMED yet.
+    val current = navController.currentDestination ?: return
+    if (current.hasRoute(Route.Onboarding::class) || current.hasRoute(destination.route::class)) return
     tabSwitch.begin(from, destinations.indexOf(destination))
     while (navController.previousBackStackEntry?.destination?.hasRoute(Route.Home::class) == false) {
         if (!navController.popBackStack()) break
     }
+    // Home already anchors the stack. Restoring a saved tab here can reopen it.
+    if (destination.route == Route.Home &&
+        navController.popBackStack(Route.Home, inclusive = false, saveState = true)
+    ) return
     navController.navigate(destination.route) {
         popUpTo(Route.Home) { saveState = true }
         launchSingleTop = true
-        restoreState = true
+        restoreState = destination.route != Route.Home
     }
 }
 
