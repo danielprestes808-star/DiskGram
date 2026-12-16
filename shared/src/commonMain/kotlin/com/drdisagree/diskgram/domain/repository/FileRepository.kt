@@ -39,6 +39,9 @@ interface FileRepository {
 
     suspend fun getFiles(ids: List<String>): List<DriveFile>
 
+    fun observeArrivals(drive: Long, limit: Int): Flow<List<DriveFile>> =
+        kotlinx.coroutines.flow.flowOf(emptyList())
+
     fun observeRecent(limit: Int): Flow<List<DriveFile>>
 
     fun observeAlbums(showHidden: Boolean, showArchived: Boolean, origin: FileOrigin? = null): Flow<List<MediaAlbum>>

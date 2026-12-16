@@ -206,11 +206,14 @@ private fun DayHeaderRow(dayStartMillis: Long, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun MediaOriginSelector(selected: GalleryOrigin, onSelect: (GalleryOrigin) -> Unit) {
+internal fun MediaOriginSelector(selected: GalleryOrigin, onArrivals: (() -> Unit)? = null, onSelect: (GalleryOrigin) -> Unit) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        if (onArrivals != null) {
+            androidx.compose.material3.AssistChip(onClick = onArrivals, label = { Text("Novidades") }, shape = CircleShape)
+        }
         GalleryOrigin.entries.forEach { origin ->
             FilterChip(selected = selected == origin, onClick = { onSelect(origin) },
                 shape = CircleShape,
@@ -426,6 +429,7 @@ fun GalleryScreen(
     onOpenAlbum: (MediaAlbum) -> Unit = {},
     onBack: (() -> Unit)? = null,
     onOpenDrives: () -> Unit = {},
+    onArrivals: (() -> Unit)? = null,
     viewModel: GalleryViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -888,7 +892,7 @@ fun GalleryScreen(
                                 exit = shrinkVertically() + fadeOut()
                             ) {
                                 Column {
-                                    MediaOriginSelector(state.origin, viewModel::setOrigin)
+                                    MediaOriginSelector(state.origin, onArrivals, viewModel::setOrigin)
                                     GalleryTabSelector(
                                         selected = state.tab,
                                         onSelect = viewModel::setTab

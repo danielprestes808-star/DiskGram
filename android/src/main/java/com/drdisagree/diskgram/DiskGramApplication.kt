@@ -73,6 +73,9 @@ class DiskGramApplication : Application(), SingletonImageLoader.Factory {
         }
         val channelBackups: com.drdisagree.diskgram.data.repository.ChannelBackups by inject()
         channelBackups.start(applicationScope, poll = false)
+        applicationScope.launch {
+            channelBackups.monitorSummaries(fileRepository, appNotifications::notifyArrivals)
+        }
         val lock: com.drdisagree.diskgram.core.security.AppLockManager by inject()
         applicationScope.launch {
             combine(settingsRepository.preferences,lock.locked) { prefs,locked ->

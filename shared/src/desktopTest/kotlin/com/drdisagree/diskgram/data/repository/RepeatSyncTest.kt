@@ -7,6 +7,7 @@ import com.drdisagree.diskgram.data.remote.telegram.RemoteFolderEntry
 import com.drdisagree.diskgram.data.remote.telegram.RemoteFolderState
 import com.drdisagree.diskgram.domain.repository.SyncStats
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -18,6 +19,27 @@ class RepeatSyncTest {
 
     @After
     fun tearDown() = harness.close()
+
+    @Test
+    fun arrivalsUseRemoteTimeAndExcludePrivateFiles() = runBlocking {
+        val image = manifest("photo", "old.jpg").copy(mimeType = "image/jpeg")
+        telegram.documents = listOf(document(25, harness.caption(image)).copy(dateSeconds = 123))
+        stats(harness.newSync().fullResync())
+        val dao = harness.database.fileDao()
+        val rows = dao.observeArrivals(TEST_CHAT, 20)
+        assertEquals(123000L, rows.first().single().addedAt)
+        assertEquals(1000L, rows.first().single().createdAt)
+        assertEquals(0, dao.observeArrivals(TEST_CHAT + 1, 20).first().size)
+        val ids = listOf("photo")
+        dao.setHidden(ids, true)
+        assertEquals(0, rows.first().size)
+        dao.setHidden(ids, false)
+        dao.setArchived(ids, true)
+        assertEquals(0, rows.first().size)
+        dao.setArchived(ids, false)
+        dao.moveToTrash(ids, 456000L)
+        assertEquals(0, rows.first().size)
+    }
 
     @Test
     fun `syncing an unchanged channel again rewrites nothing`() = runBlocking {

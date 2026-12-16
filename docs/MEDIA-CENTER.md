@@ -1,8 +1,28 @@
-# Central de mídias - 1.7.20
+# Central de mídias do DiskGram 5.0
 
-A navegação Desktop oferece Início, Arquivos, Mídias, Sincronização, Offline e Lixeira, além de Logs e Opções. No Android, Mídias usa a mesma tela compartilhada, com seletores roláveis para caber em telas pequenas. Offline e Lixeira continuam acessíveis pelos atalhos existentes do celular.
+## Novidades
 
-## Uso
+Abra **Início → Adicionados recentemente → Ver tudo**, **Galeria → Novidades** ou **Canais → Novidades**. A seção inicial acompanha a preferência de arquivos recentes. A opção de ocultar canais do Início também vale para essa seção.
+
+O histórico separa a data de criação da mídia da chegada à unidade. O primeiro backup de um arquivo local atualiza sua data de entrada. Ao recuperar arquivos remotos, o DiskGram usa a data da mensagem. Para canais, vale o instante da primeira indexação registrada neste aparelho. Itens já catalogados antes da atualização continuam na Galeria e ficam fora das novidades quando não há data de indexação confiável.
+
+- Combine origens e filtre por período, tipo ou situação do backup. Use **Carregar mais** para ampliar o conjunto antes de filtrar. A tela começa com até 120 registros de cada catálogo e pode chegar a 5.000 por catálogo.
+- Cada grupo mostra o horário do item mais recente naquele dia, origem e situação. Os totais consideram os registros carregados. Uma publicação e sua cópia na unidade podem aparecer separadamente.
+- **Catalogada** indica que a publicação depende do canal. **Backup confirmado** indica um arquivo da unidade com referência remota e estado de backup concluído. **Offline** indica a opção de manter o arquivo disponível no aparelho.
+- Os indicadores de novidade começam na primeira abertura da seção por conta e unidade. As leituras são locais. **Marcar exibidas como vistas** só afeta a seleção carregada.
+- Em **Backup e resumo**, habilite o resumo opcional a partir das 19h locais. O aplicativo precisa estar ativo, conectado e com notificações de backup permitidas. O aviso contém contagens, sem nomes ou miniaturas.
+
+## Cópia de publicações
+
+Em **Canais**, selecione uma fonte. Depois abra **Novidades → Backup e resumo** e ative a chave do canal desejado. A sincronização tentará copiar as novas mídias permitidas para um tópico na unidade atual. A opção é local, por conta, unidade e fonte. Ative em apenas um aparelho para reduzir o risco de cópias simultâneas. Desmarcar a fonte desativa a cópia.
+
+O Telegram recebe a mídia com legenda e marcador de origem quando o formato permite. Todos os participantes da unidade podem acessar o conteúdo. A cópia usa o Telegram diretamente e fica indisponível com a criptografia de arquivos do DiskGram habilitada. Restrições da fonte são respeitadas. Confira os registros em **Canais**.
+
+## Dispositivos
+
+Consulte a conexão deste aparelho, a unidade ativa, o último backup, as pastas e transferências. No Windows, o controle da unidade virtual aparece quando disponível. No celular, abra os ajustes pela engrenagem no Início ou pelo botão na aba Dispositivos.
+
+## Uso da Galeria
 
 - Abra Mídias e selecione Todas, Celular, Computador ou Canais.
 - Combine a origem com Tudo, Fotos, Vídeos ou Áudios. Álbuns organiza o conteúdo pelas pastas reais da origem selecionada.

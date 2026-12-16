@@ -1,4 +1,6 @@
-# Catálogo de canais — 2.5.0
+# Catálogo de canais
+
+Na versão 5.0 a indexação segue independente da [cópia opcional por canal e do resumo diário](MEDIA-CENTER.md). As restrições do Telegram continuam valendo para cópias.
 
 ## Primeiros passos
 
@@ -17,7 +19,7 @@ Em **Filtros**, escolha se deseja reproduzir a próxima mídia do mesmo tipo ent
 
 ## Privacidade
 
-O banco local `channel-library.db` guarda metadados, incluindo nome, legenda para busca, miniatura, identificador, tamanho e duração quando disponíveis. A indexação não copia arquivos para outro canal. Desmarcar um canal tira seus resultados da galeria e mantém o catálogo local.
+O banco local `channel-library.db` guarda metadados, incluindo nome, legenda para busca, miniatura, identificador, tamanho e duração quando disponíveis. Por padrão, somente os metadados são indexados. Desmarcar um canal tira seus resultados da galeria e mantém o catálogo local.
 
 Para ocultar um álbum inteiro, abra um item já adicionado a ele e escolha **Ocultar álbum**. A operação vale para os itens atuais com o mesmo nome de álbum na unidade. Para desfocar as miniaturas, use **Filtros**.
 
@@ -30,7 +32,7 @@ Enquanto conectado, o app processa eventos dos canais selecionados e mantém as 
 ## Histórico das versões anteriores
 
 - **Todos os canais e grupos aparecem na seleção.** Antes só canais de transmissão eram listados; supergrupos e grupos ficavam de fora.
-- **Conteúdo protegido deixou de ser bloqueado.** Como nada é copiado, apenas metadados são lidos; canais com "restrição de salvamento" agora podem ser indexados.
+- É possível indexar metadados de canais com restrição de salvamento. A restrição impede a cópia de mídias protegidas.
 - **Todas as mídias são indexadas**, incluindo documentos, PDFs, arquivos compactados e GIFs. Antes só fotos, vídeos e áudios entravam.
 - **Filtros por tipo corrigidos.** Os GIFs eram gravados como vídeo e o filtro "GIFs" nunca encontrava nada; agora o catálogo guarda o tipo (`image`, `video`, `audio`, `gif`, `file`) e a Galeria tem o filtro **Arquivos**.
 - **Indexação muito mais rápida.** O checkpoint passou a ser gravado por página em vez de por mídia, sem perder a retomada: reindexar uma página só reconta entradas existentes. Antes cada mídia gerava uma gravação completa da seleção no armazenamento.

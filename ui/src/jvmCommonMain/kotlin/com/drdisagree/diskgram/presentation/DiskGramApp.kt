@@ -360,6 +360,7 @@ private fun MainScaffold(
 
         when (target) {
             NotificationDestinations.TRANSFERS -> navController.navigate(Route.Transfers)
+            NotificationDestinations.ARRIVALS -> navController.navigate(Route.Arrivals)
             NotificationDestinations.FILES -> navController.navigate(Route.Files())
             NotificationDestinations.NOTE -> navController.navigate(
                 Route.NoteEditor(sharedText = pendingShare.text.value)

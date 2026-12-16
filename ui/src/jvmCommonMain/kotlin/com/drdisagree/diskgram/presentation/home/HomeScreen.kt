@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudSync
@@ -177,6 +178,8 @@ import org.koin.compose.viewmodel.koinViewModel
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeScreen(
+    onSettings: () -> Unit,
+    onArrivals: () -> Unit,
     onOpenFile: (String, PreviewSequence) -> Unit,
     onOpenFolder: (String) -> Unit,
     onOpenTransfers: () -> Unit,
@@ -267,6 +270,9 @@ fun HomeScreen(
                     lastConnectionStatus = status ?: lastConnectionStatus
                 },
                 actions = {
+                    IconButton(onClick = onSettings) {
+                        Icon(Icons.Filled.Settings, contentDescription = "Ajustes")
+                    }
                     if (state.appLockEnabled) {
                         GlassToolbarItem {
                             IconButton(onClick = viewModel::lockNow) {
@@ -324,6 +330,9 @@ fun HomeScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                if (state.showRecentSection) item(key = "arrivals") {
+                    com.drdisagree.diskgram.presentation.gallery.Arrivals(onOpenFile, more = onArrivals)
+                }
                 item(key = "channel-highlights") {
                     com.drdisagree.diskgram.presentation.gallery.ChannelHighlights()
                 }

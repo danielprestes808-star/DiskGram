@@ -93,6 +93,24 @@ class ChannelCatalogTest {
         }
     }
 
+    @Test fun arrivalsPreserveFirstIndexTimeAndRespectVisibility() = runBlocking {
+        withCatalog { db ->
+            val ids = listOf(TEST_CHAT)
+            val old = document(5, "old.mp4", "video/mp4", date = 1)
+            val filter = MediaFilter(arrivals = true)
+            suspend fun recent() = db.list("drive", ids, "", "", 0, filter)
+            db.add("drive", old, old.mimeType)
+            val first = recent().single()
+            assertTrue(first.indexedAt > 1000L)
+            assertEquals(1L, first.date)
+            db.add("drive", old, old.mimeType)
+            db.add("drive", document(6, "a.pdf", "application/pdf"), "application/pdf")
+            assertEquals(first.indexedAt, recent().single().indexedAt)
+            db.save(first.copy(hidden = true), false)
+            assertTrue(recent().isEmpty())
+        }
+    }
+
     @Test fun unselectedChannelsAreNotListed() = runBlocking {
         withCatalog { catalog ->
             catalog.add("scope", document(1, "photo.jpg", "image/jpeg"), "image/jpeg")

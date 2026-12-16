@@ -47,7 +47,8 @@ data class MediaCursor(val latest: Long = 0, val page: Long = 0, val newest: Lon
 data class ChannelSelection(
     val id: Long, val title: String, val enabled: Boolean = true, val topic: Long? = null,
     val media: MediaCursor = MediaCursor(), val restricted: Long = 0, val metadataVersion: Int = 0,
-    val automaticSource: ChatSource? = null
+    val automaticSource: ChatSource? = null,
+    val copyFrom: Long = 0
 )
 
 @Serializable
@@ -56,8 +57,11 @@ data class LibraryOptions(
     val hoverVideo: Boolean = false, val blur: Boolean = false, val autoNext: Boolean = false, val columns: Int = 3,
     val grouping: String = "Dia", val pinned: Set<Long> = emptySet(),
     val folderCovers: Map<String, String> = emptyMap(),
-    val covers: Map<Long, Long> = emptyMap(), val showHome: Boolean = true
+    val covers: Map<Long, Long> = emptyMap(), val showHome: Boolean = true,
+    val dailySummary: Boolean = false
 )
+
+data class ArrivalReads(val since: Long, val seen: Set<String>)
 
 data class ChannelBackupStatus(
     val busy: Boolean = false, val text: String = "", val drive: Long? = null,
@@ -88,6 +92,63 @@ class ChannelBackups(
         stringPreferencesKey("channel_backups_${client.getCurrentUser().id}_$drive")
 
     private fun decode(value: String?) = value?.let { codec.decodeFromString<List<ChannelSelection>>(it) }.orEmpty()
+
+    suspend fun monitorSummaries(
+        files: com.drdisagree.diskgram.domain.repository.FileRepository,
+        notify: (String) -> Unit
+    ) {
+        while (true) {
+            try {
+                val now = java.time.ZonedDateTime.now()
+                val prefs = settings.preferences.first()
+                val drive = prefs.storageChatId
+                if (drive != null && prefs.onboardingComplete && prefs.backupNotifications &&
+                    client.authState.value == TelegramAuthState.Ready && now.hour >= 19 &&
+                    options(drive).first().dailySummary) {
+                    val scope = key(drive)
+                    val day = now.toLocalDate()
+                    val stamp = stringPreferencesKey("digest_${scope.name}")
+                    if (store.data.first()[stamp] != day.toString()) {
+                        val since = day.atStartOfDay(now.zone).toInstant().toEpochMilli()
+                        val rows = files.observeArrivals(drive, 5000).first()
+                        val added = rows.filter { it.addedAt >= since }
+                        val copies = added.count { it.hasRemoteCopy && it.backupState ==
+                            com.drdisagree.diskgram.domain.model.BackupState.BACKED_UP }
+                        val catalogued = entries(drive, null, "", "", 0,
+                            MediaFilter(arrivals = true, arrivalLimit = 5000)).count { it.indexedAt >= since }
+                        if (added.size + catalogued > 0 && settings.preferences.first().storageChatId == drive &&
+                            key(drive) == scope) {
+                            val prefix = if (added.size == 5000 || catalogued == 5000) "Resumo parcial · " else ""
+                            notify("${prefix}${added.size} na unidade · $copies com backup · $catalogued nos canais")
+                            store.edit { it[stamp] = day.toString() }
+                        }
+                    }
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { SafeLog.w("ChannelBackups", "Daily summary unavailable", e) }
+            delay(15 * 60_000L)
+        }
+    }
+
+    fun arrivalReads(drive: Long) = flow {
+        val scope = key(drive).name
+        val cutoff = androidx.datastore.preferences.core.longPreferencesKey("arrivals_since_$scope")
+        val seen = androidx.datastore.preferences.core.stringSetPreferencesKey("arrivals_seen_$scope")
+        store.edit { if (it[cutoff] == null) it[cutoff] = System.currentTimeMillis() }
+        emitAll(store.data.map { ArrivalReads(it[cutoff] ?: Long.MAX_VALUE, it[seen].orEmpty()) }.distinctUntilChanged())
+    }
+
+    fun markArrivals(drive: Long, ids: Set<String>) {
+        appScope.launch(Dispatchers.IO) {
+            try {
+                if (settings.preferences.first().storageChatId != drive) return@launch
+                val scope = key(drive).name
+                val seen = androidx.datastore.preferences.core.stringSetPreferencesKey("arrivals_seen_$scope")
+                store.edit { it[seen] = it[seen].orEmpty() + ids }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { SafeLog.w("ChannelBackups", "Could not save viewed media", e) }
+        }
+    }
 
     suspend fun selected(drive: Long): List<ChannelSelection> = decode(store.data.first()[key(drive)])
 
@@ -280,7 +341,8 @@ class ChannelBackups(
             val all = decode(prefs[key]).associateBy { it.id }.toMutableMap()
             channels.forEach { channel ->
                 all[channel.id] = (all[channel.id] ?: ChannelSelection(channel.id, channel.title))
-                    .copy(enabled = enabled, title = channel.title, automaticSource = null)
+                    .copy(enabled = enabled, title = channel.title, automaticSource = null,
+                        copyFrom = if (enabled) all[channel.id]?.copyFrom ?: 0 else 0)
             }
             prefs[key] = codec.encodeToString(all.values.toList())
         }
@@ -297,6 +359,16 @@ class ChannelBackups(
     }.distinctUntilChanged()
 
     private lateinit var appScope: CoroutineScope
+    suspend fun autoCopy(drive: Long, source: Long, enabled: Boolean) {
+        require(source != drive)
+        val prefs = settings.preferences.first()
+        check(prefs.storageChatId == drive && (!enabled || !prefs.encryptFiles))
+        update(key(drive), source) {
+            check(it.enabled)
+            it.copy(copyFrom = if (enabled) System.currentTimeMillis() / 1000 + 1 else 0)
+        }
+    }
+
     fun syncNow(drive: Long) { appScope.launch(Dispatchers.IO) { run(drive) } }
 
     fun stop(drive: Long) {
@@ -480,12 +552,33 @@ class ChannelBackups(
             throw SyncInterrupted("O canal foi desmarcado. Sincronização interrompida com progresso salvo.")
         val page = client.channelMediaPage(source.id, cursor.page)
         val newest = maxOf(cursor.newest, page.newestScannedId)
+        var copyTopic: Long? = null
         for (item in page.documents) {
             if (item.messageId <= cursor.latest) break
             ensureResponsive(drive)
             check(item.chatId == source.id)
             val mime = MimeTypes.effective(item.mimeType, item.fileName)
             val inserted = catalog.add(key.name, item, mime, ChannelKind.of(mime, item.animation))
+            if (source.copyFrom > 0 && source.id != drive && item.dateSeconds.toLong() >= source.copyFrom &&
+                ChannelKind.of(mime, item.animation) != ChannelKind.FILE) {
+                ensureActive(key, drive)
+                val current = decode(store.data.first()[key]).find { it.id == source.id && it.enabled }
+                if (current?.copyFrom == source.copyFrom && !settings.preferences.first().encryptFiles) {
+                    val title = "DiskGram • ${source.id}"
+                    val topic = copyTopic ?: (client.listTopics(drive).firstOrNull { it.name == title }?.topicId
+                        ?: client.createTopic(drive, title) ?: error("Falha ao criar a pasta do canal"))
+                    copyTopic = topic
+                    val marker = "DGcopy${source.id.toString().replace("-", "n")}m${item.messageId}"
+                    try {
+                        if (!client.backupMarkerExists(drive, topic, item, marker)) {
+                            client.copyChannelMedia(item, drive, topic, marker)
+                        }
+                    } catch (_: com.drdisagree.diskgram.core.telegram.ChannelMediaRestricted) {
+                        mutableStatus.update { it.copy(restricted = it.restricted + 1) }
+                        log(key, "O canal restringiu a cópia desta mídia.", channel = source.title)
+                    }
+                }
+            }
             if (inserted) added++ else existing++
             mutableStatus.update { if (inserted) it.copy(copied = it.copied + 1) else it.copy(existing = it.existing + 1) }
         }

@@ -33,6 +33,7 @@ import java.util.Date
 @Composable
 fun ChannelSyncScreen(
     logsOnly: Boolean, onSync: () -> Unit, onLogs: () -> Unit, onChannels: () -> Unit,
+    onArrivals: (() -> Unit)? = null,
     settings: SettingsRepository = koinInject(), channels: ChannelRepository = koinInject()
 ) {
     val prefs by settings.preferences.collectAsStateWithLifecycle(UserPreferences())
@@ -49,6 +50,7 @@ fun ChannelSyncScreen(
         Column(Modifier.fillMaxSize().padding(padding).padding(bottom = LocalBottomBarInset.current)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Perfil: ${drives.firstOrNull { it.chatId == drive }?.displayName ?: "nenhuma unidade"}", Modifier.weight(1f))
+                if (onArrivals != null) TextButton(onClick = onArrivals) { Text("Novidades") }
                 TextButton(onClick = onChannels) { Text("Unidades") }
             }
             ChannelSyncTabs(logsOnly, onSync, onLogs)

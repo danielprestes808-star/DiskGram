@@ -132,6 +132,11 @@ interface FileDao {
     )
     fun observeRecent(limit: Int, chatId: Long?): Flow<List<FileEntity>>
 
+    @Query("""SELECT * FROM files WHERE trashedAt IS NULL AND chatId = :drive
+        AND isHidden = 0 AND isArchived = 0 AND category IN ('IMAGE','VIDEO','AUDIO')
+        ORDER BY addedAt DESC, id LIMIT :limit""")
+    fun observeArrivals(drive: Long, limit: Int): Flow<List<FileEntity>>
+
     @Query(
         """SELECT * FROM files
            WHERE trashedAt IS NULL AND isFavorite = 1 AND chatId IS :chatId
@@ -341,6 +346,8 @@ interface FileDao {
            remoteFileId = :remoteFileId, remoteUniqueId = :remoteUniqueId,
            iconFileId = COALESCE(:iconFileId, iconFileId),
            isEncrypted = :encrypted,
+           addedAt = CASE WHEN messageId IS NULL AND :messageId IS NOT NULL AND :state = 'BACKED_UP'
+               THEN :completedAt ELSE addedAt END,
            backupState = :state WHERE id = :id"""
     )
     suspend fun setRemoteMapping(
@@ -351,7 +358,8 @@ interface FileDao {
         remoteUniqueId: String?,
         state: BackupState,
         encrypted: Boolean,
-        iconFileId: String? = null
+        iconFileId: String? = null,
+        completedAt: Long = kotlin.time.Clock.System.now().toEpochMilliseconds()
     )
 
     @Query(

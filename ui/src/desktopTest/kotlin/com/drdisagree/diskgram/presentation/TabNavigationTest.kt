@@ -28,6 +28,7 @@ class TabNavigationTest {
                 composable<Route.GalleryAlbum> {}
                 composable<Route.ChannelSync> {}
                 composable<Route.Settings> {}
+                composable<Route.Devices> {}
                 composable<Route.Offline> {}
                 composable<Route.Trash> {}
                 composable<Route.SyncLogs> {}
@@ -66,7 +67,7 @@ class TabNavigationTest {
             }
         }
         rule.runOnIdle {
-            assertTrue(nav.currentDestination?.hasRoute(Route.Settings::class) == true)
+            assertTrue(nav.currentDestination?.hasRoute(Route.Devices::class) == true)
             assertTrue(nav.previousBackStackEntry?.destination?.hasRoute(Route.Home::class) == true)
         }
     }
@@ -93,7 +94,8 @@ class TabNavigationTest {
             select(TopLevelDestination.HOME,tabs)
             select(TopLevelDestination.FILES,tabs)
             select(TopLevelDestination.GALLERY,tabs)
-            select(TopLevelDestination.SETTINGS.takeIf { it in tabs } ?: TopLevelDestination.OPTIONS,tabs)
+            select(TopLevelDestination.DEVICES,tabs)
+            if (TopLevelDestination.OPTIONS in tabs) select(TopLevelDestination.OPTIONS,tabs)
             select(TopLevelDestination.HOME,tabs)
         }
     }

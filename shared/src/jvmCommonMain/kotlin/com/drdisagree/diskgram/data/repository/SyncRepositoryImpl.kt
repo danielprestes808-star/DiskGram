@@ -573,7 +573,7 @@ class SyncRepositoryImpl(
                 local?.modifiedAt ?: Long.MIN_VALUE,
                 manifest?.modifiedAt ?: existing?.modifiedAt ?: (document.dateSeconds * 1000L)
             ),
-            addedAt = existing?.addedAt ?: now,
+            addedAt = existing?.addedAt ?: (document.dateSeconds * 1000L).takeIf { it > 0 } ?: now,
             origin = when {
                 local != null -> local.origin
                 manifest?.origin != null -> manifest.origin

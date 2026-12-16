@@ -60,6 +60,7 @@
 
     <!-- Bottom navigation -->
     <string name="nav_files">File</string>
+    <string name="nav_devices">Perangkat</string>
     <string name="nav_gallery">Galeri</string>
     <string name="nav_home">Beranda</string>
     <string name="nav_settings">Pengaturan</string>

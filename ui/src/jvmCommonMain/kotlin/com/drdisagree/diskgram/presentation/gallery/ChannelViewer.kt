@@ -80,6 +80,9 @@ private fun ChannelViewer(
     if (item.hidden) androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { close() }
     val uri = LocalUriHandler.current
     val drive = item.scope.substringAfterLast('_').toLong()
+    LaunchedEffect(item.scope, item.chat, item.message) {
+        service.markArrivals(drive, setOf("c:${item.chat}:${item.message}"))
+    }
     val options by remember(drive) { service.options(drive).catch { } }.collectAsState(LibraryOptions())
     var remote by remember { mutableStateOf<String?>(null) }
     var path by remember { mutableStateOf<String?>(null) }

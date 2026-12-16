@@ -51,6 +51,19 @@ class AppNotifications(
     }
 
     @SuppressLint("MissingPermission")
+    fun notifyArrivals(message: String) {
+        if (!hasPermission()) return
+        val notification = NotificationCompat.Builder(context, CHANNEL_BACKUP)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Novidades de hoje")
+            .setContentText(message)
+            .setContentIntent(screenIntent(NotificationDestinations.ARRIVALS, 1008))
+            .setAutoCancel(true)
+            .build()
+        NotificationManagerCompat.from(context).notify(1008, notification)
+    }
+
+    @SuppressLint("MissingPermission")
     fun notifyUpdate(title: String, message: String, version: String) {
         if (!hasPermission()) return
         val notification = NotificationCompat.Builder(context, CHANNEL_UPDATES)

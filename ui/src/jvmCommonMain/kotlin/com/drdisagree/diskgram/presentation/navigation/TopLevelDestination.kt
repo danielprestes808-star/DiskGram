@@ -26,6 +26,9 @@ import com.drdisagree.diskgram.resources.trash
 import com.drdisagree.diskgram.resources.Res
 import com.drdisagree.diskgram.resources.nav_files
 import com.drdisagree.diskgram.resources.nav_gallery
+import com.drdisagree.diskgram.resources.nav_devices
+import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material.icons.outlined.Devices
 import com.drdisagree.diskgram.resources.nav_home
 import com.drdisagree.diskgram.resources.nav_log
 import com.drdisagree.diskgram.resources.nav_options
@@ -46,6 +49,7 @@ enum class TopLevelDestination(
         Icons.AutoMirrored.Outlined.InsertDriveFile,
         Icons.AutoMirrored.Filled.InsertDriveFile
     ),
+    DEVICES(Route.Devices, Res.string.nav_devices, Icons.Outlined.Devices, Icons.Filled.Devices),
     GALLERY(Route.Gallery, Res.string.nav_gallery, Icons.Outlined.Photo, Icons.Filled.Photo),
     UNIT(Route.Home, Res.string.nav_unit, Icons.Outlined.Home, Icons.Filled.Home),
     SYNC(
@@ -67,7 +71,7 @@ enum class TopLevelDestination(
     SETTINGS(Route.Settings, Res.string.nav_options, Icons.Outlined.Settings, Icons.Filled.Settings);
 
     companion object {
-        val mobileEntries = listOf(HOME, FILES, GALLERY, SYNC, SETTINGS)
-        val desktopEntries = listOf(HOME, FILES, GALLERY, SYNC, OFFLINE, TRASH, LOG, OPTIONS)
+        val mobileEntries = listOf(HOME, FILES, GALLERY, SYNC, DEVICES)
+        val desktopEntries = listOf(HOME, FILES, GALLERY, SYNC, DEVICES, OFFLINE, TRASH, LOG, OPTIONS)
     }
 }

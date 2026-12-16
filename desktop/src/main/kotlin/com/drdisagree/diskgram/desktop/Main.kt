@@ -152,6 +152,12 @@ fun main(args: Array<String>) {
         val mount = explorerDrive?.state?.collectAsState()?.value
         val keepRunning = if (mount?.mounted == true) true else policyRunning
         val trayState = rememberTrayState()
+        LaunchedEffect(trayState) {
+            val services = getKoin()
+            services.get<com.drdisagree.diskgram.data.repository.ChannelBackups>().monitorSummaries(services.get()) {
+                trayState.sendNotification(Notification("Novidades de hoje", it))
+            }
+        }
         val showWindow: () -> Unit = {
             windowVisible = true
             windowState.isMinimized = false

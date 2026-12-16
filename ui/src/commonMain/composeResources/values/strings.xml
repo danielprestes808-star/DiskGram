@@ -71,6 +71,7 @@
 
     <!-- Bottom navigation -->
     <string name="nav_files">Files</string>
+    <string name="nav_devices">Devices</string>
     <string name="nav_gallery">Gallery</string>
     <string name="nav_home">Home</string>
     <string name="nav_unit">Unit</string>

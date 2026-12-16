@@ -184,6 +184,9 @@ class FileRepositoryImpl(
     override suspend fun getFiles(ids: List<String>): List<DriveFile> =
         rowsByIds(ids).map { it.toDomain() }
 
+    override fun observeArrivals(drive: Long, limit: Int): Flow<List<DriveFile>> =
+        fileDao.observeArrivals(drive, limit).map { rows -> rows.map { it.toDomain() } }
+
     override fun observeRecent(limit: Int): Flow<List<DriveFile>> =
         activeChannel.observe().flatMapLatest { chatId ->
             fileDao.observeRecent(limit, chatId).map { list -> list.map { it.toDomain() } }

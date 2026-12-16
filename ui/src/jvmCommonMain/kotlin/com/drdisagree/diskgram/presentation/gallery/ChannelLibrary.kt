@@ -45,7 +45,7 @@ internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, service: ChannelBac
     val revision by service.revision.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom = LocalBottomBarInset.current)) {
-        MediaOriginSelector(GalleryOrigin.CHANNELS, select)
+        MediaOriginSelector(GalleryOrigin.CHANNELS, onSelect = select)
         val drive = prefs.storageChatId
         if (drive == null) {
             Text("Escolha uma unidade para carregar o perfil de sincronização.")

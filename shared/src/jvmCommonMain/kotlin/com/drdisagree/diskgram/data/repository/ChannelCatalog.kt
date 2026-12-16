@@ -11,14 +11,16 @@ data class ChannelEntry(
     val date: Long, val thumb: ByteArray?, val kind: String,
     val bytes: Long = 0, val duration: Long = 0, val height: Long = 0,
     val favorite: Boolean = false, val later: Boolean = false, val hidden: Boolean = false,
-    val album: String = "", val position: Long = 0, val played: Long = 0, val scope: String = ""
+    val album: String = "", val position: Long = 0, val played: Long = 0, val scope: String = "",
+    val indexedAt: Long = 0
 )
 
 enum class Shelf { ALL, FAVORITES, LATER, HISTORY, RESUME, DUPLICATES, HIDDEN }
 
 data class MediaFilter(
     val shelf: Shelf = Shelf.ALL, val album: String = "", val since: Long = 0,
-    val minBytes: Long = 0, val minDuration: Long = 0, val minHeight: Long = 0
+    val minBytes: Long = 0, val minDuration: Long = 0, val minHeight: Long = 0,
+    val arrivals: Boolean = false, val arrivalLimit: Int = 61
 )
 
 /** Kinds stored in the catalog. They drive the gallery filters. */
@@ -50,13 +52,14 @@ open class ChannelCatalog(private val file: File) {
             val columns = connection.prepare("PRAGMA table_info(media)").use { q ->
                 buildSet { while (q.step()) add(q.getText(1)) }
             }
-            val extra = listOf("bytes", "duration", "height", "favorite", "later", "hidden", "position", "played")
+            val extra = listOf("bytes", "duration", "height", "favorite", "later", "hidden", "position", "played", "indexedAt")
                 .associateWith { "INTEGER NOT NULL DEFAULT 0" } +
                 listOf("album", "identity", "caption").associateWith { "TEXT NOT NULL DEFAULT ''" }
             for ((column, type) in extra) if (column !in columns) {
                 connection.prepare("ALTER TABLE media ADD COLUMN $column $type").use { it.step() }
             }
             connection.prepare("CREATE INDEX IF NOT EXISTS identities ON media(scope,identity)").use { it.step() }
+            connection.prepare("CREATE INDEX IF NOT EXISTS arrivals ON media(scope,indexedAt DESC,chat,msg DESC)").use { it.step() }
             // Catalogs created before kinds existed only stored media MIME types.
             if ("kind" !in columns) connection.prepare("ALTER TABLE media ADD COLUMN kind TEXT").use { it.step() }
             connection.prepare("UPDATE media SET kind = CASE WHEN kind IS NULL OR kind = '' THEN CASE WHEN mime LIKE 'image/%' THEN 'image' WHEN mime LIKE 'video/%' THEN 'video' WHEN mime LIKE 'audio/%' THEN 'audio' ELSE 'file' END ELSE kind END WHERE kind IS NULL OR kind = ''").use { it.step() }
@@ -69,7 +72,7 @@ open class ChannelCatalog(private val file: File) {
         scope: String, item: RemoteDocument, mime: String, kind: String = ChannelKind.of(mime)
     ) = withContext(Dispatchers.IO) {
         synchronized(this@ChannelCatalog) {
-            db.prepare("INSERT OR IGNORE INTO media(scope,chat,msg,name,mime,date,thumb,kind,bytes,duration,height,identity,caption) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)").use {
+            db.prepare("INSERT OR IGNORE INTO media(scope,chat,msg,name,mime,date,thumb,kind,bytes,duration,height,identity,caption,indexedAt) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)").use {
                 it.bindText(1, scope)
                 it.bindLong(2, item.chatId)
                 it.bindLong(3, item.messageId)
@@ -84,6 +87,7 @@ open class ChannelCatalog(private val file: File) {
                 it.bindLong(11, item.height.toLong())
                 it.bindText(12, item.uniqueFileId)
                 it.bindText(13, item.caption.lowercase())
+                it.bindLong(14, System.currentTimeMillis())
                 it.step()
             }
             val inserted = db.prepare("SELECT changes()").use { it.step() && it.getLong(0) == 1L }
@@ -202,16 +206,17 @@ open class ChannelCatalog(private val file: File) {
                 Shelf.DUPLICATES -> "identity<>'' AND EXISTS (SELECT 1 FROM media d WHERE d.scope=m.scope AND d.identity=m.identity AND d.hidden=0 AND d.chat IN ($chats) AND (d.chat<>m.chat OR d.msg<>m.msg))"
                 else -> "1"
             }
-            val order = if (filter.shelf in listOf(Shelf.HISTORY, Shelf.RESUME)) "played" else "date"
+            val order = if (filter.arrivals) "indexedAt" else if (filter.shelf in listOf(Shelf.HISTORY, Shelf.RESUME)) "played" else "date"
             val cursor = if (after == null) "" else {
-                val value = if (order == "played") after.played else after.date
+                val value = if (filter.arrivals) after.indexedAt else if (order == "played") after.played else after.date
                 "AND ($order < $value OR ($order=$value AND (chat>${after.chat} OR (chat=${after.chat} AND msg<${after.message})))) "
             }
-            val sql = "SELECT chat,msg,name,mime,date,thumb,kind,bytes,duration,height,favorite,later,hidden,album,position,played FROM media m WHERE scope=? AND chat IN ($chats) " +
+            val sql = "SELECT chat,msg,name,mime,date,thumb,kind,bytes,duration,height,favorite,later,hidden,album,position,played,indexedAt FROM media m WHERE scope=? AND chat IN ($chats) " +
                 "AND (? = '' OR kind = ?) AND (instr(lower(name),lower(?))>0 OR instr(caption,?)>0 OR instr(lower(album),lower(?))>0) " +
                 "AND hidden=${if (filter.shelf == Shelf.HIDDEN) 1 else 0} AND ($shelf) AND (?='' OR album=?) " +
                 "AND date>=${filter.since} AND bytes>=${filter.minBytes} AND duration>=${filter.minDuration} AND height>=${filter.minHeight} " +
-                cursor + "ORDER BY $order DESC,chat,msg DESC LIMIT 61 OFFSET ?"
+                (if (filter.arrivals) "AND indexedAt>0 AND kind!='file' " else "") +
+                cursor + "ORDER BY $order DESC,chat,msg DESC LIMIT ${filter.arrivalLimit.coerceIn(1, 5000)} OFFSET ?"
             db.prepare(sql).use { q ->
                 q.bindText(1, scope)
                 q.bindText(2, kind)
@@ -224,7 +229,7 @@ open class ChannelCatalog(private val file: File) {
                     while (q.step()) add(ChannelEntry(q.getLong(0), q.getLong(1), q.getText(2), q.getText(3),
                         q.getLong(4), if (q.isNull(5)) null else q.getBlob(5), q.getText(6),
                         q.getLong(7), q.getLong(8), q.getLong(9), q.getLong(10) == 1L, q.getLong(11) == 1L,
-                        q.getLong(12) == 1L, q.getText(13), q.getLong(14), q.getLong(15), scope))
+                        q.getLong(12) == 1L, q.getText(13), q.getLong(14), q.getLong(15), scope, q.getLong(16)))
                 }
             }
         }

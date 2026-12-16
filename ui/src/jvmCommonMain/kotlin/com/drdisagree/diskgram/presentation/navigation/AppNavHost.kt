@@ -92,6 +92,8 @@ fun AppNavHost(
         composable<Route.Home> {
             UnderBottomBar {
                 HomeScreen(
+                    onSettings = { navController.navigateOnce(Route.Settings) },
+                    onArrivals = { navController.navigateOnce(Route.Arrivals) },
                     onOpenFile = { id, sequence ->
                         navController.navigateOnce(sequence.routeFor(id))
                     },
@@ -149,10 +151,25 @@ fun AppNavHost(
                 )
             }
         }
+        composable<Route.Devices> {
+            UnderBottomBar {
+                com.drdisagree.diskgram.presentation.home.DevicesScreen { navController.navigateOnce(it) }
+            }
+        }
+        composable<Route.Arrivals> {
+            UnderBottomBar {
+                com.drdisagree.diskgram.presentation.gallery.Arrivals(
+                    onOpenFile = { id, sequence -> navController.navigateOnce(sequence.routeFor(id)) },
+                    back = { navController.popBackStackOnce() },
+                    transfers = { navController.navigateOnce(Route.Transfers) }
+                )
+            }
+        }
         composable<Route.Gallery> {
             UnderBottomBar {
                 val unfiledAlbumName = stringResource(Res.string.album_not_in_folder)
                 GalleryScreen(
+                    onArrivals = { navController.navigateOnce(Route.Arrivals) },
                     onOpenDrives = { navController.navigateOnce(Route.Channels) },
                     onOpenFile = { id, sequence ->
                         navController.navigateOnce(sequence.routeFor(id))
@@ -233,6 +250,7 @@ fun AppNavHost(
             UnderBottomBar {
                 com.drdisagree.diskgram.presentation.channels.ChannelSyncScreen(
                     logsOnly = false,
+                    onArrivals = { navController.navigateOnce(Route.Arrivals) },
                     onSync = {},
                     onLogs = { navController.navigateOnce(Route.SyncLogs) },
                     onChannels = { navController.navigateOnce(Route.Channels) }
@@ -258,7 +276,7 @@ fun AppNavHost(
         composable<Route.Settings> {
             UnderBottomBar {
                 SettingsScreen(
-                    onBack = null,
+                    onBack = { navController.popBackStackOnce() },
                     onOpenSection = { section ->
                         navController.navigateOnce(Route.SettingsSection(section.name))
                     }

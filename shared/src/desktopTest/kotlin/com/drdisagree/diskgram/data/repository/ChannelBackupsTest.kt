@@ -36,11 +36,17 @@ class ChannelBackupsTest {
                 override suspend fun listTopics(chatId: Long, enableForum: Boolean) = titles.map { TopicInfo(it.key, it.value) }
                 override suspend fun createTopic(chatId: Long, name: String): Long = (titles.keys.max()+1).also { titles[it]=name }
                 override suspend fun renameTopic(chatId: Long, topicId: Long, title: String) { titles[topicId]=title }
+                override suspend fun backupMarkerExists(destination: Long, topic: Long, source: RemoteDocument, marker: String) =
+                    (topic to marker) in markers
+                override suspend fun copyChannelMedia(source: RemoteDocument, destination: Long, topic: Long, marker: String) {
+                    check(destination == TEST_CHAT)
+                    markers.add(topic to marker)
+                }
                 override suspend fun channelMediaPage(source: Long, cursor: Long): RemoteDocumentPage {
                     fun media(id: Long, name: String) = document(id,"").copy(chatId=source,fileName=name)
                     return when (cursor) {
                         0L -> RemoteDocumentPage(buildList {
-                            if (newMedia) add(media(8,"new.jpg"))
+                            if (newMedia) add(media(8,"new.jpg").copy(mimeType = "image/jpeg", dateSeconds = (System.currentTimeMillis()/1000 + 5).toInt()))
                             add(media(6,"picture.jpg")); add(media(5,"skip.pdf"))
                         },5)
                         5L -> RemoteDocumentPage(listOf(media(3,"original.mp4"),media(2,"original.png")),0)
@@ -69,9 +75,12 @@ class ChannelBackupsTest {
             assertEquals(10L,sent[10L to 2L])
             assertEquals(20L,sent[20L to 2L])
             next.select(TEST_CHAT,b,false)
+            assertTrue(markers.isEmpty())
+            next.autoCopy(TEST_CHAT, a.id, true)
             newMedia=true; renamed=true
             repeat(2) { next.run(TEST_CHAT) }
             assertEquals(9,sent.size)
+            assertEquals(1, markers.size)
             assertEquals("Cinema",titles[55L])
             assertFalse(sent.containsKey(20L to 8L))
             next.select(TEST_CHAT,b,true)
