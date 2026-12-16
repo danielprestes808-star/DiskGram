@@ -53,12 +53,17 @@ import com.drdisagree.diskgram.presentation.platform.LocalAppVersion
 import com.drdisagree.diskgram.presentation.platform.LocalUrlOpener
 import com.drdisagree.diskgram.presentation.components.UpdateDialog
 
+val LocalShowReadyUpdate = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
     val urlOpener = LocalUrlOpener.current
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val progress by viewModel.updateProgress.collectAsStateWithLifecycle()
+    val showReady = LocalShowReadyUpdate.current.takeIf {
+        progress == com.drdisagree.diskgram.core.update.UpdateProgress.INSTALL_ON_EXIT
+    }
     val checking = updateState is UpdateState.Checking
 
     Column(
@@ -96,11 +101,12 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
     SettingsGroup {
         add {
             SettingsClickRow(
-                title = stringResource(Res.string.about_check_updates),
+                title = if (showReady != null) "Ver atualização pronta" else stringResource(Res.string.about_check_updates),
                 icon = Icons.Filled.Update,
                 subtitle = when (progress) {
                     com.drdisagree.diskgram.core.update.UpdateProgress.DOWNLOADING -> stringResource(Res.string.about_update_downloading)
-                    com.drdisagree.diskgram.core.update.UpdateProgress.INSTALL_ON_EXIT -> stringResource(Res.string.about_update_on_exit)
+                    com.drdisagree.diskgram.core.update.UpdateProgress.INSTALL_ON_EXIT ->
+                        if (showReady != null) "Atualize e reabra agora ou instale ao sair." else stringResource(Res.string.about_update_on_exit)
                     com.drdisagree.diskgram.core.update.UpdateProgress.SENT_TO_SYSTEM -> stringResource(Res.string.about_update_sent)
                     else -> when (val current = updateState) {
                     is UpdateState.Available -> stringResource(
@@ -112,7 +118,7 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
                     UpdateState.Idle -> stringResource(Res.string.about_check_updates_summary)
                     }
                 },
-                onClick = { if (!checking) viewModel.checkForUpdates() },
+                onClick = { if (showReady != null) showReady() else if (!checking) viewModel.checkForUpdates() },
                 trailing = if (checking) {
                     { LoadingIndicator(modifier = Modifier.size(24.dp)) }
                 } else null

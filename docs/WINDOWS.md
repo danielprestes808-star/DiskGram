@@ -1,5 +1,14 @@
 # DiskGram no Explorador do Windows
 
+## Atualizações a partir da versão 5.0.1
+
+Quando o download e a verificação terminarem, o DiskGram oferece duas opções no Windows.
+
+- **Atualizar e reabrir** inicia o instalador, encerra o DiskGram e volta ao mesmo perfil. O botão aguarda a fila de transferências e a sincronização de canais. Salve o trabalho e feche arquivos abertos na unidade virtual antes de reiniciar.
+- **Ao sair** permite continuar usando o programa. A atualização será instalada quando o processo terminar. Fechar a janela pode manter o DiskGram na bandeja.
+
+Para rever a escolha, use **Ajustes → Sobre → Ver atualização pronta** ou **Atualização pronta** no menu da bandeja. A versão instalada recebe o MSI e a portátil recebe o ZIP. O instalador confere o SHA-256 do pacote antes de substituir os arquivos. O registro fica em `updates/install.log` no cache do perfil.
+
 ## Primeira configuração
 
 1. Em Sincronização de canais, escolha as fontes automáticas. Revise canais, grupos, Mensagens Salvas e conversas privadas separadamente. Fontes protegidas são ignoradas. A indexação registra o catálogo e pode levar vários ciclos.

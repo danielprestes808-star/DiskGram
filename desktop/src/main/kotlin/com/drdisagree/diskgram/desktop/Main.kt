@@ -106,6 +106,7 @@ fun main(args: Array<String>) {
         }
         exitProcess(0)
     }
+    val updates = getKoin().getOrNull<WindowsUpdateInstaller>()
     val settingsRepository = getKoin().get<SettingsRepository>()
     val startHidden = DesktopAutoStart.BACKGROUND_ARG in args && runBlocking {
         settingsRepository.preferences.first().let { it.onboardingComplete && it.autoBackupEnabled }
@@ -152,6 +153,10 @@ fun main(args: Array<String>) {
         val mount = explorerDrive?.state?.collectAsState()?.value
         val keepRunning = if (mount?.mounted == true) true else policyRunning
         val trayState = rememberTrayState()
+        val ready = updates?.ready?.collectAsState()?.value
+        val restart = updates?.exitRequested?.collectAsState()?.value
+        LaunchedEffect(restart) { if (restart == true) exitApplication() }
+        var showReady by remember(ready) { mutableStateOf(true) }
         LaunchedEffect(trayState) {
             val services = getKoin()
             services.get<com.drdisagree.diskgram.data.repository.ChannelBackups>().monitorSummaries(services.get()) {
@@ -213,6 +218,10 @@ fun main(args: Array<String>) {
                         }
                     })
                     Separator()
+                    if (ready != null) Item("Atualização pronta", onClick = {
+                        showReady = true
+                        showWindow()
+                    })
                     Item(stringResource(DesktopRes.string.tray_quit), onClick = ::exitApplication)
                 }
             )
@@ -273,12 +282,25 @@ fun main(args: Array<String>) {
             LaunchedEffect(darkTitleBar) { WindowsTitleBar.setDark(window, darkTitleBar) }
             CompositionLocalProvider(LocalFullscreenController provides fullscreenController,
                 com.drdisagree.diskgram.presentation.channels.LocalExplorerDriveControls provides { explorerDrive?.let { ExplorerDriveButton(it) } }) {
-                ProvideDesktopPlatformActions {
-                    DiskGramApp(
-                        pendingShare = getKoin().get<PendingShare>(),
-                        notificationDestination = null,
-                        onDestinationHandled = {}
-                    )
+                androidx.compose.foundation.layout.Column {
+                    if (updates != null && windowVisible) {
+                        com.drdisagree.diskgram.presentation.theme.DiskGramTheme(darkTheme = darkTitleBar) {
+                            WindowsUpdateBanner(updates, ready, showReady, mount,
+                                later = { showReady = false })
+                        }
+                    }
+                    CompositionLocalProvider(
+                        com.drdisagree.diskgram.presentation.settings.LocalShowReadyUpdate provides
+                            if (ready != null) ({ showReady = true }) else null
+                    ) {
+                        ProvideDesktopPlatformActions {
+                            DiskGramApp(
+                                pendingShare = getKoin().get<PendingShare>(),
+                                notificationDestination = null,
+                                onDestinationHandled = {}
+                            )
+                        }
+                    }
                 }
             }
         }

@@ -140,8 +140,10 @@ val desktopModule = module {
     singleOf(::TelegramPacer)
     singleOf(::ProxyProbe)
     singleOf(::AppLockManager)
-    single { UpdateChecker(BuildInfo.VERSION, if (System.getProperty("os.name").startsWith("Windows"))
-        com.drdisagree.diskgram.desktop.WindowsUpdateInstaller(get()) else null) }
+    if (System.getProperty("os.name").startsWith("Windows")) {
+        single { com.drdisagree.diskgram.desktop.WindowsUpdateInstaller(get()) }
+    }
+    single { UpdateChecker(BuildInfo.VERSION, getOrNull<com.drdisagree.diskgram.desktop.WindowsUpdateInstaller>()) }
     singleOf(::DesktopPermissionChecker) bind PermissionChecker::class
     singleOf(::DesktopStandardFolderPaths) bind StandardFolderPaths::class
     singleOf(::DesktopPlatformCapabilities) bind PlatformCapabilities::class
