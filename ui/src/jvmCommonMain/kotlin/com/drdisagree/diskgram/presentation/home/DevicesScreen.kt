@@ -81,6 +81,11 @@ internal fun DevicesScreen(navigate: (Route) -> Unit) {
                         state.lastBackupAt?.let { Text("Último backup em " + DateFormat.getDateTimeInstance().format(Date(it))) }
                     }
                     Button({ navigate(Route.Channels) }) { Text("Gerenciar unidades") }
+                    val handler = androidx.compose.ui.platform.LocalUriHandler.current
+                    TextButton({
+                        runCatching { handler.openUri("https://danielprestes808-star.github.io/DiskGram/web.html") }
+                            .onFailure { result = "Não foi possível abrir o navegador." }
+                    }) { Text("Abrir ferramentas Web · cofre e digitalização") }
                     if (drive != null) LocalExplorerDriveControls.current()
                 }
             }
@@ -112,17 +117,23 @@ internal fun DevicesScreen(navigate: (Route) -> Unit) {
                                 Text("Ative nos dois aparelhos para compartilhar seleções e aparência com a chave da unidade. A galeria importa novas fontes permitidas sem ativar cópias. Desmarcações ficam neste aparelho.", style = MaterialTheme.typography.bodySmall)
                                 var notice by remember { mutableStateOf("") }
                                 if (notice.isNotBlank()) Text(notice)
+                                DeviceIdentity(linked, connect, drive.chatId, scope)
                                 linked.peers.forEach { peer ->
-                                    val name = if (peer.label == "PHONE") "Celular" else "Computador"
+                                    val name = peer.alias.ifBlank { if (peer.label == "PHONE") "Celular" else "Computador" }
+                                    peer.note?.let { note ->
+                                        androidx.compose.foundation.text.selection.SelectionContainer {
+                                            Text("Recado de $name · $note", color = MaterialTheme.colorScheme.primary)
+                                        }
+                                    }
                                     Text("$name · ${peer.id.take(6)} · registro de ${DateFormat.getDateTimeInstance().format(Date(peer.updated))}")
                                 }
                                 linked.peers.filter { linked.library && it.sources != null }.forEach { peer ->
                                     TextButton({
                                         scope.launch {
                                             notice = if (runCatching { connect.restoreLayout(drive.chatId, peer) }.getOrDefault(false))
-                                                "Colunas, agrupamento e fixados restaurados." else "Atualize e tente novamente."
+                                                "Aparência, ordenação, idiomas do player e fixados restaurados." else "Atualize e tente novamente."
                                         }
-                                    }) { Text("Usar aparência de ${peer.id.take(6)} · ${peer.sources} fontes") }
+                                    }) { Text("Restaurar aparência e player de ${peer.id.take(6)} · ${peer.sources} fontes") }
                                 }
                                 TextButton({ scope.launch { connect.sync(drive.chatId) } }, enabled = !linked.busy) {
                                     Text("Sincronizar agora")
@@ -203,6 +214,7 @@ internal fun DevicesScreen(navigate: (Route) -> Unit) {
 private fun SessionsPanel() {
     val client = koinInject<TelegramClient>()
     var expanded by remember { mutableStateOf(false) }
+    var identity by remember { mutableStateOf("") }
     var pending by remember { mutableStateOf<LinkedSession?>(null) }
     var sessions by remember { mutableStateOf(emptyList<LinkedSession>()) }
     var problem by remember { mutableStateOf("") }
@@ -213,6 +225,9 @@ private fun SessionsPanel() {
         if (!expanded) return@LaunchedEffect
         busy = true
         try {
+            val user = client.getCurrentUser()
+            identity = user.firstName + " · DG-" + java.security.MessageDigest.getInstance("SHA-256")
+                .digest("DiskGram/profile/${user.id}".toByteArray()).take(6).joinToString("") { "%02X".format(it) }
             sessions = client.linkedSessions()
             problem = ""
         } catch (e: CancellationException) { throw e }
@@ -226,6 +241,8 @@ private fun SessionsPanel() {
                 TextButton({ expanded = !expanded }, enabled = !busy) { Text(if (expanded) "Recolher" else "Consultar") }
             }
             if (expanded) {
+                if (identity.isNotBlank()) Text(identity, style = MaterialTheme.typography.titleMedium)
+                Text("Confira se o código DG é igual nos aparelhos. Para conectar outro, entre na mesma conta pelo QR do Telegram e restaure a chave da unidade em Segurança.")
                 Text("Sessões do Telegram com o mesmo identificador de aplicativo. A hora indica a última atividade.", style = MaterialTheme.typography.bodySmall)
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 sessions.forEach { session ->
@@ -302,4 +319,39 @@ private fun ActivityJournal(drive: Long, openTransfers: () -> Unit) {
         },
         confirmButton = { TextButton({ show = false }) { Text("Fechar") } },
         dismissButton = { TextButton({ show = false; openTransfers() }) { Text("Transferências") } })
+}
+
+@Composable
+private fun DeviceIdentity(state: com.drdisagree.diskgram.data.repository.ConnectState, connect: Continuity, drive: Long, scope: kotlinx.coroutines.CoroutineScope) {
+    var target by remember(drive) { mutableStateOf<String?>(null) }
+    var text by remember(drive) { mutableStateOf("") }
+    if (state.localId.isBlank()) return
+    TextButton({ text = state.alias; target = "" }) {
+        Text("Este aparelho · " + state.alias.ifBlank { state.localId } + " · Renomear")
+    }
+    for (p in state.peers) {
+        TextButton({ text = ""; target = p.id }) {
+            Text("Enviar recado para " + p.alias.ifBlank { p.id.take(6) })
+        }
+    }
+    target?.let { id ->
+        AlertDialog(onDismissRequest = { target = null },
+            title = { Text(if (id.isEmpty()) "Nome do aparelho" else "Recado entre aparelhos") },
+            text = {
+                Column {
+                    if (id.isNotEmpty()) Text("Substitui seu último recado. Aparece por até 24 horas no destino. Os aparelhos com a mesma chave podem ler o registro. Evite dados sensíveis.")
+                    OutlinedTextField(text, { text = it.take(if (id.isEmpty()) 40 else 2000) },
+                        singleLine = id.isEmpty(), label = { Text(if (id.isEmpty()) "Nome" else "Texto ou link") })
+                }
+            },
+            confirmButton = { Button({
+                val content = text.trim()
+                target = null
+                scope.launch {
+                    if (id.isEmpty()) connect.sync(drive, rename = content)
+                    else connect.sync(drive, send = com.drdisagree.diskgram.data.repository.DeviceNote(id, content, System.currentTimeMillis()))
+                }
+            }, enabled = text.isNotBlank() && !state.busy) { Text(if (id.isEmpty()) "Salvar" else "Enviar") } },
+            dismissButton = { TextButton({ target = null }) { Text("Cancelar") } })
+    }
 }

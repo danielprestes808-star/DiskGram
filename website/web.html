@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>DiskGram Web · Biblioteca local</title>
+<link rel="icon" href="assets/icon-32.png">
+<link rel="stylesheet" href="web.css">
+<header><a href="index.html"><img alt="" src="assets/icon-64.png" width="38">DiskGram <span>Web</span></a><button id="clear">Limpar sessão</button></header>
+<main>
+<p class="eyebrow">BIBLIOTECA LOCAL</p>
+<h1>Seus arquivos neste navegador</h1>
+<p>Abra arquivos deste aparelho sem enviá-los. Esta página funciona sem o PC e não acessa a sua conta do Telegram.</p>
+<div class="tools"><label class="primary">Adicionar arquivos<input id="pick" type="file" multiple></label>
+<label>Digitalizar<input id="scan" type="file" accept="image/*" capture="environment"></label>
+<button id="check">Buscar duplicados</button>
+<button id="vault">Cofre</button></div>
+<section id="secure" hidden>
+<h2>Cofre portátil</h2>
+<p>Abra um arquivo .dgv ou proteja um arquivo de até 64 MiB. Guarde a senha e o arquivo baixado. O original permanece no aparelho. Não há recuperação de senha.</p>
+<input id="pass" type="password" minlength="12" autocomplete="off" placeholder="Senha de 12 caracteres ou mais" aria-label="Senha do cofre">
+<label>Escolher arquivo<input type="file" id="lock"></label>
+</section>
+<section hidden id="viewer"><div class="tools"><strong id="title"></strong><button id="close">Fechar</button></div><div id="screen"></div><div class="tools" id="controls"></div></section>
+<output id="msg" role="status"></output>
+<div class="tools"><nav aria-label="Categorias"></nav><input type="search" placeholder="Buscar na biblioteca" aria-label="Buscar na biblioteca" id="search"></div>
+<p id="count"></p><div id="list"></div>
+</main>
+<script src="web.js"></script>
+</html>

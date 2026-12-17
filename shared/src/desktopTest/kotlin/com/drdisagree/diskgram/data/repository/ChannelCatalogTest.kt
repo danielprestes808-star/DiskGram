@@ -41,6 +41,25 @@ class ChannelCatalogTest {
         }
     }
 
+    @Test fun topicSelectionPreservesHistoryAndExcludesUnclassifiedMedia() = runBlocking {
+        withCatalog { db ->
+            val ids = listOf(TEST_CHAT)
+            val doc = document(1, "a.jpg", "image/jpeg").copy(forumTopicId = 12)
+            db.add("a", doc, doc.mimeType)
+            db.add("a", doc.copy(messageId = 2, forumTopicId = 19), doc.mimeType)
+            db.add("a", doc.copy(messageId = 3, forumTopicId = null), doc.mimeType)
+            db.restoreHistory("a", listOf(HistoryPoint(TEST_CHAT, 1, 100, 10, true, false, "", 1)))
+            db.filterTopics("a", TEST_CHAT, setOf(19))
+            assertEquals(1, db.list("a", ids, "", "", 0).size)
+            assertEquals(1, db.explorer("a", ids).size)
+            assertTrue(db.history("a", ids).isEmpty())
+            db.filterTopics("a", TEST_CHAT, emptySet())
+            db.add("a", doc, doc.mimeType)
+            assertEquals(3, db.list("a", ids, "", "", 0).size)
+            assertTrue(db.history("a", ids).single().favorite)
+        }
+    }
+
     @Test fun storesEveryKindFiltersAndPaginates() = runBlocking {
         withCatalog { catalog ->
             val scope = "scope"

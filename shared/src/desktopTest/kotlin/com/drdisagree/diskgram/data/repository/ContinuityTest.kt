@@ -19,6 +19,13 @@ class ContinuityTest {
             transform(data.value).also { data.value = it }
     }
 
+    @Test fun restoresCompatiblePreferencesWithoutChangingBackupOrSecurity() {
+        val source = UserPreferences(gridSize = 6, preferredAudioLanguage = "pt", deleteAfterUpload = true)
+        val local = UserPreferences(appLockEnabled = true, storageChatId = 12, encryptFiles = true)
+        val restored = local.withPortableSettings(source.portableSettings() + ("albums" to "-1"))
+        assertEquals(local.copy(gridSize = 6, preferredAudioLanguage = "pt"), restored)
+    }
+
     @Test fun twoDevicesShareEncryptedHistoryOnlyWhenEnabled() = runBlocking {
         val settings = FakeSettings(UserPreferences(storageChatId = TEST_CHAT, keyBackupCreated = true))
         val docs = mutableListOf<RemoteDocument>()
@@ -39,6 +46,13 @@ class ContinuityTest {
                 files[doc.remoteFileId] = File(localPath).copyTo(File.createTempFile("dg-test-", ".bin"), true)
                 docs.add(doc)
                 return flowOf(TelegramUploadEvent.Completed(doc))
+            }
+            override suspend fun editDocument(chatId: Long, messageId: Long, localPath: String, caption: String): RemoteDocument {
+                val index = docs.indexOfFirst { it.messageId == messageId }
+                val doc = docs[index].copy(uniqueFileId = "update-${System.nanoTime()}", sizeBytes = File(localPath).length())
+                File(localPath).copyTo(files.getValue(doc.remoteFileId), true)
+                docs[index] = doc
+                return doc
             }
             override fun downloadDocument(remoteFileId: String) = files.getValue(remoteFileId).let {
                 flowOf(TelegramDownloadEvent.Completed(it.path, it.length()))
@@ -89,6 +103,12 @@ class ContinuityTest {
             assertTrue(mobile.restoreLayout(TEST_CHAT, mobile.state.value.peers.single()))
             assertEquals(6, restored.options(TEST_CHAT).first().columns)
             assertEquals(setOf(11L), restored.options(TEST_CHAT).first().pinned)
+            val recipient = mobile.state.value.peers.single().id
+            mobile.sync(TEST_CHAT, rename = "Telefone", send = DeviceNote(recipient, "Teste de recado", System.currentTimeMillis()))
+            assertFalse(files.values.any { it.readBytes().decodeToString().contains("Teste de recado") })
+            pc.sync(TEST_CHAT)
+            assertEquals("Telefone", pc.state.value.peers.single().alias)
+            assertEquals("Teste de recado", pc.state.value.peers.single().note)
             mobile.sync(TEST_CHAT, false)
             assertFalse(mobile.state.value.enabled)
         } finally { files.values.forEach { it.delete() } }

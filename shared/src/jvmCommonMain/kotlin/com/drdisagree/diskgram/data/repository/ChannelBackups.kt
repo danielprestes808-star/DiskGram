@@ -50,8 +50,10 @@ data class ChannelSelection(
     val id: Long, val title: String, val enabled: Boolean = true, val topic: Long? = null,
     val media: MediaCursor = MediaCursor(), val restricted: Long = 0, val metadataVersion: Int = 0,
     val automaticSource: ChatSource? = null,
-    val copyFrom: Long = 0, val group: SourceGroup? = null
-)
+    val copyFrom: Long = 0, val group: SourceGroup? = null, val topicIds: Set<Long> = emptySet()
+) {
+    fun includes(topicId: Long?) = topicIds.isEmpty() || (topicId != null && topicId in topicIds)
+}
 
 @Serializable
 data class LibraryOptions(
@@ -355,6 +357,23 @@ class ChannelBackups(
         return count
     }
 
+    suspend fun topics(chat: Long) = client.listTopics(chat, enableForum = false)
+
+    suspend fun setTopics(drive: Long, chat: Long, topics: Set<Long>) {
+        require(chat != drive && topics.all { it > 0 })
+        check(lock.tryLock()) { "Aguarde o fim da sincronização." }
+        try {
+            val key = key(drive)
+            ensureActive(key, drive)
+            update(key, chat) {
+                check(it.enabled && it.group == SourceGroup.SUPERGROUP)
+                it.copy(topicIds = topics, automaticSource = null, media = MediaCursor())
+            }
+            catalog.filterTopics(key.name, chat, topics)
+            refreshHistory()
+        } finally { lock.unlock() }
+    }
+
     suspend fun select(drive: Long, channel: BackupChannel, enabled: Boolean) {
         selectMany(drive, listOf(channel), enabled)
     }
@@ -429,7 +448,7 @@ class ChannelBackups(
             }.distinctUntilChanged().flatMapLatest { drive ->
                 if (drive == null) flowOf(null)
                 else combine(observeSelected(drive), options(drive)) { channels, options ->
-                    Triple(drive, channels.filter { it.enabled && it.automaticSource == null }.map { it.id }.toSet(), options.autoSources)
+                    Triple(drive, channels.filter { it.enabled && it.automaticSource == null }.associate { it.id to it.topicIds }, options.autoSources)
                 }.retryWhen { _, _ -> delay(15_000L); true }
             }.distinctUntilChanged().debounce(1_000L).collect { selection ->
                 if (selection != null && (selection.second.isNotEmpty() || selection.third.isNotEmpty())) {
@@ -458,7 +477,9 @@ class ChannelBackups(
                         is MessageChange.Deleted -> catalog.remove(id.name, event.chat, change.messageIds)
                         is MessageChange.Updated -> {
                             val item = client.getDocument(event.chat, change.messageId) ?: return@collect
-                            if (key(drive) != id) return@collect
+                            if (key(drive) != id || decode(store.data.first()[id]).none {
+                                it.id == event.chat && it.enabled && it.includes(item.forumTopicId)
+                            }) return@collect
                             val mime = MimeTypes.effective(item.mimeType, item.fileName)
                             catalog.add(id.name, item, mime, ChannelKind.of(mime, item.animation))
                         }
@@ -520,6 +541,8 @@ class ChannelBackups(
                     val resume = if (source.topic != null || source.metadataVersion < 2)
                         source.copy(topic = null, media = MediaCursor(), metadataVersion = 2) else source
                     if (!task.started) {
+                        if (resume.group == SourceGroup.SUPERGROUP && resume.media == MediaCursor())
+                            catalog.filterTopics(key.name, source.id, resume.topicIds)
                         log(key, "Verificando mídias e retomando do último ponto salvo.", channel = channel.title)
                         update(key, source.id) {
                             it.copy(title = channel.title, topic = null, media = resume.media, group = channel.group, metadataVersion = 2)
@@ -604,6 +627,7 @@ class ChannelBackups(
         var copyTopic: Long? = null
         for (item in page.documents.sortedByDescending { it.messageId }) {
             if (item.messageId <= cursor.latest) break
+            if (!source.includes(item.forumTopicId)) continue
             ensureResponsive(drive)
             check(item.chatId == source.id)
             val mime = MimeTypes.effective(item.mimeType, item.fileName)

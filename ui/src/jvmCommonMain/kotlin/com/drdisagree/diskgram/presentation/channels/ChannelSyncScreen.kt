@@ -97,9 +97,25 @@ internal fun ChannelSyncPanel(drive: Long, backups: ChannelBackups = koinInject(
         val actual = if (ch in available) ch.group else missing.find { it.id == ch.id }?.group
         (group == null || actual == group) && (ch.title.contains(query, true) || ch.id.toString().contains(query))
     }
+    var forum by remember(drive) { mutableStateOf<BackupChannel?>(null) }
     val targets = visible
     val allSelected = targets.isNotEmpty() && targets.all { it.id in selected }
     val canEdit = !loading && !saving && !status.busy
+    forum?.let { chat ->
+        val source = subscriptions.firstOrNull { it.id == chat.id && it.enabled }
+        if (source != null) TopicPicker(chat, source.topicIds, backups, canEdit, { forum = null }) { topics ->
+            saving = true
+            scope.launch {
+                try {
+                    backups.setTopics(drive, chat.id, topics)
+                    forum = null
+                    error = ""
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { forum = null; error = "Não foi possível aplicar os tópicos. Confira a unidade e tente novamente." }
+                finally { saving = false }
+            }
+        }
+    }
     val options by remember(backups, drive) { backups.options(drive).catch { error = "Falha ao carregar preferências" } }
         .collectAsStateWithLifecycle(null)
     var discover by remember(drive) { mutableStateOf(false) }
@@ -226,6 +242,12 @@ internal fun ChannelSyncPanel(drive: Long, backups: ChannelBackups = koinInject(
                 }
                 Switch(checked, onCheckedChange = null, enabled = enabled)
             }
+            if (checked && channel.group == SourceGroup.SUPERGROUP && channel in available) {
+                val count = subscriptions.find { it.id == channel.id }?.topicIds?.size ?: 0
+                TextButton({ forum = channel }, enabled = canEdit) {
+                    Text(if (count == 0) "Tópicos · Todos" else "Tópicos selecionados · $count")
+                }
+            }
             HorizontalDivider()
         }
         if (!loading && visible.isEmpty()) item { Text(if (query.isBlank()) "Nenhum canal encontrado nesta conta." else "Nenhum canal corresponde à busca.") }
@@ -265,4 +287,52 @@ internal fun ChannelSyncLogsPanel(drive: Long, backups: ChannelBackups = koinInj
             }
         }
     }
+}
+
+@Composable
+private fun TopicPicker(chat: BackupChannel, initial: Set<Long>, service: ChannelBackups, editable: Boolean,
+    dismiss: () -> Unit, apply: (Set<Long>) -> Unit) {
+    var list by remember(chat.id) { mutableStateOf<List<com.drdisagree.diskgram.core.telegram.TopicInfo>?>(null) }
+    var selected by remember(chat.id) { mutableStateOf(initial) }
+    var all by remember(chat.id) { mutableStateOf(initial.isEmpty()) }
+    var failed by remember(chat.id) { mutableStateOf(false) }
+    var query by remember(chat.id) { mutableStateOf("") }
+    var attempt by remember(chat.id) { mutableIntStateOf(0) }
+    LaunchedEffect(chat.id, attempt) {
+        failed = false
+        try { list = service.topics(chat.id).distinctBy { it.topicId } }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { failed = true }
+    }
+    AlertDialog(onDismissRequest = dismiss, title = { Text(chat.title) }, text = {
+        Column {
+            Text("A seleção vale para a galeria e as cópias futuras neste aparelho. As cópias existentes serão mantidas.")
+            when {
+                failed -> TextButton({ attempt++ }) { Text("Falha ao carregar. Tentar novamente") }
+                list == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                list.isNullOrEmpty() -> Text("Nenhum tópico disponível.")
+                else -> {
+                    OutlinedTextField(query, { query = it }, label = { Text("Buscar tópico") }, singleLine = true)
+                    FilterChip(all, { all = true; selected = emptySet() }, { Text("Todos, inclusive novos") })
+                    if (!all && selected.isEmpty()) Text("Escolha um tópico ou use Todos.", color = MaterialTheme.colorScheme.error)
+                    LazyColumn(Modifier.weight(1f, fill = false)) {
+                        items(list.orEmpty().filter { it.name.contains(query, true) }, key = { it.topicId }) { topic ->
+                            val checked = topic.topicId in selected
+                            Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Checkbox) {
+                                all = false
+                                selected = if (it) selected + topic.topicId else selected - topic.topicId
+                            }, verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked, null)
+                                Text(topic.name)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }, confirmButton = {
+        Button({ apply(selected) }, enabled = editable && selected != initial && (all || selected.isNotEmpty()) && !list.isNullOrEmpty()) {
+            Text(if (all) "Sincronizar todos" else "Sincronizar ${selected.size}")
+        }
+    }, dismissButton = { TextButton(dismiss) { Text("Cancelar") } })
 }

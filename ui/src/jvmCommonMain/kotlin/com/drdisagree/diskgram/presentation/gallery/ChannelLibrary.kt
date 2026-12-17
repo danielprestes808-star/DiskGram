@@ -89,6 +89,7 @@ internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, service: ChannelBac
                 }
             }
             val albumRevision by service.albumRevision.collectAsStateWithLifecycle()
+            var theater by remember { mutableStateOf(false) }
             val request = listOf(names, group, channel, kind, query, filter, albumRevision)
 
             // Apply background updates at the top without jumping out of a deep scroll.
@@ -123,11 +124,16 @@ internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, service: ChannelBac
                 } catch (e: CancellationException) { throw e }
                 catch (_: Exception) { loading = false; error = "Falha ao consultar o catálogo." }
             }
+            if (theater) {
+                Cinema(service, drive, channel, group, options.blur, names, revision, status.busy) { theater = false }
+                return@key
+            }
             Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 BrandMark(Modifier.size(30.dp))
                 OutlinedTextField(query, { query = it }, Modifier.weight(1f).padding(horizontal = 8.dp),
                     placeholder = { Text("Nome, legenda ou álbum", maxLines = 1) }, singleLine = true,
                     shape = RoundedCornerShape(18.dp))
+                TextButton({ theater = true }) { Text("Cinema") }
                 TextButton({ showFilters = true }) { Text("Filtros") }
             }
             if (showFilters) LibraryFilters(filter, options, { filter = it }, { configure(it) }) { showFilters = false }
@@ -334,4 +340,63 @@ internal fun PinDialog(service: ChannelBackups, drive: Long, dismiss: () -> Unit
             }
         }, enabled = !busy && create != null && pin.length >= 6 && (create != true || pin == repeat)) { Text("Confirmar") }
     }, dismissButton = { TextButton(dismiss) { Text("Cancelar") } })
+}
+
+@Composable
+private fun Cinema(service: ChannelBackups, drive: Long, channel: Long?, group: SourceGroup?,
+    blur: Boolean, names: Map<Long, String>, revision: Long, syncing: Boolean, close: () -> Unit) {
+    val open = LocalOpenChannel.current
+    val sections = remember { listOf(
+        "Continuar assistindo" to MediaFilter(Shelf.RESUME),
+        "Adicionados recentemente" to MediaFilter(arrivals = true),
+        "Assistir mais tarde" to MediaFilter(Shelf.LATER),
+        "Favoritos" to MediaFilter(Shelf.FAVORITES),
+        "Vídeos de 10 minutos ou mais" to MediaFilter(minDuration = 600)
+    ) }
+    var rails by remember { mutableStateOf(emptyMap<String, List<ChannelEntry>>()) }
+    var loading by remember { mutableStateOf(true) }
+    var problem by remember { mutableStateOf(false) }
+    var refresh by remember { mutableIntStateOf(0) }
+    LaunchedEffect(service) { service.edited.collect { refresh++ } }
+    LaunchedEffect(revision, syncing, names, refresh) {
+        problem = false
+        try {
+            if (syncing && rails.isNotEmpty()) delay(500)
+            rails = sections.associate { (name, filter) ->
+                name to service.entries(drive, channel, ChannelKind.VIDEO, "", 0, filter, group = group).take(24)
+            }.filterValues { it.isNotEmpty() }
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { problem = true }
+        finally { loading = false }
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("DiskGram Cinema", style = MaterialTheme.typography.titleLarge)
+            Text(channel?.let { names[it] } ?: group?.label ?: "Todos os canais", style = MaterialTheme.typography.bodySmall)
+        }
+        TextButton(close) { Text("Voltar à galeria") }
+    }
+    if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (problem) TextButton({ refresh++ }) { Text("Falha ao carregar. Tentar novamente") }
+    else if (!loading && rails.isEmpty()) Text("Nenhum vídeo disponível nesta seleção.", Modifier.padding(16.dp))
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
+        items(rails.keys.toList(), key = { it }) { label ->
+            val videos = rails.getValue(label)
+            Text(label, Modifier.padding(vertical = 10.dp), style = MaterialTheme.typography.titleMedium)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(videos, key = { "${it.chat}-${it.message}" }) { entry ->
+                    Column(Modifier.width(164.dp)) {
+                        MediaTile(entry, entry.name, blur, Modifier.fillMaxWidth()) { open(videos, entry) }
+                        if (!blur) {
+                            if (entry.position > 0 && entry.duration > 0)
+                                LinearProgressIndicator({ (entry.position / (entry.duration * 1000f)).coerceIn(0f, 1f) },
+                                    Modifier.fillMaxWidth())
+                            Text(names[entry.chat].orEmpty(), Modifier.padding(5.dp), maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

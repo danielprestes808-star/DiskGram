@@ -43,7 +43,7 @@ class ChannelBackupsTest {
                     markers.add(topic to marker)
                 }
                 override suspend fun channelMediaPage(source: Long, cursor: Long): RemoteDocumentPage {
-                    fun media(id: Long, name: String) = document(id,"").copy(chatId=source,fileName=name)
+                    fun media(id: Long, name: String) = document(id,"").copy(chatId=source,fileName=name,forumTopicId = if (source == b.id && id == 3L) 55L else null)
                     return when (cursor) {
                         0L -> RemoteDocumentPage(buildList {
                             if (newMedia) add(media(8,"new.jpg").copy(mimeType = "image/jpeg", dateSeconds = (System.currentTimeMillis()/1000 + 5).toInt()))
@@ -54,7 +54,7 @@ class ChannelBackupsTest {
                     }
                 }
             }
-            val index = object : ChannelCatalog(java.io.File("unused")) {
+            val index = object : ChannelCatalog(java.io.File.createTempFile("topic-test-", ".db").apply { deleteOnExit() }) {
                 override suspend fun add(scope: String, item: RemoteDocument, mime: String, kind: String): Boolean {
                     val key = item.chatId to item.messageId
                     val fresh = sent.put(key, item.chatId) == null
@@ -94,6 +94,13 @@ class ChannelBackupsTest {
             assertEquals(0L, next.selected(TEST_CHAT).single { it.id == a.id }.media.latest)
             repeat(2) { service().run(TEST_CHAT) }
             assertEquals(4, markers.size)
+            next.setTopics(TEST_CHAT, b.id, setOf(55L))
+            next.autoCopy(TEST_CHAT, b.id, true)
+            next.includeHistory(TEST_CHAT, setOf(b.id))
+            assertTrue(next.run(TEST_CHAT))
+            assertEquals(5, markers.size)
+            assertTrue(markers.any { it.second == "DGcopy20m3" })
+            assertEquals(setOf(55L), service().selected(TEST_CHAT).single { it.id == b.id }.topicIds)
             assertEquals(0,next.selected(TEST_CHAT+1).size)
             assertEquals(0,h.database.folderDao().childrenOf(null,TEST_CHAT).size)
         }

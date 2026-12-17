@@ -6,6 +6,7 @@ import com.drdisagree.diskgram.core.crypto.*
 import com.drdisagree.diskgram.core.files.AppStoragePaths
 import com.drdisagree.diskgram.core.telegram.*
 import com.drdisagree.diskgram.domain.repository.SettingsRepository
+import com.drdisagree.diskgram.domain.model.UserPreferences
 import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
@@ -26,21 +27,66 @@ internal data class HistoryPoint(
 @Serializable
 internal data class FilePosition(val ms: Long, val updated: Long)
 
+internal fun UserPreferences.portableSettings(): Map<String, String> = mapOf(
+    "theme" to theme.name,
+    "themeStyle" to themeStyle.name,
+    "layoutDensity" to layoutDensity.name,
+    "viewMode" to viewMode.name,
+    "galleryViewMode" to galleryViewMode.name,
+    "sortField" to sortField.name,
+    "sortDirection" to sortDirection.name,
+    "gallerySortField" to gallerySortField.name,
+    "gallerySortDirection" to gallerySortDirection.name,
+    "themeColor" to themeColor?.name.orEmpty(), "grid" to gridSize.toString(),
+    "galleryGrid" to galleryGridSize.toString(), "albums" to albumGridSize.toString(),
+    "textScale" to textPreviewScale.toString(), "audio" to preferredAudioLanguage,
+    "subtitles" to preferredSubtitleLanguage
+)
+
+private inline fun <reified T : Enum<T>> T.restore(value: String?) =
+    enumValues<T>().firstOrNull { it.name == value } ?: this
+
+internal fun UserPreferences.withPortableSettings(values: Map<String, String>): UserPreferences = copy(
+    theme = theme.restore(values["theme"]),
+    themeStyle = themeStyle.restore(values["themeStyle"]),
+    layoutDensity = layoutDensity.restore(values["layoutDensity"]),
+    viewMode = viewMode.restore(values["viewMode"]),
+    galleryViewMode = galleryViewMode.restore(values["galleryViewMode"]),
+    sortField = sortField.restore(values["sortField"]),
+    sortDirection = sortDirection.restore(values["sortDirection"]),
+    gallerySortField = gallerySortField.restore(values["gallerySortField"]),
+    gallerySortDirection = gallerySortDirection.restore(values["gallerySortDirection"]),
+    themeColor = when (val color = values["themeColor"]) {
+        null -> themeColor
+        "" -> null
+        else -> com.drdisagree.diskgram.domain.model.ThemeColor.entries.firstOrNull { it.name == color } ?: themeColor
+    },
+    gridSize = values["grid"]?.toIntOrNull()?.takeIf { it in 1..8 } ?: gridSize,
+    galleryGridSize = values["galleryGrid"]?.toIntOrNull()?.takeIf { it in 1..8 } ?: galleryGridSize,
+    albumGridSize = values["albums"]?.toIntOrNull()?.takeIf { it in 1..8 } ?: albumGridSize,
+    textPreviewScale = values["textScale"]?.toFloatOrNull()?.takeIf { it in 0.5f..3f } ?: textPreviewScale,
+    preferredAudioLanguage = values["audio"]?.take(40) ?: preferredAudioLanguage,
+    preferredSubtitleLanguage = values["subtitles"]?.take(40) ?: preferredSubtitleLanguage
+)
+
 @Serializable
 internal data class PortableLibrary(
-    val channels: List<Long>, val pinned: List<Long>, val columns: Int, val grouping: String
+    val channels: List<Long>, val pinned: List<Long>, val columns: Int, val grouping: String, val preferences: Map<String, String> = emptyMap()
 )
+
+@Serializable
+data class DeviceNote(val target: String, val body: String, val created: Long)
 
 @Serializable
 internal data class ContinuitySnapshot(
     val scope: String, val device: String, val platform: String, val updated: Long,
     val seen: List<String>, val history: List<HistoryPoint>, val version: Int = 1,
-    val positions: Map<String, FilePosition> = emptyMap(), val library: PortableLibrary? = null
+    val positions: Map<String, FilePosition> = emptyMap(), val library: PortableLibrary? = null, val alias: String = "", val note: DeviceNote? = null
 )
 
-data class Peer(val id: String, val label: String, val updated: Long, val sources: Int? = null)
+data class Peer(val id: String, val label: String, val updated: Long, val sources: Int? = null, val alias: String = "", val note: String? = null)
 data class ConnectState(val drive: Long? = null, val enabled: Boolean = false, val busy: Boolean = false,
-    val message: String = "", val peers: List<Peer> = emptyList(), val lastSync: Long = 0, val library: Boolean = false)
+    val message: String = "", val peers: List<Peer> = emptyList(), val lastSync: Long = 0, val library: Boolean = false, val localId: String = "", val alias: String = "")
 
 class Continuity(
     private val client: TelegramClient, private val catalog: ChannelCatalog,
@@ -107,6 +153,7 @@ class Continuity(
             }?.library ?: return@withLock false
             val active = channels.selected(drive).filter { it.enabled }.map { it.id }.toSet()
             check(settings.preferences.first().storageChatId == drive && scope == "channel_backups_${client.getCurrentUser().id}_$drive")
+            settings.update { if (it.storageChatId == drive) it.withPortableSettings(layout.preferences) else it }
             channels.configure(drive) { old ->
                 old.copy(columns = layout.columns.coerceIn(1, 8),
                     grouping = layout.grouping.takeIf { it in listOf("Dia","Mês","Ano","Sem grupos") } ?: old.grouping,
@@ -116,7 +163,7 @@ class Continuity(
         }
     }
 
-    suspend fun sync(drive: Long, enable: Boolean? = null, library: Boolean? = null) = withContext(Dispatchers.IO) {
+    suspend fun sync(drive: Long, enable: Boolean? = null, library: Boolean? = null, rename: String? = null, send: DeviceNote? = null) = withContext(Dispatchers.IO) {
         mutex.withLock {
             if (settings.preferences.first().storageChatId != drive) return@withLock
             current.update { it.copy(drive = drive, busy = true) }
@@ -141,6 +188,10 @@ class Continuity(
                 }
                 val deviceKey = stringPreferencesKey("connect_device_$scope")
                 val device = config[deviceKey] ?: UUID.randomUUID().toString().also { id -> store.edit { it[deviceKey] = id } }
+                val aliasKey = stringPreferencesKey("connect_alias_$scope")
+                val alias = (rename ?: config[aliasKey].orEmpty()).trim().take(40)
+                if (rename != null) store.edit { it[aliasKey] = alias }
+                val noteKey = stringPreferencesKey("connect_note_$scope")
                 val docs = client.continuityDocuments(drive)
                 val peers = mutableListOf<Peer>()
                 val snapshots = mutableListOf<ContinuitySnapshot>()
@@ -170,7 +221,10 @@ class Continuity(
                     catch (_: Exception) { skipped++; continue }
                     if (snapshot.device == device) continue
                     snapshots.add(snapshot)
-                    peers.add(Peer(snapshot.device, snapshot.platform, snapshot.updated, snapshot.library?.channels?.size))
+                    peers.add(Peer(snapshot.device, snapshot.platform, snapshot.updated, snapshot.library?.channels?.size,
+                        snapshot.alias.take(40), snapshot.note?.takeIf {
+                            it.target == device && System.currentTimeMillis() - it.created in 0L..86_400_000L
+                        }?.body?.take(2000)))
                     seen.addAll(snapshot.seen)
                     for ((id, point) in snapshot.positions) {
                         if (point.ms >= 0 && point.updated > (incoming[id]?.updated ?: 0L)) incoming[id] = point
@@ -182,9 +236,9 @@ class Continuity(
                 val allowed = selections.map { it.id }
                 val portable = if (share) {
                     val options = channels.options(drive).first()
-                    val ids = selections.filter { it.group == com.drdisagree.diskgram.core.telegram.SourceGroup.CHANNEL ||
+                    val ids = selections.filter { it.topicIds.isEmpty() }.filter { it.group == com.drdisagree.diskgram.core.telegram.SourceGroup.CHANNEL ||
                         it.group == com.drdisagree.diskgram.core.telegram.SourceGroup.SUPERGROUP }.map { it.id }.sorted().take(2000)
-                    PortableLibrary(ids, options.pinned.intersect(ids.toSet()).sorted(), options.columns, options.grouping)
+                    PortableLibrary(ids, options.pinned.intersect(ids.toSet()).sorted(), options.columns, options.grouping, settings.preferences.first().portableSettings())
                 } else null
                 for (snapshot in snapshots) {
                     if (catalog.restoreHistory(scope, snapshot.history.filter { it.chat in allowed })) channels.refreshHistory()
@@ -198,9 +252,18 @@ class Continuity(
                     prefs[positionKey] = codec.encodeToString(bounded(merged))
                 }
                 val now = System.currentTimeMillis()
+                val pending = if (send != null) {
+                    require(send.body.length <= 2000 && peers.any { it.id == send.target })
+                    send
+                } else config[noteKey]?.let {
+                    runCatching {
+                        codec.decodeFromString<DeviceNote>(crypto.decryptBytes(key, java.util.Base64.getDecoder().decode(it)).decodeToString())
+                    }.getOrNull()
+                }
+                val note = pending?.takeIf { now - it.created in 0L..86_400_000L && it.body.isNotBlank() }
                 val data = ContinuitySnapshot(scope, device, paths.fileOrigin.name, 0,
                     store.data.first()[seenKey].orEmpty().toList().takeLast(10000).sorted(),
-                    catalog.history(scope, allowed), positions = decode(store.data.first()[positionKey]), library = portable)
+                    catalog.history(scope, allowed), positions = decode(store.data.first()[positionKey]), library = portable, alias = alias, note = note)
                 val digest = MessageDigest.getInstance("SHA-256").digest(codec.encodeToString(data).toByteArray())
                     .joinToString("") { "%02x".format(it) }
                 val hashKey = stringPreferencesKey("connect_hash_$scope")
@@ -225,7 +288,13 @@ class Continuity(
                                 "application/octet-stream", caption).first { it is TelegramUploadEvent.Completed }
                             (sent as TelegramUploadEvent.Completed).document
                         }
-                        store.edit { it[messageKey] = result.messageId; it[hashKey] = digest }
+                        store.edit {
+                            it[messageKey] = result.messageId
+                            it[hashKey] = digest
+                            if (note == null) it.remove(noteKey)
+                            else if (send != null) it[noteKey] = java.util.Base64.getEncoder().encodeToString(
+                                crypto.encryptBytes(key, codec.encodeToString(note).toByteArray()))
+                        }
                     } finally { file.delete() }
                 }
                 current.value = ConnectState(drive, true, false,
@@ -234,7 +303,7 @@ class Continuity(
                         recovered > 0 -> "$recovered fontes recuperadas para indexação"
                         share -> "Biblioteca e histórico sincronizados"
                         else -> "Histórico sincronizado"
-                    }, peers, now, share)
+                    }, peers, now, share, device.take(6), alias)
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { current.update { it.copy(message = "Falha ao sincronizar. Confira a conexão e a chave da unidade.") } }
             finally { current.update { it.copy(busy = false) } }

@@ -74,3 +74,13 @@ Durante a reprodução use Legenda SRT/VTT para abrir um arquivo local UTF-8 com
 Use a mesma conta Telegram, unidade e chave de recuperação nos dois aparelhos. Em Dispositivos, ative DiskGram Connect e Recuperar canais e supergrupos nas duas instalações. O Connect inclui até 2.000 identificadores de fontes e o layout da galeria no registro criptografado. Uma fonte nova precisa estar acessível, sem proteção de conteúdo, e ser um canal ou supergrupo. Exclusões locais são preservadas. A importação inicia a indexação sem habilitar cópia de mídias.
 
 Use a ação de aparência do aparelho de origem para substituir colunas, agrupamento e fixados. Permissões, PIN, pastas locais e preferências de exclusão permanecem locais. Desativar a recuperação mantém fontes já importadas. Desligar o Connect não apaga registros enviados anteriormente. A data de um aparelho indica a última alteração publicada.
+
+### Tópicos, Cinema e dispositivos na versão 5.3
+
+Em Canais, abra Supergrupos, selecione um grupo e use Tópicos. Uma lista vazia inclui todos os tópicos, inclusive futuros. Uma seleção explícita inclui somente as mensagens identificadas com os tópicos escolhidos. A mudança reinicia a leitura do grupo, preserva as cópias existentes e mantém o histórico no catálogo local. Configure seleções parciais em cada dispositivo. O Connect omite essas fontes da recuperação automática para evitar importar o grupo inteiro.
+
+Em Galeria, Canais, Cinema, as coleções mostram até 24 vídeos por seção e respeitam a seleção de origem e o desfoque. No Connect, a restauração opcional inclui tema, ordenação, grades e idiomas do player. Credenciais, permissões, segurança e políticas de exclusão permanecem locais.
+
+Em Dispositivos, consulte o código DG da conta Telegram e nomeie o aparelho. O recado substitui o recado anterior do remetente. O aparelho de destino o exibe por até 24 horas após sincronizar. O registro usa a chave compartilhada da unidade, portanto outros aparelhos com a chave também conseguem lê-lo. O prazo limita a exibição e não garante exclusão de todas as cópias.
+
+As ferramentas Web trabalham com arquivos escolhidos no navegador. O cofre gera arquivos .dgv individuais, mantendo o nome visível. Ele não substitui a criptografia de arquivos do aplicativo. O scanner gera uma imagem em tons de cinza e oferece impressão pelo navegador. A detecção de duplicados compara conteúdos de até 64 MiB e não exclui originais.

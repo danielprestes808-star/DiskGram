@@ -52,7 +52,7 @@ open class ChannelCatalog(private val file: File) {
             val columns = connection.prepare("PRAGMA table_info(media)").use { q ->
                 buildSet { while (q.step()) add(q.getText(1)) }
             }
-            val extra = listOf("bytes", "duration", "height", "favorite", "later", "hidden", "position", "played", "indexedAt", "editedAt")
+            val extra = listOf("bytes", "duration", "height", "favorite", "later", "hidden", "position", "played", "indexedAt", "editedAt", "topicExcluded", "forumTopic")
                 .associateWith { "INTEGER NOT NULL DEFAULT 0" } +
                 listOf("album", "identity", "caption").associateWith { "TEXT NOT NULL DEFAULT ''" }
             for ((column, type) in extra) if (column !in columns) {
@@ -68,11 +68,22 @@ open class ChannelCatalog(private val file: File) {
         }
     }
 
+    internal suspend fun filterTopics(scope: String, chat: Long, topics: Set<Long>) = withContext(Dispatchers.IO) {
+        synchronized(this@ChannelCatalog) {
+            val expression = if (topics.isEmpty()) "0" else "forumTopic NOT IN (${topics.joinToString()})"
+            db.prepare("UPDATE media SET topicExcluded=($expression) WHERE scope=? AND chat=?").use {
+                it.bindText(1, scope)
+                it.bindLong(2, chat)
+                it.step()
+            }
+        }
+    }
+
     open suspend fun add(
         scope: String, item: RemoteDocument, mime: String, kind: String = ChannelKind.of(mime)
     ) = withContext(Dispatchers.IO) {
         synchronized(this@ChannelCatalog) {
-            db.prepare("INSERT OR IGNORE INTO media(scope,chat,msg,name,mime,date,thumb,kind,bytes,duration,height,identity,caption,indexedAt) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)").use {
+            db.prepare("INSERT OR IGNORE INTO media(scope,chat,msg,name,mime,date,thumb,kind,bytes,duration,height,identity,caption,indexedAt,forumTopic) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").use {
                 it.bindText(1, scope)
                 it.bindLong(2, item.chatId)
                 it.bindLong(3, item.messageId)
@@ -88,10 +99,11 @@ open class ChannelCatalog(private val file: File) {
                 it.bindText(12, item.uniqueFileId)
                 it.bindText(13, item.caption.lowercase())
                 it.bindLong(14, System.currentTimeMillis())
+                it.bindLong(15, item.forumTopicId ?: 0L)
                 it.step()
             }
             val inserted = db.prepare("SELECT changes()").use { it.step() && it.getLong(0) == 1L }
-            if (!inserted) db.prepare("UPDATE media SET name=?,mime=?,kind=?,bytes=?,duration=?,height=?,identity=?,caption=?,thumb=? WHERE scope=? AND chat=? AND msg=?").use {
+            if (!inserted) db.prepare("UPDATE media SET name=?,mime=?,kind=?,bytes=?,duration=?,height=?,identity=?,caption=?,thumb=?,topicExcluded=0,forumTopic=?13 WHERE scope=?10 AND chat=?11 AND msg=?12").use {
                 it.bindText(1, item.fileName)
                 it.bindText(2, mime)
                 it.bindText(3, kind)
@@ -104,6 +116,7 @@ open class ChannelCatalog(private val file: File) {
                 it.bindText(10, scope)
                 it.bindLong(11, item.chatId)
                 it.bindLong(12, item.messageId)
+                it.bindLong(13, item.forumTopicId ?: 0L)
                 it.step()
             }
             inserted
@@ -137,7 +150,7 @@ open class ChannelCatalog(private val file: File) {
         if (chats.isEmpty()) return@withContext emptyList<HistoryPoint>()
         synchronized(this@ChannelCatalog) {
             db.prepare("""SELECT chat,msg,position,played,favorite,later,album,editedAt FROM media
-                WHERE scope=? AND hidden=0 AND chat IN (${chats.joinToString()})
+                WHERE scope=? AND topicExcluded=0 AND hidden=0 AND chat IN (${chats.joinToString()})
                 AND (played>0 OR editedAt>0 OR favorite=1 OR later=1 OR album<>'')
                 ORDER BY max(played,editedAt) DESC,chat,msg LIMIT 2000""").use { q ->
                 q.bindText(1, scope)
@@ -159,8 +172,8 @@ open class ChannelCatalog(private val file: File) {
                     count.step()
                     val before = count.getLong(0)
                     count.reset()
-                    db.prepare("UPDATE media SET position=?,played=? WHERE scope=? AND chat=? AND msg=? AND hidden=0 AND played<?").use { play ->
-                        db.prepare("UPDATE media SET favorite=?,later=?,album=?,editedAt=? WHERE scope=? AND chat=? AND msg=? AND hidden=0 AND editedAt<?").use { edit ->
+                    db.prepare("UPDATE media SET position=?,played=? WHERE scope=? AND chat=? AND msg=? AND topicExcluded=0 AND hidden=0 AND played<?").use { play ->
+                        db.prepare("UPDATE media SET favorite=?,later=?,album=?,editedAt=? WHERE scope=? AND chat=? AND msg=? AND topicExcluded=0 AND hidden=0 AND editedAt<?").use { edit ->
                             for (p in points) {
                                 if (p.played > 0) {
                                     play.bindLong(1, p.position)
@@ -224,7 +237,7 @@ open class ChannelCatalog(private val file: File) {
     /** Explorer enumerates metadata without retaining thumbnails or downloading file contents. */
     suspend fun visible(item: ChannelEntry) = withContext(Dispatchers.IO) {
         synchronized(this@ChannelCatalog) {
-            db.prepare("SELECT 1 FROM media WHERE scope=? AND chat=? AND msg=? AND hidden=0").use {
+            db.prepare("SELECT 1 FROM media WHERE scope=? AND chat=? AND msg=? AND topicExcluded=0 AND hidden=0").use {
                 it.bindText(1, item.scope)
                 it.bindLong(2, item.chat)
                 it.bindLong(3, item.message)
@@ -237,7 +250,7 @@ open class ChannelCatalog(private val file: File) {
         if (chats.isEmpty()) return@withContext emptyList<ChannelEntry>()
         synchronized(this@ChannelCatalog) {
             db.prepare("SELECT chat,msg,name,mime,date,kind,bytes,duration,height,favorite,album,played FROM media " +
-                "WHERE scope=? AND hidden=0 AND chat IN (${chats.joinToString()}) ORDER BY date DESC,chat,msg DESC").use { q ->
+                "WHERE scope=? AND topicExcluded=0 AND hidden=0 AND chat IN (${chats.joinToString()}) ORDER BY date DESC,chat,msg DESC").use { q ->
                 q.bindText(1, scope)
                 buildList {
                     while (q.step()) add(ChannelEntry(q.getLong(0), q.getLong(1), q.getText(2), q.getText(3),
@@ -250,7 +263,7 @@ open class ChannelCatalog(private val file: File) {
 
     suspend fun cover(scope: String, chat: Long, message: Long) = withContext(Dispatchers.IO) {
         synchronized(this@ChannelCatalog) {
-            db.prepare("SELECT thumb FROM media WHERE scope=? AND chat=? AND msg=? AND hidden=0").use {
+            db.prepare("SELECT thumb FROM media WHERE scope=? AND chat=? AND msg=? AND topicExcluded=0 AND hidden=0").use {
                 it.bindText(1, scope)
                 it.bindLong(2, chat)
                 it.bindLong(3, message)
@@ -270,7 +283,7 @@ open class ChannelCatalog(private val file: File) {
                 Shelf.LATER -> "later=1"
                 Shelf.HISTORY -> "played>0"
                 Shelf.RESUME -> "position>0"
-                Shelf.DUPLICATES -> "identity<>'' AND EXISTS (SELECT 1 FROM media d WHERE d.scope=m.scope AND d.identity=m.identity AND d.hidden=0 AND d.chat IN ($chats) AND (d.chat<>m.chat OR d.msg<>m.msg))"
+                Shelf.DUPLICATES -> "identity<>'' AND EXISTS (SELECT 1 FROM media d WHERE d.scope=m.scope AND d.identity=m.identity AND d.topicExcluded=0 AND d.hidden=0 AND d.chat IN ($chats) AND (d.chat<>m.chat OR d.msg<>m.msg))"
                 else -> "1"
             }
             val order = if (filter.arrivals) "indexedAt" else if (filter.shelf in listOf(Shelf.HISTORY, Shelf.RESUME)) "played" else "date"
@@ -278,7 +291,7 @@ open class ChannelCatalog(private val file: File) {
                 val value = if (filter.arrivals) after.indexedAt else if (order == "played") after.played else after.date
                 "AND ($order < $value OR ($order=$value AND (chat>${after.chat} OR (chat=${after.chat} AND msg<${after.message})))) "
             }
-            val sql = "SELECT chat,msg,name,mime,date,thumb,kind,bytes,duration,height,favorite,later,hidden,album,position,played,indexedAt FROM media m WHERE scope=? AND chat IN ($chats) " +
+            val sql = "SELECT chat,msg,name,mime,date,thumb,kind,bytes,duration,height,favorite,later,hidden,album,position,played,indexedAt FROM media m WHERE scope=? AND topicExcluded=0 AND chat IN ($chats) " +
                 "AND (? = '' OR kind = ?) AND (instr(lower(name),lower(?))>0 OR instr(caption,?)>0 OR instr(lower(album),lower(?))>0) " +
                 "AND hidden=${if (filter.shelf == Shelf.HIDDEN) 1 else 0} AND ($shelf) AND (?='' OR album=?) " +
                 "AND date>=${filter.since} AND bytes>=${filter.minBytes} AND duration>=${filter.minDuration} AND height>=${filter.minHeight} " +
