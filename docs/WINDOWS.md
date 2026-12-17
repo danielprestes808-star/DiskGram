@@ -9,6 +9,10 @@ Quando o download e a verificação terminarem, o DiskGram oferece duas opções
 
 Para rever a escolha, use **Ajustes → Sobre → Ver atualização pronta** ou **Atualização pronta** no menu da bandeja. A versão instalada recebe o MSI e a portátil recebe o ZIP. O instalador confere o SHA-256 do pacote antes de substituir os arquivos. O registro fica em `updates/install.log` no cache do perfil.
 
+## Transferência pelo QR Code
+
+Abra a unidade no DiskGram, selecione **Drop** e escolha uma pasta. Habilite a rede local somente em uma rede privada. Inicie a sessão e leia o QR Code no outro aparelho. Confira a impressão digital do certificado antes de acessar. O código permite acessar os arquivos compartilhados por até 30 minutos. Encerre a sessão ao terminar. Esse acesso temporário é independente do login da conta.
+
 ## Primeira configuração
 
 1. Em Sincronização de canais, escolha as fontes automáticas. Revise canais, grupos, Mensagens Salvas e conversas privadas separadamente. Fontes protegidas são ignoradas. A indexação registra o catálogo e pode levar vários ciclos.

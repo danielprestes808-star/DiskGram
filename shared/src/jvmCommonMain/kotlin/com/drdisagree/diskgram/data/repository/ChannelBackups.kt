@@ -130,6 +130,8 @@ class ChannelBackups(
         }
     }
 
+    internal fun refreshHistory() { changes.update { it + 1 } }
+
     fun arrivalReads(drive: Long) = flow {
         val scope = key(drive).name
         val cutoff = androidx.datastore.preferences.core.longPreferencesKey("arrivals_since_$scope")

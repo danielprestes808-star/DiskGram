@@ -5,6 +5,9 @@ import com.drdisagree.diskgram.domain.model.LinkMetadata
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
+data class LinkedSession(val id: Long, val current: Boolean, val model: String,
+    val app: String, val lastActive: Long)
+
 /** No TDLib types cross this boundary. */
 interface TelegramClient {
 
@@ -29,6 +32,9 @@ interface TelegramClient {
     suspend fun backupChannels(): List<BackupChannel> = conversationChoices().filter { it.supergroup }
     suspend fun renameTopic(chatId: Long, topicId: Long, title: String)
     suspend fun channelMediaPage(source: Long, cursor: Long): RemoteDocumentPage
+    suspend fun linkedSessions(): List<LinkedSession>
+    suspend fun unlinkSession(id: Long)
+    suspend fun continuityDocuments(drive: Long): List<RemoteDocument>
     suspend fun backupMarkerExists(destination: Long, topic: Long, source: RemoteDocument, marker: String): Boolean
     suspend fun copyChannelMedia(source: RemoteDocument, destination: Long, topic: Long, marker: String)
 

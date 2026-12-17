@@ -362,7 +362,8 @@ class SyncRepositoryImpl(
 
     /** App-managed bookkeeping documents must never surface as user files. */
     private fun isInternalDocument(document: RemoteDocument): Boolean =
-        document.fileName == RemoteFolderState.FILE_NAME ||
+        document.caption.startsWith("#DiskGramContinuity ") ||
+                document.fileName == RemoteFolderState.FILE_NAME ||
                 document.fileName == KeyBackupCodec.BACKUP_FILE_NAME ||
                 document.fileName == IndexSnapshotFile.FILE_NAME ||
                 document.caption.startsWith(RemoteFolderState.MARKER) ||

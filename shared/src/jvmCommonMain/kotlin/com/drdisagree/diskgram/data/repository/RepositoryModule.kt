@@ -47,5 +47,6 @@ val repositoryModule = module {
         java.io.File(get<com.drdisagree.diskgram.core.files.AppStoragePaths>().filesDir, "channel-library.db")
     ) }
     singleOf(::ChannelBackups)
+    singleOf(::Continuity)
     singleOf(::TopicImporter)
 }

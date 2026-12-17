@@ -37,6 +37,9 @@ internal class WindowsExplorerDrive(
     @Volatile private var cloud: CloudFolder? = null
     @Volatile private var identity: Pair<Long, Long>? = null
     private var requested = false
+    @Volatile private var pauseRequested = false
+    private var failures = 0
+    private var retryAfter = 0L
     private var lastRefresh = 0L
     private val resources get() = File(System.getProperty("compose.application.resources.dir", ""))
     private val data get() = File(System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home"), "DiskGram/Explorer")
@@ -128,10 +131,13 @@ internal class WindowsExplorerDrive(
                 letter = pref().get("letter","T"), automatic = pref().getBoolean("auto",false),
                 options = ExplorerSettings.load(pref(), profile(next)))
             requested = state.value.automatic
+            pauseRequested = false
+            retryAfter = 0L
+            failures = 0
         }
         if (state.value.mounted && (mountProcess?.isAlive == false ||
             mountProcess == null && !File(state.value.letter + ":/").exists())) disconnect()
-        if (next != null && requested && server == null) connect()
+        if (next != null && requested && server == null && (retryAfter == 0L || System.nanoTime() >= retryAfter)) connect()
     }
 
     suspend fun configure(letter: String, auto: Boolean, options: ExplorerSettings = state.value.options) = withContext(Dispatchers.IO) {
@@ -152,13 +158,15 @@ internal class WindowsExplorerDrive(
         mutex.withLock {
             requested = server == null
             if (requested) connect() else disconnect()
-            if (server == null) requested = false
+            if (server == null) requested = requested && state.value.automatic
         }
     }
 
     fun pause() {
         val srv = server ?: return
         srv.paused = !srv.paused
+        pauseRequested = srv.paused
+        if (pauseRequested) stopSharing()
         state.update { it.copy(paused = srv.paused) }
     }
 
@@ -219,6 +227,7 @@ internal class WindowsExplorerDrive(
             val srv = serverFactory(lib) { current() == binding }
             server = srv
             srv.readOnly = cfg.readOnly
+            srv.paused = pauseRequested
             srv.start()
             mountProcess = mount(srv, binding, letter, false)
             if (mountProcess == null) {
@@ -246,11 +255,17 @@ internal class WindowsExplorerDrive(
                 ProcessBuilder("powershell.exe","-NoProfile","-NonInteractive","-WindowStyle","Hidden","-Command",cmd)
                     .apply { environment()["DG_ROOT"] = cfg.root }.start()
             }.onFailure { warnings += "Não foi possível fixar a pasta." }
-            state.update { it.copy(mounted = true, native = cloud != null, secondary = mediaProcess != null,
+            failures = 0
+            retryAfter = 0L
+            state.update { it.copy(mounted = true, paused = pauseRequested, native = cloud != null, secondary = mediaProcess != null,
                 backend = if (mountProcess != null) "WinFsp" else "WebClient", message = warnings.joinToString("\n")) }
         } catch (e: Exception) {
             disconnect()
-            state.update { it.copy(message = e.message.orEmpty()) }
+            val seconds = (30L shl failures.coerceAtMost(4)).coerceAtMost(300)
+            failures++
+            retryAfter = System.nanoTime() + seconds * 1_000_000_000L
+            val retry = if (requested && s.automatic) " Nova tentativa em cerca de $seconds s." else ""
+            state.update { it.copy(message = (e.message ?: "Falha ao montar a unidade.") + retry) }
         } finally { state.update { it.copy(busy = false) } }
     }
 

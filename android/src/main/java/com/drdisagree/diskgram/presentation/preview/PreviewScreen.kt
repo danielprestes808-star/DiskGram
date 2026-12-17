@@ -732,8 +732,9 @@ private fun PreviewPage(
         )
 
         is PreviewContent.LocalMedia,
-        is PreviewContent.StreamedMedia ->
+        is PreviewContent.StreamedMedia -> com.drdisagree.diskgram.presentation.gallery.WithPlayback(file, isActivePage) { progress ->
             MediaPlayer(
+                playback = progress,
                 content = content,
                 title = file.name,
                 fileId = file.id,
@@ -749,6 +750,7 @@ private fun PreviewPage(
                 onControlsVisibilityChanged = onChromeRequested,
                 session = playerSession
             )
+        }
 
         is PreviewContent.Pdf -> PdfPreview(path = content.path)
         is PreviewContent.PlainText -> if (soleUrlOf(content.text) != null) {

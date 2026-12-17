@@ -120,7 +120,7 @@ fun MediaPlayer(
     onPreferredAudioLanguage: (String) -> Unit = {},
     onPreferredSubtitleLanguage: (String) -> Unit = {},
     onControlsVisibilityChanged: (Boolean) -> Unit = {},
-    playback: com.drdisagree.diskgram.presentation.gallery.ChannelPlayback? = null,
+    playback: com.drdisagree.diskgram.presentation.gallery.PlaybackProgress? = null,
     session: PlayerSession = remember { PlayerSession() },
     modifier: Modifier = Modifier
 ) {
@@ -178,7 +178,7 @@ fun MediaPlayer(
 
                 else -> Unit
             }
-            playback?.item?.position?.takeIf { it > 0 }?.let { seekTo(it) }
+            playback?.resumeMs?.takeIf { it > 0 }?.let { seekTo(it) }
             prepare()
             playWhenReady = true
         }

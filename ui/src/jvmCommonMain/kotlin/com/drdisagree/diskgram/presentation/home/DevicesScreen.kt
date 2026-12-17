@@ -2,6 +2,10 @@ package com.drdisagree.diskgram.presentation.home
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import com.drdisagree.diskgram.domain.repository.TransferRepository
+import com.drdisagree.diskgram.domain.model.TransferSection
+import kotlinx.coroutines.flow.catch
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -17,12 +21,39 @@ import com.drdisagree.diskgram.presentation.settings.SettingsSectionType
 import org.koin.compose.viewmodel.koinViewModel
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import org.koin.compose.koinInject
+import com.drdisagree.diskgram.data.repository.Continuity
+import com.drdisagree.diskgram.core.telegram.LinkedSession
+import com.drdisagree.diskgram.core.telegram.TelegramClient
+import com.drdisagree.diskgram.data.repository.ChannelBackups
+import com.drdisagree.diskgram.domain.repository.SyncRepository
+import com.drdisagree.diskgram.domain.repository.CacheRepository
 
 @Composable
 internal fun DevicesScreen(navigate: (Route) -> Unit) {
     val vm = koinViewModel<HomeViewModel>()
     val state by vm.uiState.collectAsStateWithLifecycle()
     val drive = state.activeChannel
+    val scope = rememberCoroutineScope()
+    val connect = koinInject<Continuity>()
+    val linked by connect.state.collectAsStateWithLifecycle()
+    val sync = koinInject<SyncRepository>()
+    val channels = koinInject<ChannelBackups>()
+    val cache = koinInject<CacheRepository>()
+    val usage by remember(cache) { cache.observeStats() }.collectAsStateWithLifecycle(null)
+    val syncing by sync.syncing.collectAsStateWithLifecycle(false)
+    val channelStatus by channels.status.collectAsStateWithLifecycle()
+    var running by remember { mutableStateOf(false) }
+    var result by remember(drive?.chatId) { mutableStateOf("") }
+    var confirm by remember(drive?.chatId) { mutableStateOf(false) }
+    if (confirm && drive != null) AlertDialog(onDismissRequest = { confirm = false },
+        title = { Text("Sincronizar o histórico?") },
+        text = { Text("O DiskGram salvará um registro criptografado nesta unidade do Telegram com as visualizações, favoritos, álbuns dos canais e posições de reprodução. Ative nos outros aparelhos da mesma conta com a mesma chave. Desativar interrompe as trocas futuras e mantém os registros existentes.") },
+        confirmButton = { Button({ confirm = false; scope.launch { connect.sync(drive.chatId, true) } }) { Text("Ativar") } },
+        dismissButton = { TextButton({ confirm = false }) { Text("Cancelar") } })
+
     val connection = when {
         state.offline || state.connection == TelegramConnectionState.WAITING_FOR_NETWORK -> "Sem conexão"
         state.connection == TelegramConnectionState.READY -> "Conectado ao Telegram"
@@ -54,6 +85,75 @@ internal fun DevicesScreen(navigate: (Route) -> Unit) {
                 }
             }
         }
+        item { SessionsPanel() }
+        if (drive != null) {
+            item { key(drive.chatId) { ActivityJournal(drive.chatId) { navigate(Route.Transfers) } } }
+            item {
+                val enabled = linked.drive == drive.chatId && linked.enabled
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("DiskGram Connect", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                            Switch(enabled, enabled = !linked.busy, onCheckedChange = { value ->
+                                if (value) confirm = true else scope.launch { connect.sync(drive.chatId, false) }
+                            })
+                        }
+                        Text("Continue os vídeos dos canais e compartilhe favoritos e marcações de leitura entre aparelhos.")
+                        if (linked.drive == drive.chatId) {
+                            if (linked.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                            if (linked.message.isNotBlank()) Text(linked.message, color = MaterialTheme.colorScheme.primary)
+                            if (enabled) {
+                                linked.peers.forEach { peer ->
+                                    val name = if (peer.label == "PHONE") "Celular" else "Computador"
+                                    Text("$name · ${peer.id.take(6)} · registro de ${DateFormat.getDateTimeInstance().format(Date(peer.updated))}")
+                                }
+                                TextButton({ scope.launch { connect.sync(drive.chatId) } }, enabled = !linked.busy) {
+                                    Text("Atualizar histórico")
+                                }
+                            }
+                        }
+                        TextButton({ navigate(Route.SettingsSection(SettingsSectionType.SECURITY.name)) }) {
+                            Text("Segurança e recuperação")
+                        }
+                    }
+                }
+            }
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Saúde do DiskGram", style = MaterialTheme.typography.titleLarge)
+                        Text(if (syncing || channelStatus.busy) "Sincronização em andamento" else "Sem sincronização em andamento")
+                        Text("${state.localOnlyCount} apenas locais · ${drive.lockedFiles} bloqueados")
+                        if (channelStatus.failed && channelStatus.drive == drive.chatId) Text(channelStatus.text,
+                            color = MaterialTheme.colorScheme.error, maxLines = 3)
+                        usage?.let { Text("Cache · ${it.totalBytes / 1048576} MB") }
+                        if (running) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        if (result.isNotBlank()) Text(result)
+                        Button(enabled = !running && !syncing && !channelStatus.busy, onClick = {
+                            scope.launch {
+                                running = true
+                                try {
+                                    val stats = sync.incrementalSync().getOrNull()
+                                    cache.refreshStats()
+                                    if (linked.enabled && linked.drive == drive.chatId) connect.sync(drive.chatId)
+                                    result = if (stats == null) "Falha na conferência. Verifique sua conexão e o registro de sincronização."
+                                        else "${stats.inserted} adicionados · ${stats.updated} atualizados · ${stats.lockedFiles} bloqueados"
+                                } catch (e: CancellationException) { throw e }
+                                catch (_: Exception) { result = "Diagnóstico incompleto. Consulte o registro de sincronização." }
+                                finally { running = false }
+                            }
+                        }) { Text("Conferir e atualizar catálogo") }
+                        if (channelStatus.failed) TextButton({ channels.syncNow(drive.chatId) }, enabled = !channelStatus.busy) {
+                            Text("Tentar sincronizar canais")
+                        }
+                        if (state.pendingCount > 0 || state.failedCount > 0) TextButton({ navigate(Route.Transfers) }) {
+                            Text("Revisar transferências")
+                        }
+                        TextButton({ navigate(Route.Arrivals) }) { Text("Revisar duplicados e memórias") }
+                    }
+                }
+            }
+        }
         item {
             Text("Sincronização", style = MaterialTheme.typography.titleLarge)
             if (drive != null) {
@@ -80,4 +180,109 @@ internal fun DevicesScreen(navigate: (Route) -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun SessionsPanel() {
+    val client = koinInject<TelegramClient>()
+    var expanded by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<LinkedSession?>(null) }
+    var sessions by remember { mutableStateOf(emptyList<LinkedSession>()) }
+    var problem by remember { mutableStateOf("") }
+    var request by remember { mutableIntStateOf(0) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(expanded, request) {
+        if (!expanded) return@LaunchedEffect
+        busy = true
+        try {
+            sessions = client.linkedSessions()
+            problem = ""
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { problem = "Falha ao consultar as sessões do Telegram." }
+        finally { busy = false }
+    }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Aparelhos conectados", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                TextButton({ expanded = !expanded }, enabled = !busy) { Text(if (expanded) "Recolher" else "Consultar") }
+            }
+            if (expanded) {
+                Text("Sessões do Telegram com o mesmo identificador de aplicativo. A hora indica a última atividade.", style = MaterialTheme.typography.bodySmall)
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                sessions.forEach { session ->
+                    HorizontalDivider()
+                    Text(session.model + if (session.current) " · este aparelho" else "")
+                    Text(session.app + " · " + DateFormat.getDateTimeInstance().format(Date(session.lastActive)),
+                        style = MaterialTheme.typography.bodySmall)
+                    if (!session.current) TextButton({ pending = session }, enabled = !busy) { Text("Desvincular") }
+                }
+                if (problem.isNotBlank()) Text(problem, color = MaterialTheme.colorScheme.error)
+                TextButton({ request++ }, enabled = !busy) { Text("Atualizar lista") }
+            }
+        }
+    }
+    pending?.let { session ->
+        AlertDialog(onDismissRequest = { pending = null }, title = { Text("Desvincular ${session.model}?") },
+            text = { Text("Isso encerra a sessão do Telegram de ${session.app} nesse aparelho. Arquivos já baixados poderão continuar acessíveis.") },
+            dismissButton = { TextButton({ pending = null }) { Text("Cancelar") } },
+            confirmButton = { TextButton({
+                pending = null
+                busy = true
+                scope.launch {
+                    try {
+                        client.unlinkSession(session.id)
+                        sessions = sessions.filterNot { it.id == session.id }
+                        problem = ""
+                    } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { problem = "O Telegram não confirmou a desvinculação. Atualize a lista." }
+                    finally { busy = false }
+                }
+            }) { Text("Encerrar sessão") } })
+    }
+}
+
+@Composable
+private fun ActivityJournal(drive: Long, openTransfers: () -> Unit) {
+    var show by remember { mutableStateOf(false) }
+    OutlinedButton({ show = true }) { Text("Histórico de atividade") }
+    if (!show) return
+    val channels = koinInject<ChannelBackups>()
+    val transfers = koinInject<TransferRepository>()
+    var failedOnly by remember { mutableStateOf(false) }
+    var unavailable by remember { mutableStateOf(false) }
+    val logs by remember(channels, drive) {
+        channels.logs(drive).catch { unavailable = true }
+    }.collectAsState(emptyList())
+    val events = logs.takeLast(100).map {
+        Triple(it.time, "Canal · " + it.message, it.level.lowercase() in listOf("error", "erro", "failed"))
+    }.toMutableList()
+    for ((section, label) in listOf(TransferSection.FAILED to "Falha", TransferSection.ACTIVE to "Em andamento",
+        TransferSection.PAUSED to "Pausada", TransferSection.COMPLETED to "Concluída")) {
+        val tasks by remember(transfers, section) {
+            transfers.observeSection(section, 30).catch { unavailable = true }
+        }.collectAsState(emptyList())
+        events.addAll(tasks.map { Triple(it.updatedAt, "$label · " + it.displayName, section == TransferSection.FAILED) })
+    }
+    val visible = events.filter { !failedOnly || it.third }.sortedByDescending { it.first }
+    val date = remember { java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.getDefault()) }
+    AlertDialog(onDismissRequest = { show = false }, title = { Text("Histórico de atividade") },
+        text = {
+            Column {
+                Text("Canais desta unidade e transferências recentes do perfil.")
+                FilterChip(failedOnly, { failedOnly = !failedOnly }, { Text("Só falhas") })
+                if (unavailable) Text("Parte do histórico está indisponível.")
+                if (visible.isEmpty()) Text("Nenhum evento encontrado.")
+                LazyColumn(Modifier.weight(1f, fill = false)) {
+                    items(visible) { event ->
+                        Text(date.format(java.util.Date(event.first)), style = MaterialTheme.typography.labelSmall)
+                        Text(event.second, modifier = Modifier.padding(bottom = 10.dp),
+                            color = if (event.third) MaterialTheme.colorScheme.error else LocalContentColor.current)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton({ show = false }) { Text("Fechar") } },
+        dismissButton = { TextButton({ show = false; openTransfers() }) { Text("Transferências") } })
 }

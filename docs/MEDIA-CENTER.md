@@ -1,4 +1,18 @@
-# Central de mídias do DiskGram 5.0
+# Central de mídias do DiskGram 5.1
+
+## Continuidade entre aparelhos
+
+1. Entre com a mesma conta e selecione a mesma unidade no celular e no computador. Em **Ajustes → Segurança**, configure a recuperação da chave e restaure a mesma chave nos demais aparelhos.
+2. Abra **Dispositivos → DiskGram Connect** em cada aparelho e confirme a sincronização. Ela vem desativada. O DiskGram salva na unidade do Telegram um documento criptografado por instalação. A legenda contém um identificador aleatório. Outros participantes da unidade podem ver o documento.
+3. Abra os mesmos canais nos dois aparelhos e aguarde a indexação. A cada dois minutos com o aplicativo ativo, o DiskGram tenta combinar leituras, posições, favoritos, álbuns e a lista Ver depois. Use **Atualizar histórico** para antecipar a consulta. O horário do registro indica quando houve alterações.
+4. O histórico cobre até 2.000 itens de canais, 1.000 posições de arquivos e 10.000 marcações de leitura por registro. A leitura consulta até 20 registros. Sincronize antes de trocar de aparelho. Desativar mantém os registros existentes.
+5. **Dispositivos → Aparelhos conectados** consulta as sessões do Telegram com o mesmo identificador de aplicativo. Confira o modelo e a hora antes de desvincular. Encerrar uma sessão não apaga arquivos locais ou registros anteriores.
+
+## Reprodução e organização
+
+- Abra um vídeo ou áudio de canal e toque em **Mini** para navegar enquanto ele toca. **Expandir** restaura o player. **Fila** permite saltar para outro item da seleção.
+- Em **Novidades**, deslize os filtros até **Memórias** ou **Duplicados**. Memórias usa a data de criação. Duplicados compara hashes já disponíveis na unidade e permite revisar até 500 arquivos sem excluir cópias automaticamente.
+- **Dispositivos → Saúde do DiskGram** exibe pendências, falhas, cache e o estado da sincronização. **Conferir e atualizar catálogo** solicita uma sincronização incremental e atualiza as estatísticas.
 
 ## Novidades
 
@@ -40,3 +54,9 @@ Esta entrega implementa a divisão da central e incorpora as correções de sinc
 ## Verificação
 
 GalleryQueryTest verifica as quatro origens, áudios, paginação, seleção, contagens e capas, incluindo exclusão de outra unidade, ocultos e lixeira. MediaOriginSelectorTest exercita a troca entre os quatro seletores. ChannelSyncRecoveryTest inclui cópia de áudio, exclusão de documentos comuns e retomada sem repetir cópias.
+
+### Revisão e histórico
+
+Em Parecidas, o DiskGram compara localmente até 180 fotos do filtro atual com miniatura disponível. Os grupos são sugestões por cor e contraste. A análise não exclui arquivos.
+
+Em Dispositivos, o Histórico de atividade reúne os últimos 100 registros de canais da unidade e até 30 transferências por estado do perfil. Use Só falhas para investigar problemas e Transferências para gerenciar a fila.

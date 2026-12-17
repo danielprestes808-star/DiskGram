@@ -538,6 +538,27 @@ class DesktopTelegramClient(
             messageId = { it.id }, document = { it.toRemoteDocument() })
     }
 
+    override suspend fun linkedSessions(): List<LinkedSession> {
+        val sessions = send(TdApi.GetActiveSessions()).sessions
+        val current = sessions.single { it.isCurrent }
+        return sessions.filter { it.apiId == current.apiId && !it.isPasswordPending }.map {
+            LinkedSession(it.id, it.isCurrent, it.deviceModel,
+                "${it.applicationName} ${it.applicationVersion}", it.lastActiveDate * 1000L)
+        }
+    }
+
+    override suspend fun unlinkSession(id: Long) {
+        require(linkedSessions().any { it.id == id && !it.current })
+        send(TdApi.TerminateSession(id))
+    }
+
+    override suspend fun continuityDocuments(drive: Long): List<RemoteDocument> {
+        val page = send(TdApi.SearchChatMessages(drive, null, "DiskGramContinuity", null,
+            0, 0, 100, TdApi.SearchMessagesFilterDocument()))
+        return page.messages.mapNotNull { it.toRemoteDocument() }
+            .filter { it.chatId == drive && it.caption.startsWith("#DiskGramContinuity ") }
+    }
+
     override suspend fun backupMarkerExists(destination: Long, topic: Long, source: RemoteDocument, marker: String): Boolean {
         if (source.videoNote) {
             var cursor = 0L

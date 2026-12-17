@@ -119,6 +119,7 @@ fun main(args: Array<String>) {
         }.also { it.start(backgroundScope) }
     } else null
     getKoin().get<com.drdisagree.diskgram.data.repository.ChannelBackups>().start(backgroundScope)
+    getKoin().get<com.drdisagree.diskgram.data.repository.Continuity>().start(backgroundScope)
     getKoin().get<DebugLogController>().start(backgroundScope, alwaysVerbose = true)
     backgroundScope.launch {
         runCatching { getKoin().get<TransferRepository>().recoverOrphanedTransfers() }

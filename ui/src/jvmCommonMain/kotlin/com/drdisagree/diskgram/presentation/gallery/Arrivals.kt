@@ -82,7 +82,16 @@ private fun ArrivalFeed(drive: Long, compact: Boolean, encrypted: Boolean, notif
     val repository = koinInject<FileRepository>()
     val open = LocalOpenChannel.current
     var limit by rememberSaveable { mutableStateOf(if (compact) 16 else 120) }
-    val files by remember(limit) { repository.observeArrivals(drive, limit) }.collectAsStateWithLifecycle(emptyList())
+    var mode by rememberSaveable { mutableStateOf("Todas") }
+    val todayLocal = LocalDate.now()
+    val files by remember(limit, mode, todayLocal) {
+        when (mode) {
+            "Duplicados" -> repository.duplicates(drive)
+            "Memórias" -> repository.memories(drive, todayLocal.format(DateTimeFormatter.ofPattern("MM-dd")),
+                todayLocal.withDayOfYear(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli())
+            else -> repository.observeArrivals(drive, limit)
+        }
+    }.collectAsStateWithLifecycle(emptyList())
     val prefs by remember { service.options(drive).catch { } }.collectAsStateWithLifecycle(null)
     val selected by remember { service.observeSelected(drive).catch { } }.collectAsStateWithLifecycle(emptyList())
     val reads by remember { service.arrivalReads(drive).catch { } }
@@ -110,7 +119,6 @@ private fun ArrivalFeed(drive: Long, compact: Boolean, encrypted: Boolean, notif
     }
     var sources by rememberSaveable { mutableStateOf(listOf<String>()) }
     var period by rememberSaveable { mutableIntStateOf(0) }
-    var mode by rememberSaveable { mutableStateOf("Todas") }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(60_000); now = System.currentTimeMillis() } }
     val zone = ZoneId.systemDefault()
@@ -124,6 +132,8 @@ private fun ArrivalFeed(drive: Long, compact: Boolean, encrypted: Boolean, notif
     }
     val rows = all.filter { row ->
         row.time >= start && (sources.isEmpty() || row.origin in sources) && when (mode) {
+            "Parecidas" -> row.file?.category == FileCategory.IMAGE
+            "Memórias", "Duplicados" -> row.file != null
             "Não vistas" -> row.isNew(reads)
             "Com backup" -> row.status == "Backup confirmado"
             "Sem confirmação" -> row.status != "Backup confirmado"
@@ -168,30 +178,58 @@ private fun ArrivalFeed(drive: Long, compact: Boolean, encrypted: Boolean, notif
         }
     }
     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        items(listOf("Todas", "Não vistas", "Com backup", "Sem confirmação", "Pendentes", "Falhas", "Offline", "Fotos", "Vídeos", "Áudios")) { label ->
+        items(listOf("Todas", "Não vistas", "Memórias", "Duplicados", "Parecidas", "Com backup", "Sem confirmação", "Pendentes", "Falhas", "Offline", "Fotos", "Vídeos", "Áudios")) { label ->
             FilterChip(mode == label, { mode = label }, { Text(label) })
         }
     }
     if (configure) CopyPreferences(service, drive, selected.filter { it.enabled && it.id != drive }, encrypted, notifications, prefs?.dailySummary == true) {
         configure = false
     }
+    val candidates = if (mode == "Parecidas") rows.take(180).map { it.file!!.id } else emptyList()
+    val thumbnails = koinInject<com.drdisagree.diskgram.core.media.ThumbnailStore>()
+    var matches by remember(candidates) { mutableStateOf<List<List<String>>?>(null) }
+    LaunchedEffect(candidates) {
+        if (candidates.isNotEmpty()) matches = similarPhotos(candidates, thumbnails)
+    }
     val unseen = rows.filter { it.isNew(reads) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("${rows.size} exibidas · ${unseen.size} novas", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-        if (unseen.isNotEmpty()) TextButton({ service.markArrivals(drive, unseen.map { it.id }.toSet()) }) {
+        if (mode != "Parecidas" && unseen.isNotEmpty()) TextButton({ service.markArrivals(drive, unseen.map { it.id }.toSet()) }) {
             Text("Marcar exibidas como vistas")
         }
     }
-    val days = rows.groupBy { Instant.ofEpochMilli(it.time).atZone(zone).toLocalDate() }
+    val days = rows.groupBy { Instant.ofEpochMilli(if (mode == "Memórias") it.file!!.createdAt else it.time).atZone(zone).toLocalDate() }
     val scroll = rememberLazyListState()
     LaunchedEffect(period, sources, mode) { scroll.scrollToItem(0) }
     LazyColumn(state = scroll, verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
+        if (mode == "Duplicados") item { Text("Até 500 arquivos com hash repetido na unidade. Confira cada cópia antes de excluir.") }
+        if (mode == "Memórias") item { Text("Neste dia em outros anos · até 200 fotos e vídeos") }
         if (files.size == limit || channels.size == limit) item {
             Text("Resumo parcial das mídias carregadas. Carregue mais ao final para ampliar a seleção.",
                 style = MaterialTheme.typography.bodySmall)
         }
         if (days.isEmpty()) item { Text("Nenhuma mídia nesta seleção. Ajuste os filtros ou carregue mais itens.") }
-        days.forEach { (day, batch) ->
+        if (mode == "Parecidas") {
+            item {
+                Text("Comparação local de até 180 fotos carregadas. Miniaturas ausentes podem consumir dados. Revise as sugestões antes de excluir.")
+                if (matches == null && candidates.isNotEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (matches?.isEmpty() == true) Text("Nenhum par semelhante nas miniaturas disponíveis.")
+            }
+            val byId = rows.associateBy { it.file?.id }
+            matches.orEmpty().forEach { group ->
+                item {
+                    Text("${group.size} fotos parecidas", style = MaterialTheme.typography.titleMedium)
+                    ArrivalStrip(group.mapNotNull { byId[it] }, reads, false, ::view)
+                }
+            }
+        } else if (mode == "Duplicados") {
+            rows.groupBy { it.file?.contentHash }.values.forEach { group ->
+                item {
+                    Text("${group.size} na seleção · ${group.first().file?.name}", style = MaterialTheme.typography.titleMedium)
+                    ArrivalStrip(group, reads, false, ::view)
+                }
+            }
+        } else days.forEach { (day, batch) ->
             item {
                 val title = when (day) {
                     today -> "Hoje"

@@ -21,6 +21,23 @@ class RepeatSyncTest {
     fun tearDown() = harness.close()
 
     @Test
+    fun duplicatesAndMemoriesAreScopedAndExcludeHiddenMedia() = runBlocking {
+        val date = java.time.LocalDate.of(2020, 5, 17).atTime(12, 0)
+            .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val image = manifest("first", "one.jpg").copy(mimeType = "image/jpeg", contentHash = "abc", createdAt = date)
+        telegram.documents = listOf(document(25, harness.caption(image)),
+            document(26, harness.caption(image.copy(fileId = "second", name = "two.jpg"))))
+        stats(harness.newSync().fullResync())
+        val dao = harness.database.fileDao()
+        assertEquals(2, dao.duplicateFiles(TEST_CHAT).first().size)
+        assertEquals(0, dao.duplicateFiles(TEST_CHAT + 1).first().size)
+        assertEquals(2, dao.memories(TEST_CHAT, "05-17", date + 1).first().size)
+        dao.setHidden(listOf("second"), true)
+        assertEquals(0, dao.duplicateFiles(TEST_CHAT).first().size)
+        assertEquals(1, dao.memories(TEST_CHAT, "05-17", date + 1).first().size)
+    }
+
+    @Test
     fun arrivalsUseRemoteTimeAndExcludePrivateFiles() = runBlocking {
         val image = manifest("photo", "old.jpg").copy(mimeType = "image/jpeg")
         telegram.documents = listOf(document(25, harness.caption(image)).copy(dateSeconds = 123))

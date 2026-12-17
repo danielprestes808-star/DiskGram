@@ -627,7 +627,9 @@ private fun PreviewPane(
             }
 
             is PreviewContent.LocalMedia -> if (VlcPlayback.available) {
+                com.drdisagree.diskgram.presentation.gallery.WithPlayback(file) { progress ->
                 DesktopMediaPlayer(
+                    playback = progress,
                     mrl = java.io.File(current.path).toPath().toUri().toASCIIString(),
                     isAudio = current.isAudio,
                     preferredAudioLanguage = preferredAudioLanguage,
@@ -636,6 +638,7 @@ private fun PreviewPane(
                     onPreferredSubtitleLanguage = viewModel::setPreferredSubtitleLanguage,
                     onControlsVisibilityChange = onPlayerControlsVisibilityChange
                 )
+                }
             } else {
                 OpenExternallyState(
                     icon = if (current.isAudio) Icons.Filled.Audiotrack else Icons.Filled.Movie,
@@ -851,7 +854,9 @@ private fun InlineStreamPlayer(
             }
         }
     }
+    com.drdisagree.diskgram.presentation.gallery.WithPlayback(file) { progress ->
     DesktopMediaPlayer(
+        playback = progress,
         mrl = url,
         isAudio = content.isAudio,
         preferredAudioLanguage = preferredAudioLanguage,
@@ -860,6 +865,7 @@ private fun InlineStreamPlayer(
         onPreferredSubtitleLanguage = onPreferredSubtitleLanguage,
         onControlsVisibilityChange = onControlsVisibilityChange
     )
+    }
 }
 
 @Composable

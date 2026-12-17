@@ -1,0 +1,79 @@
+package com.drdisagree.diskgram.data.repository
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.*
+import com.drdisagree.diskgram.core.crypto.*
+import com.drdisagree.diskgram.core.telegram.*
+import com.drdisagree.diskgram.domain.model.UserPreferences
+import com.drdisagree.diskgram.testing.unused
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.File
+
+class ContinuityTest {
+    private class Prefs : DataStore<Preferences> {
+        override val data = MutableStateFlow(emptyPreferences())
+        override suspend fun updateData(transform: suspend (Preferences) -> Preferences) =
+            transform(data.value).also { data.value = it }
+    }
+
+    @Test fun twoDevicesShareEncryptedHistoryOnlyWhenEnabled() = runBlocking {
+        val settings = FakeSettings(UserPreferences(storageChatId = TEST_CHAT, keyBackupCreated = true))
+        val docs = mutableListOf<RemoteDocument>()
+        val files = mutableMapOf<String, File>()
+        val client = object : TelegramClient by unused() {
+            override suspend fun getCurrentUser() = TelegramUser(1, "A", "", null, "", false)
+            override suspend fun continuityDocuments(drive: Long) = docs.toList()
+            override fun uploadDocument(chatId: Long, topicId: Long?, localPath: String, fileName: String,
+                mimeType: String, caption: String, thumbnailPath: String?): Flow<TelegramUploadEvent> {
+                val id = docs.size + 1L
+                val doc = document(id, caption, File(localPath).length())
+                files[doc.remoteFileId] = File(localPath).copyTo(File.createTempFile("dg-test-", ".bin"), true)
+                docs.add(doc)
+                return flowOf(TelegramUploadEvent.Completed(doc))
+            }
+            override fun downloadDocument(remoteFileId: String) = files.getValue(remoteFileId).let {
+                flowOf(TelegramDownloadEvent.Completed(it.path, it.length()))
+            }
+        }
+        val scope = "channel_backups_1_$TEST_CHAT"
+        val keys = object : WrappedKeyRepository by unused() {
+            override fun get(name: String) = ByteArray(32) { 7 }
+        }
+        suspend fun device(): Triple<Continuity, ChannelCatalog, Prefs> {
+            val paths = FakeStoragePaths()
+            val db = ChannelCatalog(File(paths.filesDir, "channels.db"))
+            val prefs = Prefs()
+            val channels = ChannelBackups(client, db, settings, prefs)
+            channels.select(TEST_CHAT, BackupChannel(10, "Cinema", false), true)
+            db.add(scope, document(23, "").copy(chatId = 10), "video/mp4")
+            return Triple(Continuity(client, db, settings, prefs, channels, keys, StreamCrypto(), paths), db, prefs)
+        }
+        try {
+            val (pc, first, a) = device()
+            val (mobile, second, b) = device()
+            val point = HistoryPoint(10, 23, 25000, 80, true, false, "Cinema", 75)
+            first.restoreHistory(scope, listOf(point))
+            val seen = stringSetPreferencesKey("arrivals_seen_$scope")
+            a.edit { it[seen] = setOf("c:10:23") }
+            val positionKey = stringPreferencesKey("positions_$scope")
+            a.edit { it[positionKey] = """{"video":{"ms":15000,"updated":100}}""" }
+            pc.sync(TEST_CHAT)
+            assertTrue(docs.isEmpty())
+            pc.sync(TEST_CHAT, true)
+            assertEquals(pc.state.value.message, 1, docs.size)
+            assertFalse(files.values.single().readBytes().decodeToString().contains("Cinema"))
+            mobile.sync(TEST_CHAT, true)
+            assertEquals(mobile.state.value.message, 1, mobile.state.value.peers.size)
+            assertEquals(point, second.history(scope, listOf(10L)).single())
+            assertEquals(setOf("c:10:23"), b.data.value[seen])
+            assertEquals(15000L, mobile.filePlayback(TEST_CHAT, "video").first)
+            mobile.sync(TEST_CHAT)
+            assertEquals(2, docs.size)
+            mobile.sync(TEST_CHAT, false)
+            assertFalse(mobile.state.value.enabled)
+        } finally { files.values.forEach { it.delete() } }
+    }
+}

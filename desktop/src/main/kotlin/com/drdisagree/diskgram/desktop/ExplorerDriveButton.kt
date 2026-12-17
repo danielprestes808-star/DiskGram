@@ -88,7 +88,7 @@ internal fun ExplorerDriveButton(drive: WindowsExplorerDrive) {
                     style = MaterialTheme.typography.headlineSmall)
                 if (state.stats.isNotEmpty()) Text(state.stats, color = MaterialTheme.colorScheme.primary)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Unidade", "Mídias", "Pasta nativa", "Vínculos", "Desempenho", "Connect", "Revisar").forEachIndexed { i, title ->
+                    listOf("Unidade", "Mídias", "Pasta nativa", "Vínculos", "Desempenho", "Drop", "Revisar").forEachIndexed { i, title ->
                         FilterChip(page == i, { page = i }, { Text(title) })
                     }
                 }

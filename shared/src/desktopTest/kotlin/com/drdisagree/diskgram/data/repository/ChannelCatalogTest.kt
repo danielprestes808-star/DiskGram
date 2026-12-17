@@ -23,6 +23,24 @@ class ChannelCatalogTest {
         }
     }
 
+    @Test fun continuityKeepsNewestPlaybackAndEditsIndependentAndRespectsHidden() = runBlocking {
+        withCatalog { db ->
+            val media = document(4, "clip.mp4", "video/mp4")
+            db.add("a", media, media.mimeType)
+            val point = HistoryPoint(TEST_CHAT, 4, 3000, 10, true, true, "Cinema", 20)
+            assertTrue(db.restoreHistory("a", listOf(point)))
+            assertFalse(db.restoreHistory("a", listOf(point)))
+            assertTrue(db.restoreHistory("a", listOf(point.copy(position = 0, played = 30, edited = 12, favorite = false))))
+            assertEquals(point.copy(played = 30, position = 0), db.history("a", listOf(TEST_CHAT)).single())
+            assertTrue(db.history("b", listOf(TEST_CHAT)).isEmpty())
+            assertTrue(db.history("a", listOf(99L)).isEmpty())
+            val row = db.list("a", listOf(TEST_CHAT), "", "", 0).single()
+            db.save(row.copy(hidden = true), false)
+            assertTrue(db.history("a", listOf(TEST_CHAT)).isEmpty())
+            assertFalse(db.restoreHistory("a", listOf(point.copy(played = 40))))
+        }
+    }
+
     @Test fun storesEveryKindFiltersAndPaginates() = runBlocking {
         withCatalog { catalog ->
             val scope = "scope"

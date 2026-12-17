@@ -109,7 +109,7 @@ fun DesktopMediaPlayer(
     preferredSubtitleLanguage: String = "",
     onPreferredAudioLanguage: (String) -> Unit = {},
     onPreferredSubtitleLanguage: (String) -> Unit = {},
-    playback: com.drdisagree.diskgram.presentation.gallery.ChannelPlayback? = null,
+    playback: com.drdisagree.diskgram.presentation.gallery.PlaybackProgress? = null,
     onControlsVisibilityChange: (Boolean) -> Unit = {}
 ) {
     val factory = VlcPlayback.factory ?: return
@@ -200,7 +200,7 @@ fun DesktopMediaPlayer(
         }
     }
     DisposableEffect(mrl) {
-        val resume = playback?.item?.position ?: 0L
+        val resume = playback?.resumeMs ?: 0L
         val accepted = if (playback?.preview == true) player.media().play(mrl, ":no-audio", ":stop-time=7")
         else if (resume > 0) player.media().play(mrl, ":start-time=" + resume / 1000.0)
         else player.media().play(mrl)

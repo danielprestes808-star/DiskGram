@@ -52,7 +52,7 @@ open class ChannelCatalog(private val file: File) {
             val columns = connection.prepare("PRAGMA table_info(media)").use { q ->
                 buildSet { while (q.step()) add(q.getText(1)) }
             }
-            val extra = listOf("bytes", "duration", "height", "favorite", "later", "hidden", "position", "played", "indexedAt")
+            val extra = listOf("bytes", "duration", "height", "favorite", "later", "hidden", "position", "played", "indexedAt", "editedAt")
                 .associateWith { "INTEGER NOT NULL DEFAULT 0" } +
                 listOf("album", "identity", "caption").associateWith { "TEXT NOT NULL DEFAULT ''" }
             for ((column, type) in extra) if (column !in columns) {
@@ -112,7 +112,7 @@ open class ChannelCatalog(private val file: File) {
 
     suspend fun save(item: ChannelEntry, playback: Boolean) = withContext(Dispatchers.IO) {
         synchronized(this@ChannelCatalog) {
-            val fields = if (playback) "position=?,played=?" else "favorite=?,later=?,hidden=?,album=?"
+            val fields = if (playback) "position=?,played=?" else "favorite=?,later=?,hidden=?,album=?,editedAt=?"
             db.prepare("UPDATE media SET $fields WHERE scope=? AND chat=? AND msg=?"+ if (playback) " AND played<=${item.played}" else "").use { q ->
                 var i = 1
                 if (playback) {
@@ -123,12 +123,79 @@ open class ChannelCatalog(private val file: File) {
                     q.bindLong(i++, if (item.later) 1 else 0)
                     q.bindLong(i++, if (item.hidden) 1 else 0)
                     q.bindText(i++, item.album)
+                    q.bindLong(i++, System.currentTimeMillis())
                 }
                 q.bindText(i++, item.scope)
                 q.bindLong(i++, item.chat)
                 q.bindLong(i, item.message)
                 q.step()
             }
+        }
+    }
+
+    internal suspend fun history(scope: String, chats: List<Long>) = withContext(Dispatchers.IO) {
+        if (chats.isEmpty()) return@withContext emptyList<HistoryPoint>()
+        synchronized(this@ChannelCatalog) {
+            db.prepare("""SELECT chat,msg,position,played,favorite,later,album,editedAt FROM media
+                WHERE scope=? AND hidden=0 AND chat IN (${chats.joinToString()})
+                AND (played>0 OR editedAt>0 OR favorite=1 OR later=1 OR album<>'')
+                ORDER BY max(played,editedAt) DESC,chat,msg LIMIT 2000""").use { q ->
+                q.bindText(1, scope)
+                buildList {
+                    while (q.step()) add(HistoryPoint(q.getLong(0), q.getLong(1), q.getLong(2),
+                        q.getLong(3), q.getLong(4) != 0L, q.getLong(5) != 0L, q.getText(6),
+                        q.getLong(7).coerceAtLeast(1L)))
+                }
+            }
+        }
+    }
+
+    internal suspend fun restoreHistory(scope: String, points: List<HistoryPoint>): Boolean = withContext(Dispatchers.IO) {
+        synchronized(this@ChannelCatalog) {
+            var changed = false
+            db.prepare("BEGIN IMMEDIATE").use { it.step() }
+            try {
+                db.prepare("SELECT total_changes()").use { count ->
+                    count.step()
+                    val before = count.getLong(0)
+                    count.reset()
+                    db.prepare("UPDATE media SET position=?,played=? WHERE scope=? AND chat=? AND msg=? AND hidden=0 AND played<?").use { play ->
+                        db.prepare("UPDATE media SET favorite=?,later=?,album=?,editedAt=? WHERE scope=? AND chat=? AND msg=? AND hidden=0 AND editedAt<?").use { edit ->
+                            for (p in points) {
+                                if (p.played > 0) {
+                                    play.bindLong(1, p.position)
+                                    play.bindLong(2, p.played)
+                                    play.bindText(3, scope)
+                                    play.bindLong(4, p.chat)
+                                    play.bindLong(5, p.message)
+                                    play.bindLong(6, p.played)
+                                    play.step()
+                                    play.reset()
+                                }
+                                if (p.edited > 0) {
+                                    edit.bindLong(1, if (p.favorite) 1 else 0)
+                                    edit.bindLong(2, if (p.later) 1 else 0)
+                                    edit.bindText(3, p.album)
+                                    edit.bindLong(4, p.edited)
+                                    edit.bindText(5, scope)
+                                    edit.bindLong(6, p.chat)
+                                    edit.bindLong(7, p.message)
+                                    edit.bindLong(8, p.edited)
+                                    edit.step()
+                                    edit.reset()
+                                }
+                            }
+                        }
+                    }
+                    count.step()
+                    changed = count.getLong(0) > before
+                }
+                db.prepare("COMMIT").use { it.step() }
+            } catch (error: Throwable) {
+                db.prepare("ROLLBACK").use { it.step() }
+                throw error
+            }
+            changed
         }
     }
 

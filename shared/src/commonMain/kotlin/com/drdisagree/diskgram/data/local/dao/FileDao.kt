@@ -137,6 +137,21 @@ interface FileDao {
         ORDER BY addedAt DESC, id LIMIT :limit""")
     fun observeArrivals(drive: Long, limit: Int): Flow<List<FileEntity>>
 
+    @Query("""SELECT * FROM files WHERE chatId=:drive AND trashedAt IS NULL
+        AND isHidden=0 AND isArchived=0 AND contentHash IN (
+            SELECT contentHash FROM files WHERE chatId=:drive AND trashedAt IS NULL
+            AND isHidden=0 AND isArchived=0 AND contentHash IS NOT NULL AND contentHash!=''
+            GROUP BY contentHash HAVING COUNT(*)>1
+        ) ORDER BY contentHash, addedAt, id LIMIT 500""")
+    fun duplicateFiles(drive: Long): Flow<List<FileEntity>>
+
+    @Query("""SELECT * FROM files WHERE chatId=:drive AND trashedAt IS NULL
+        AND isHidden=0 AND isArchived=0 AND category IN ('IMAGE','VIDEO')
+        AND createdAt>0 AND createdAt<:yearStart
+        AND strftime('%m-%d',createdAt/1000,'unixepoch','localtime')=:monthDay
+        ORDER BY createdAt DESC LIMIT 200""")
+    fun memories(drive: Long, monthDay: String, yearStart: Long): Flow<List<FileEntity>>
+
     @Query(
         """SELECT * FROM files
            WHERE trashedAt IS NULL AND isFavorite = 1 AND chatId IS :chatId

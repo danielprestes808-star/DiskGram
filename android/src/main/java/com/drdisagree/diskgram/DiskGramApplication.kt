@@ -73,6 +73,8 @@ class DiskGramApplication : Application(), SingletonImageLoader.Factory {
         }
         val channelBackups: com.drdisagree.diskgram.data.repository.ChannelBackups by inject()
         channelBackups.start(applicationScope, poll = false)
+        val continuity: com.drdisagree.diskgram.data.repository.Continuity by inject()
+        continuity.start(applicationScope)
         applicationScope.launch {
             channelBackups.monitorSummaries(fileRepository, appNotifications::notifyArrivals)
         }

@@ -3,6 +3,8 @@ package com.drdisagree.diskgram.desktop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import com.sun.net.httpserver.*
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
 import java.io.*
 import java.net.*
 import java.util.UUID
@@ -177,6 +179,10 @@ internal fun ConnectPanel(drive: WindowsExplorerDrive,state: MountState) {
     } else {
         val status by active.status.collectAsState()
         Text(status)
+        if (!active.url.startsWith("https://127.0.0.1:")) {
+            Text("DiskGram Drop · Leia no celular conectado à mesma rede privada. O código dá acesso aos arquivos da sessão.")
+            com.drdisagree.diskgram.presentation.components.QrCode(active.url, "Abrir sessão temporária de transferência", androidx.compose.ui.Modifier.size(192.dp))
+        }
         OutlinedTextField(active.url,{},readOnly=true,label={Text("Link privado")})
         Text("Certificado temporário. Confira o SHA-256 antes de confiar no navegador. Se não conseguir conferir, encerre.")
         Text(active.fingerprint)

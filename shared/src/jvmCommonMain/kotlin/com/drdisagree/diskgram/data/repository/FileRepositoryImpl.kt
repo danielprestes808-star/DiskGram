@@ -184,6 +184,12 @@ class FileRepositoryImpl(
     override suspend fun getFiles(ids: List<String>): List<DriveFile> =
         rowsByIds(ids).map { it.toDomain() }
 
+    override fun duplicates(drive: Long): Flow<List<DriveFile>> =
+        fileDao.duplicateFiles(drive).map { list -> list.map { it.toDomain() } }
+
+    override fun memories(drive: Long, monthDay: String, yearStart: Long): Flow<List<DriveFile>> =
+        fileDao.memories(drive, monthDay, yearStart).map { list -> list.map { it.toDomain() } }
+
     override fun observeArrivals(drive: Long, limit: Int): Flow<List<DriveFile>> =
         fileDao.observeArrivals(drive, limit).map { rows -> rows.map { it.toDomain() } }
 

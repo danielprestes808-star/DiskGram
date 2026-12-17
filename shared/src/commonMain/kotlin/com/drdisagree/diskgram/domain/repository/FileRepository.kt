@@ -39,6 +39,10 @@ interface FileRepository {
 
     suspend fun getFiles(ids: List<String>): List<DriveFile>
 
+    fun duplicates(drive: Long): Flow<List<DriveFile>> = kotlinx.coroutines.flow.flowOf(emptyList())
+    fun memories(drive: Long, monthDay: String, yearStart: Long): Flow<List<DriveFile>> =
+        kotlinx.coroutines.flow.flowOf(emptyList())
+
     fun observeArrivals(drive: Long, limit: Int): Flow<List<DriveFile>> =
         kotlinx.coroutines.flow.flowOf(emptyList())
 

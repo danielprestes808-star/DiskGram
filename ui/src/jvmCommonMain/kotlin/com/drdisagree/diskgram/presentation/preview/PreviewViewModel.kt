@@ -240,7 +240,7 @@ class PreviewViewModel(
 
     fun download(file: DriveFile) {
         viewModelScope.launch {
-            when (val result = transferRepository.enqueueDownload(file.id)) {
+            when (val result = transferRepository.enqueueDownload(file.id, priority = 100)) {
                 is AppResult.Success -> _messages.tryEmit(UiText.Resource(Res.string.message_download_queued))
                 is AppResult.Failure -> _messages.tryEmit(result.error.toUiText())
             }
