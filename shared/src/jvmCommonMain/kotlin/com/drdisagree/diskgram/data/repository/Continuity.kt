@@ -27,15 +27,20 @@ internal data class HistoryPoint(
 internal data class FilePosition(val ms: Long, val updated: Long)
 
 @Serializable
+internal data class PortableLibrary(
+    val channels: List<Long>, val pinned: List<Long>, val columns: Int, val grouping: String
+)
+
+@Serializable
 internal data class ContinuitySnapshot(
     val scope: String, val device: String, val platform: String, val updated: Long,
     val seen: List<String>, val history: List<HistoryPoint>, val version: Int = 1,
-    val positions: Map<String, FilePosition> = emptyMap()
+    val positions: Map<String, FilePosition> = emptyMap(), val library: PortableLibrary? = null
 )
 
-data class Peer(val id: String, val label: String, val updated: Long)
+data class Peer(val id: String, val label: String, val updated: Long, val sources: Int? = null)
 data class ConnectState(val drive: Long? = null, val enabled: Boolean = false, val busy: Boolean = false,
-    val message: String = "", val peers: List<Peer> = emptyList(), val lastSync: Long = 0)
+    val message: String = "", val peers: List<Peer> = emptyList(), val lastSync: Long = 0, val library: Boolean = false)
 
 class Continuity(
     private val client: TelegramClient, private val catalog: ChannelCatalog,
@@ -92,13 +97,34 @@ class Continuity(
         }
     }
 
-    suspend fun sync(drive: Long, enable: Boolean? = null) = withContext(Dispatchers.IO) {
+    suspend fun restoreLayout(drive: Long, peer: Peer): Boolean = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val scope = "channel_backups_${client.getCurrentUser().id}_$drive"
+            if (settings.preferences.first().storageChatId != drive || !current.value.library ||
+                peer !in current.value.peers) return@withLock false
+            val layout = cache.values.firstOrNull {
+                it.scope == scope && it.device == peer.id && it.updated == peer.updated
+            }?.library ?: return@withLock false
+            val active = channels.selected(drive).filter { it.enabled }.map { it.id }.toSet()
+            check(settings.preferences.first().storageChatId == drive && scope == "channel_backups_${client.getCurrentUser().id}_$drive")
+            channels.configure(drive) { old ->
+                old.copy(columns = layout.columns.coerceIn(1, 8),
+                    grouping = layout.grouping.takeIf { it in listOf("Dia","Mês","Ano","Sem grupos") } ?: old.grouping,
+                    pinned = layout.pinned.intersect(active))
+            }
+            true
+        }
+    }
+
+    suspend fun sync(drive: Long, enable: Boolean? = null, library: Boolean? = null) = withContext(Dispatchers.IO) {
         mutex.withLock {
             if (settings.preferences.first().storageChatId != drive) return@withLock
             current.update { it.copy(drive = drive, busy = true) }
             try {
                 val scope = "channel_backups_${client.getCurrentUser().id}_$drive"
                 val flag = booleanPreferencesKey("connect_$scope")
+                val libraryKey = booleanPreferencesKey("connect_library_$scope")
+                if (library != null || enable == false) store.edit { it[libraryKey] = library == true && enable != false }
                 if (enable != null) store.edit { it[flag] = enable }
                 val config = store.data.first()
                 if (config[flag] != true) {
@@ -106,7 +132,8 @@ class Continuity(
                     current.value = ConnectState(drive)
                     return@withLock
                 }
-                current.update { it.copy(enabled = true) }
+                val share = config[libraryKey] == true
+                current.value = ConnectState(drive, enabled = true, busy = true, library = share)
                 val key = keys.get(CryptoKeys.CONTENT)
                 if (key == null || !settings.preferences.first().keyBackupCreated) {
                     current.update { it.copy(message = "Crie ou restaure a chave de recuperação em Segurança.") }
@@ -116,7 +143,7 @@ class Continuity(
                 val device = config[deviceKey] ?: UUID.randomUUID().toString().also { id -> store.edit { it[deviceKey] = id } }
                 val docs = client.continuityDocuments(drive)
                 val peers = mutableListOf<Peer>()
-                val allowed = channels.selected(drive).filter { it.enabled }.map { it.id }
+                val snapshots = mutableListOf<ContinuitySnapshot>()
                 val seenKey = stringSetPreferencesKey("arrivals_seen_$scope")
                 val seen = mutableSetOf<String>()
                 val incoming = mutableMapOf<String, FilePosition>()
@@ -126,7 +153,7 @@ class Continuity(
                 for (doc in remote) {
                     if (doc.caption == "#DiskGramContinuity $device") continue
                     val snapshot = try {
-                        val id = doc.remoteFileId + ":" + doc.uniqueFileId
+                        val id = scope + ":" + doc.remoteFileId + ":" + doc.uniqueFileId
                         latest.add(id)
                         cache.getOrPut(id) {
                             val download = client.downloadDocument(doc.remoteFileId).first { it is TelegramDownloadEvent.Completed }
@@ -142,11 +169,24 @@ class Continuity(
                     } catch (e: CancellationException) { throw e }
                     catch (_: Exception) { skipped++; continue }
                     if (snapshot.device == device) continue
-                    peers.add(Peer(snapshot.device, snapshot.platform, snapshot.updated))
+                    snapshots.add(snapshot)
+                    peers.add(Peer(snapshot.device, snapshot.platform, snapshot.updated, snapshot.library?.channels?.size))
                     seen.addAll(snapshot.seen)
                     for ((id, point) in snapshot.positions) {
                         if (point.ms >= 0 && point.updated > (incoming[id]?.updated ?: 0L)) incoming[id] = point
                     }
+                }
+                val recovered = if (share) channels.recoverSelections(drive, scope,
+                    snapshots.flatMap { it.library?.channels.orEmpty().take(2000) }.toSet().take(2000).toSet()) else 0
+                val selections = channels.selected(drive).filter { it.enabled }
+                val allowed = selections.map { it.id }
+                val portable = if (share) {
+                    val options = channels.options(drive).first()
+                    val ids = selections.filter { it.group == com.drdisagree.diskgram.core.telegram.SourceGroup.CHANNEL ||
+                        it.group == com.drdisagree.diskgram.core.telegram.SourceGroup.SUPERGROUP }.map { it.id }.sorted().take(2000)
+                    PortableLibrary(ids, options.pinned.intersect(ids.toSet()).sorted(), options.columns, options.grouping)
+                } else null
+                for (snapshot in snapshots) {
                     if (catalog.restoreHistory(scope, snapshot.history.filter { it.chat in allowed })) channels.refreshHistory()
                 }
                 cache.keys.retainAll(latest)
@@ -160,7 +200,7 @@ class Continuity(
                 val now = System.currentTimeMillis()
                 val data = ContinuitySnapshot(scope, device, paths.fileOrigin.name, 0,
                     store.data.first()[seenKey].orEmpty().toList().takeLast(10000).sorted(),
-                    catalog.history(scope, allowed), positions = decode(store.data.first()[positionKey]))
+                    catalog.history(scope, allowed), positions = decode(store.data.first()[positionKey]), library = portable)
                 val digest = MessageDigest.getInstance("SHA-256").digest(codec.encodeToString(data).toByteArray())
                     .joinToString("") { "%02x".format(it) }
                 val hashKey = stringPreferencesKey("connect_hash_$scope")
@@ -189,8 +229,12 @@ class Continuity(
                     } finally { file.delete() }
                 }
                 current.value = ConnectState(drive, true, false,
-                    if (skipped == 0) "Histórico sincronizado" else "$skipped registros não puderam ser lidos",
-                    peers, now)
+                    when {
+                        skipped > 0 -> "$skipped registros não puderam ser lidos"
+                        recovered > 0 -> "$recovered fontes recuperadas para indexação"
+                        share -> "Biblioteca e histórico sincronizados"
+                        else -> "Histórico sincronizado"
+                    }, peers, now, share)
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { current.update { it.copy(message = "Falha ao sincronizar. Confira a conexão e a chave da unidade.") } }
             finally { current.update { it.copy(busy = false) } }

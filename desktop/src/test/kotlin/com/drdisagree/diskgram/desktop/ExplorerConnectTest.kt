@@ -25,7 +25,11 @@ class ExplorerConnectTest {
                     return client.send(req.build(),HttpResponse.BodyHandlers.ofString())
                 }
                 assertEquals(403,get("/").statusCode())
-                assertFalse(get("").body().contains("secret"))
+                val page = get("").body()
+                assertFalse(page.contains("secret"))
+                assertTrue(page.contains("DiskGram Web"))
+                assertTrue(page.contains("data-size='6'"))
+                assertTrue(page.contains("id=pick multiple"))
                 assertEquals("bcd",get("file/0").body())
                 assertEquals("11",get("time/0?11","").body())
                 assertEquals("11",get("time/0").body())

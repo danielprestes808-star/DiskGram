@@ -334,6 +334,27 @@ class ChannelBackups(
         return catalog.explorer(id.name, visible)
     }
 
+    internal suspend fun recoverSelections(drive: Long, scope: String, ids: Set<Long>): Int {
+        val key = key(drive)
+        check(key.name == scope && settings.preferences.first().storageChatId == drive)
+        val missing = ids - decode(store.data.first()[key]).map { it.id }.toSet()
+        if (missing.isEmpty()) return 0
+        val choices = client.conversationChoices().filter {
+            it.id in missing && it.id != drive && !it.saved && !it.privateChat && !it.protectedContent &&
+                (it.broadcast || it.supergroup)
+        }.distinctBy { it.id }
+        check(key(drive).name == scope && settings.preferences.first().storageChatId == drive)
+        var count = 0
+        store.edit { data ->
+            val local = decode(data[key])
+            val known = local.map { it.id }.toSet()
+            val additions = choices.filter { it.id !in known }.map { ChannelSelection(it.id, it.title, group = it.group) }
+            count = additions.size
+            if (count > 0) data[key] = codec.encodeToString(local + additions)
+        }
+        return count
+    }
+
     suspend fun select(drive: Long, channel: BackupChannel, enabled: Boolean) {
         selectMany(drive, listOf(channel), enabled)
     }

@@ -50,3 +50,9 @@ Em Revisar, compare os caminhos e selecione a versão a manter. O histórico reg
 4. Use a busca, as prévias opcionais e o reprodutor. Prévias podem gerar tráfego. A posição é compartilhada ao reabrir a mídia em outro navegador na mesma sessão. Transmitir vídeo depende da função de reprodução remota do navegador e do receptor.
 5. Os envios chegam em Downloads/DiskGram dentro de uma pasta por sessão, com sufixo .download. Confira a origem e o conteúdo antes de remover o sufixo. O limite é de 1 GiB por arquivo e 2 GiB por sessão.
 6. Encerre no PC. A sessão expira em 30 minutos e é fechada ao desmontar. Arquivos já transferidos permanecem nos aparelhos.
+
+### DiskGram Web em uma sessão Drop
+
+No Explorador do DiskGram, escolha Drop e selecione uma pasta. Ative a rede local apenas em rede privada. A sessão HTTPS dura 30 minutos e depende do PC ligado. Confira a impressão digital do certificado antes de abrir o endereço em outro aparelho. Qualquer pessoa com o link pode acessar os arquivos diretamente nessa pasta durante a sessão.
+
+Use as categorias, a pesquisa e a ordenação para localizar arquivos. Anterior e Próximo respeitam a categoria e a pesquisa atuais. O navegador precisa ser compatível com o formato da mídia. A recepção opcional aceita seleção múltipla ou arrastar e soltar, com limite de 1 GiB por arquivo e 2 GiB por sessão.

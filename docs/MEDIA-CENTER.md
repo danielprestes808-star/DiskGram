@@ -68,3 +68,9 @@ A versão 5.1.1 revisa uma vez o índice das fontes selecionadas e retoma o trab
 Na galeria, abra Backup e resumo diário. Ative a cópia nas fontes desejadas e selecione Incluir anteriores individualmente ou para todas as cópias ativas. A seleção para indexação por si só não autoriza o envio de conteúdo a uma unidade compartilhada. As cópias exigem conteúdo permitido e criptografia de arquivos do DiskGram desativada. Desligar a opção interrompe novas cópias e mantém as anteriores.
 
 Durante a reprodução use Legenda SRT/VTT para abrir um arquivo local UTF-8 com até 4 MiB. A legenda vale para o vídeo atual e pode ser removida nos controles.
+
+### Recuperação da biblioteca pelo Connect
+
+Use a mesma conta Telegram, unidade e chave de recuperação nos dois aparelhos. Em Dispositivos, ative DiskGram Connect e Recuperar canais e supergrupos nas duas instalações. O Connect inclui até 2.000 identificadores de fontes e o layout da galeria no registro criptografado. Uma fonte nova precisa estar acessível, sem proteção de conteúdo, e ser um canal ou supergrupo. Exclusões locais são preservadas. A importação inicia a indexação sem habilitar cópia de mídias.
+
+Use a ação de aparência do aparelho de origem para substituir colunas, agrupamento e fixados. Permissões, PIN, pastas locais e preferências de exclusão permanecem locais. Desativar a recuperação mantém fontes já importadas. Desligar o Connect não apaga registros enviados anteriormente. A data de um aparelho indica a última alteração publicada.

@@ -25,6 +25,12 @@ class ContinuityTest {
         val files = mutableMapOf<String, File>()
         val client = object : TelegramClient by unused() {
             override suspend fun getCurrentUser() = TelegramUser(1, "A", "", null, "", false)
+            override suspend fun conversationChoices() = listOf(
+                BackupChannel(11, "Grupo", false, broadcast = false, supergroup = true),
+                BackupChannel(12, "Localmente desmarcado", false),
+                BackupChannel(13, "Protegido", true),
+                BackupChannel(14, "Privado", false, broadcast = false, privateChat = true)
+            )
             override suspend fun continuityDocuments(drive: Long) = docs.toList()
             override fun uploadDocument(chatId: Long, topicId: Long?, localPath: String, fileName: String,
                 mimeType: String, caption: String, thumbnailPath: String?): Flow<TelegramUploadEvent> {
@@ -42,17 +48,21 @@ class ContinuityTest {
         val keys = object : WrappedKeyRepository by unused() {
             override fun get(name: String) = ByteArray(32) { 7 }
         }
-        suspend fun device(): Triple<Continuity, ChannelCatalog, Prefs> {
+        suspend fun device(sender: Boolean = false): Triple<Continuity, ChannelCatalog, Prefs> {
             val paths = FakeStoragePaths()
             val db = ChannelCatalog(File(paths.filesDir, "channels.db"))
             val prefs = Prefs()
             val channels = ChannelBackups(client, db, settings, prefs)
             channels.select(TEST_CHAT, BackupChannel(10, "Cinema", false), true)
+            if (sender) {
+                for (i in 11L..14L) channels.select(TEST_CHAT, BackupChannel(i, "Origem", false), true)
+                channels.configure(TEST_CHAT) { it.copy(columns = 6, grouping = "Ano", pinned = setOf(11L, 12L)) }
+            } else channels.select(TEST_CHAT, BackupChannel(12, "Local", false), false)
             db.add(scope, document(23, "").copy(chatId = 10), "video/mp4")
             return Triple(Continuity(client, db, settings, prefs, channels, keys, StreamCrypto(), paths), db, prefs)
         }
         try {
-            val (pc, first, a) = device()
+            val (pc, first, a) = device(true)
             val (mobile, second, b) = device()
             val point = HistoryPoint(10, 23, 25000, 80, true, false, "Cinema", 75)
             first.restoreHistory(scope, listOf(point))
@@ -62,16 +72,23 @@ class ContinuityTest {
             a.edit { it[positionKey] = """{"video":{"ms":15000,"updated":100}}""" }
             pc.sync(TEST_CHAT)
             assertTrue(docs.isEmpty())
-            pc.sync(TEST_CHAT, true)
+            pc.sync(TEST_CHAT, true, library = true)
             assertEquals(pc.state.value.message, 1, docs.size)
             assertFalse(files.values.single().readBytes().decodeToString().contains("Cinema"))
-            mobile.sync(TEST_CHAT, true)
+            mobile.sync(TEST_CHAT, true, library = true)
             assertEquals(mobile.state.value.message, 1, mobile.state.value.peers.size)
+            val restored = ChannelBackups(client, second, settings, b)
+            assertEquals(setOf(10L,11L), restored.selected(TEST_CHAT).filter { it.enabled }.map { it.id }.toSet())
+            assertTrue(restored.selected(TEST_CHAT).all { it.copyFrom == 0L })
+            assertEquals(3, restored.options(TEST_CHAT).first().columns)
             assertEquals(point, second.history(scope, listOf(10L)).single())
             assertEquals(setOf("c:10:23"), b.data.value[seen])
             assertEquals(15000L, mobile.filePlayback(TEST_CHAT, "video").first)
             mobile.sync(TEST_CHAT)
             assertEquals(2, docs.size)
+            assertTrue(mobile.restoreLayout(TEST_CHAT, mobile.state.value.peers.single()))
+            assertEquals(6, restored.options(TEST_CHAT).first().columns)
+            assertEquals(setOf(11L), restored.options(TEST_CHAT).first().pinned)
             mobile.sync(TEST_CHAT, false)
             assertFalse(mobile.state.value.enabled)
         } finally { files.values.forEach { it.delete() } }

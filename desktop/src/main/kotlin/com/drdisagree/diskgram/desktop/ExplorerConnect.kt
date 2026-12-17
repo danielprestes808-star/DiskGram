@@ -125,17 +125,42 @@ internal class ExplorerConnect(directory: File, lan: Boolean, receive: Boolean, 
     }
     override fun close() { server.stop(0); pool.shutdownNow() }
     private fun page(receive:Boolean) = """
-<!doctype html><html lang=pt-BR><meta name=viewport content="width=device-width,initial-scale=1"><title>DiskGram Connect</title>
-<style>body{background:#101522;color:#e9f0ff;font:17px system-ui;margin:5vw auto;max-width:850px;padding:16px}a,button,input{color:#8de5d0;background:none;border:none;font:inherit;padding:12px;overflow-wrap:anywhere}button{cursor:pointer;text-align:left}section{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #323949}video,img{width:100%;max-height:55vh;object-fit:contain}input{max-width:90%;background:#202939;border-radius:10px}button:focus,a:focus{outline:3px solid #8de5d0}</style>
-<h1>DiskGram · Connect</h1><div id=player></div><button id=cast hidden>Transmitir vídeo</button><button id=previews>Carregar prévias visíveis</button>
-<input id=search placeholder="Pesquisar nesta pasta">
-${if(receive) "<p>Enviar ao PC <input type=file id=pick><output id=msg></output></p>" else ""}
+<!doctype html><html lang=pt-BR><meta name=viewport content="width=device-width,initial-scale=1"><meta charset=utf-8><title>DiskGram Web</title>
+<style>body{background:#101522;color:#e9f0ff;font:17px system-ui;margin:5vw auto;max-width:850px;padding:16px}a,button,input{color:#8de5d0;background:none;border:none;font:inherit;padding:12px;overflow-wrap:anywhere}button{cursor:pointer;text-align:left}section{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #323949}video,img{width:100%;max-height:55vh;object-fit:contain}input{max-width:90%;background:#202939;border-radius:10px}button:focus,a:focus{outline:3px solid #8de5d0}body{max-width:980px;margin:3vw auto}header,nav,.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}h1{font-size:25px}h1 span{color:#7ff1d6}nav button,select,.tools button{border-radius:22px;background:#202d43;color:#d5e6ff;padding:10px 15px}nav button[aria-pressed=true]{background:#89baff;color:#092044}section{background:#162135;padding:6px;border-radius:14px;margin:6px 0;gap:6px}section button{flex:1;color:#fafcff;min-width:0}small,output{color:#adbed5;font-size:14px}section[hidden]{display:none}#player:empty{display:none}#player{background:#090d14;border-radius:20px;padding:12px;margin:12px 0}audio{width:100%}button:hover,a:hover{color:white;background:#2e4a68;border-radius:16px}#search{flex:1;min-width:145px}#msg{display:block;padding:8px}#drop{border:1px dashed #6382a4;padding:12px;border-radius:16px}#drop.over{background:#244669}@media(max-width:530px){section{flex-wrap:wrap}section small{display:none}nav{gap:4px}nav button{font-size:14px;padding:9px}}</style>
+<header><h1>DiskGram <span>Web</span></h1><small>Sessão temporária · <span id=clock></span></small></header>
+<div id=player></div>
+<nav aria-label="Categorias"><button aria-pressed=true>Tudo</button><button>Fotos</button><button>Vídeos</button><button>Música</button><button>Outros</button></nav>
+<p class=tools><input id=search aria-label="Pesquisar nesta pasta" placeholder="Pesquisar nesta pasta"><select id=order aria-label="Ordenar"><option value=name>Nome</option><option value=size>Maiores</option><option value=date>Recentes</option></select></p>
+<div class=tools><output id=summary></output><button id=previews>Carregar prévias visíveis</button><button id=cast hidden>Transmitir vídeo</button></div>
+${if(receive) "<p id=drop>Arraste arquivos ou envie ao PC <input type=file id=pick multiple><output id=msg></output></p>" else ""}
 ${files.mapIndexed { i,f ->
     val name = f.name.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;")
-    "<section><button data-id='$i'>$name</button><a href='file/$i?download'>Baixar</a></section>"
+    "<section data-size='${f.length()}' data-date='${f.lastModified()}'><button data-id='$i'>$name</button><small></small><a href='file/$i?download'>Baixar</a></section>"
 }.joinToString("")}
 <script>
-const search=document.getElementById("search");search.oninput=()=>document.querySelectorAll('section').forEach(s=>s.style.display=s.textContent.toLowerCase().includes(search.value.toLowerCase())?'flex':'none');
+const byId=id=>document.getElementById(id),search=byId('search'),order=byId('order'),player=byId('player');
+const rows=[...document.querySelectorAll('section')],tabs=[...document.querySelectorAll('nav button')];
+const bytes=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(2)+' GB';
+let category=0;
+for(const row of rows){
+ const name=row.querySelector('button').textContent;
+ row.fileName=name;row.kind=/\.(png|webp|jpe?g|gif)$/i.test(name)?1:/\.(mp4|webm)$/i.test(name)?2:/\.mp3$/i.test(name)?3:4;
+ row.querySelector('small').textContent=bytes(+row.dataset.size);
+}
+function refresh(){
+ const query=search.value.trim().toLocaleLowerCase();let total=0,count=0;
+ for(const r of rows){
+ r.hidden=!!((category&&category!==r.kind)||!r.fileName.toLocaleLowerCase().includes(query));
+ if(!r.hidden){total+=+r.dataset.size;count++}
+ }
+ byId('summary').textContent=count?count+(count===1?' arquivo · ':' arquivos · ')+bytes(total):'Nenhum arquivo encontrado';
+}
+tabs.forEach((tab,i)=>tab.onclick=()=>{category=i;tabs.forEach(t=>t.setAttribute('aria-pressed',String(t===tab)));refresh()});
+order.onchange=()=>{rows.sort((a,b)=>order.value==='name'?a.fileName.localeCompare(b.fileName,'pt-BR',{numeric:true}):b.dataset[order.value]-a.dataset[order.value]);rows.forEach(r=>document.body.appendChild(r))};
+order.onchange();search.oninput=refresh;refresh();
+const end=Date.now()+${TimeUnit.NANOSECONDS.toMillis((deadline-System.nanoTime()).coerceAtLeast(0L))};
+function tick(){const t=Math.max(0,Math.ceil((end-Date.now())/1000));byId('clock').textContent=t?Math.floor(t/60)+':'+String(t%60).padStart(2,'0'):'encerrada'}
+tick();setInterval(tick,1000);
 const post=(url,body,headers={})=>fetch(url,{method:'POST',headers:{'X-DiskGram':'1',...headers},body});
 const cast=document.getElementById('cast'), previews=document.getElementById('previews');
 previews.onclick=()=>{
@@ -151,14 +176,39 @@ previews.onclick=()=>{
 document.querySelectorAll('button[data-id]').forEach(b=>b.onclick=async()=>{
  const i=b.dataset.id,isImage=/\.(png|webp|jpe?g|gif)$/i.test(b.textContent);
  if(!isImage&&!/\.(mp4|webm|mp3)$/i.test(b.textContent))return b.nextElementSibling.click();
- const v=document.createElement(isImage?'img':'video');player.replaceChildren(v);v.controls=true;
+ const v=document.createElement(isImage?'img':b.parentNode.kind===3?'audio':'video');
+ const title=document.createElement('p');title.textContent=b.textContent;
+ const move=step=>{
+ const siblings=rows.filter(r=>!r.hidden&&r.kind===b.parentNode.kind),at=siblings.indexOf(b.parentNode);
+ if(at<0||!siblings[at+step])return;
+ v.pause?.();siblings[at+step].querySelector('button').click();
+ };
+ const prev=document.createElement('button'),next=document.createElement('button');
+ prev.textContent='Anterior';prev.onclick=()=>move(-1);next.textContent='Próximo';next.onclick=()=>move(1);
+ const close=document.createElement('button');close.textContent='Fechar';close.onclick=()=>{v.pause?.();player.replaceChildren();cast.hidden=true};
+ player.replaceChildren(title,v,prev,next,close);v.controls=true;
  if(!isImage){const t=Number(await(await fetch('time/'+i)).text());v.onloadedmetadata=()=>v.currentTime=t;
  let last=t;v.ontimeupdate=()=>{if(Math.abs(last-v.currentTime)>5){last=v.currentTime;post('time/'+i+'?'+Math.floor(last))}};
- v.onpause=()=>post('time/'+i+'?'+Math.floor(v.currentTime));v.onended=()=>post('time/'+i+'?0')}
- v.src='file/'+i;v.scrollIntoView();v.focus();
+ v.onpause=()=>post('time/'+i+'?'+Math.floor(v.currentTime));v.onended=()=>{post('time/'+i+'?0');if(v.tagName==='AUDIO')move(1)}}
+ v.src='file/'+i;v.scrollIntoView();v.focus();if(v.tagName==='AUDIO')v.play().catch(()=>{});
  cast.hidden=isImage||!v.remote;cast.onclick=()=>v.remote.prompt().catch(()=>cast.textContent='Escolha um dispositivo compatível')
 });
-if(document.querySelector('#pick'))pick.onchange=async()=>{const f=pick.files[0];if(!f)return;msg.textContent='Enviando…';try{msg.textContent=(await post('send',f,{'X-Name':encodeURIComponent(f.name)})).ok?'Recebido':'Envio recusado'}catch{msg.textContent='Falha na rede'}};
+if(byId('pick')){
+ const pick=byId('pick'),drop=byId('drop'),msg=byId('msg');
+ async function send(files){
+ if(pick.disabled||!files.length)return;
+ pick.disabled=true;let sent=0,failed=0;
+ for(const f of files){
+ msg.textContent='Enviando '+(sent+failed+1)+' de '+files.length+' · '+f.name;
+ try{if(f.size>0&&f.size<=1073741824&&(await post('send',f,{'X-Name':encodeURIComponent(f.name)})).ok)sent++;else failed++}catch{failed++}
+ }
+ msg.textContent=sent+' recebidos · '+failed+' falhas';pick.disabled=false;pick.value='';
+ }
+ pick.onchange=()=>send([...pick.files]);
+ drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
+ drop.ondragleave=()=>drop.classList.remove('over');
+ drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');send([...e.dataTransfer.files])};
+}
 </script></html>"""
 }
 

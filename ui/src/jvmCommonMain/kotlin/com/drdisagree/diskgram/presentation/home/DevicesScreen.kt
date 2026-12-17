@@ -103,12 +103,29 @@ internal fun DevicesScreen(navigate: (Route) -> Unit) {
                             if (linked.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                             if (linked.message.isNotBlank()) Text(linked.message, color = MaterialTheme.colorScheme.primary)
                             if (enabled) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Recuperar canais e supergrupos", Modifier.weight(1f))
+                                    Switch(linked.library, enabled = !linked.busy, onCheckedChange = { value ->
+                                        scope.launch { connect.sync(drive.chatId, library = value) }
+                                    })
+                                }
+                                Text("Ative nos dois aparelhos para compartilhar seleções e aparência com a chave da unidade. A galeria importa novas fontes permitidas sem ativar cópias. Desmarcações ficam neste aparelho.", style = MaterialTheme.typography.bodySmall)
+                                var notice by remember { mutableStateOf("") }
+                                if (notice.isNotBlank()) Text(notice)
                                 linked.peers.forEach { peer ->
                                     val name = if (peer.label == "PHONE") "Celular" else "Computador"
                                     Text("$name · ${peer.id.take(6)} · registro de ${DateFormat.getDateTimeInstance().format(Date(peer.updated))}")
                                 }
+                                linked.peers.filter { linked.library && it.sources != null }.forEach { peer ->
+                                    TextButton({
+                                        scope.launch {
+                                            notice = if (runCatching { connect.restoreLayout(drive.chatId, peer) }.getOrDefault(false))
+                                                "Colunas, agrupamento e fixados restaurados." else "Atualize e tente novamente."
+                                        }
+                                    }) { Text("Usar aparência de ${peer.id.take(6)} · ${peer.sources} fontes") }
+                                }
                                 TextButton({ scope.launch { connect.sync(drive.chatId) } }, enabled = !linked.busy) {
-                                    Text("Atualizar histórico")
+                                    Text("Sincronizar agora")
                                 }
                             }
                         }
