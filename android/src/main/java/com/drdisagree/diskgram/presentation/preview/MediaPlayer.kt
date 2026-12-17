@@ -63,6 +63,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.C
+import com.drdisagree.diskgram.presentation.gallery.ExternalCaptions
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -494,6 +495,21 @@ fun MediaPlayer(
                 chromeVisible = controlsVisible,
                 modifier = Modifier.matchParentSize()
             )
+        }
+        if (player != null && !audioOnly && isActivePage && playback?.preview != true) {
+            androidx.compose.runtime.key(content) {
+                val callback = remember { mutableStateOf<((() -> java.io.InputStream) -> Unit)?>(null) }
+                val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+                ) { uri ->
+                    if (uri != null) callback.value?.invoke { requireNotNull(context.contentResolver.openInputStream(uri)) }
+                    callback.value = null
+                }
+                ExternalCaptions(controlsVisible && !locked && !inPipMode && !tv, { player.currentPosition }) { accept ->
+                    callback.value = accept
+                    picker.launch(arrayOf("*/*"))
+                }
+            }
         }
         if (player != null && controlsVisible && !locked && !inPipMode && !tv && isActivePage) {
             androidx.compose.material3.TextButton(onClick = {

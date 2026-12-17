@@ -9,6 +9,8 @@ import com.drdisagree.diskgram.core.common.SafeLog
 import com.drdisagree.diskgram.core.telegram.BackupChannel
 import com.drdisagree.diskgram.core.telegram.ChatSource
 import com.drdisagree.diskgram.core.telegram.source
+import com.drdisagree.diskgram.core.telegram.group
+import com.drdisagree.diskgram.core.telegram.SourceGroup
 import com.drdisagree.diskgram.core.telegram.TelegramAuthState
 import com.drdisagree.diskgram.core.telegram.TelegramClient
 import com.drdisagree.diskgram.domain.repository.SettingsRepository
@@ -48,7 +50,7 @@ data class ChannelSelection(
     val id: Long, val title: String, val enabled: Boolean = true, val topic: Long? = null,
     val media: MediaCursor = MediaCursor(), val restricted: Long = 0, val metadataVersion: Int = 0,
     val automaticSource: ChatSource? = null,
-    val copyFrom: Long = 0
+    val copyFrom: Long = 0, val group: SourceGroup? = null
 )
 
 @Serializable
@@ -270,9 +272,9 @@ class ChannelBackups(
     }
 
     suspend fun entries(drive: Long, channel: Long?, kind: String, search: String, offset: Int,
-        filter: MediaFilter = MediaFilter(), after: ChannelEntry? = null): List<ChannelEntry> {
+        filter: MediaFilter = MediaFilter(), after: ChannelEntry? = null, group: SourceGroup? = null): List<ChannelEntry> {
         val key = key(drive)
-        val ids = decode(store.data.first()[key]).filter { it.enabled && (channel == null || channel == it.id) }
+        val ids = decode(store.data.first()[key]).filter { it.enabled && (group == null || it.group == group) && (channel == null || channel == it.id) }
         return catalog.list(key.name, ids.map { it.id }, kind, search.trim(), offset, filter, after)
     }
 
@@ -316,7 +318,7 @@ class ChannelBackups(
                 // Preserve explicit exclusions while discovering future chats.
                 if (current == null || current.automaticSource != null) {
                     all[chat.id] = (current ?: ChannelSelection(chat.id, chat.title))
-                        .copy(title = chat.title, automaticSource = chat.source)
+                        .copy(title = chat.title, group = chat.group, automaticSource = chat.source)
                 }
             }
             prefs[id] = codec.encodeToString(all.values.toList())
@@ -343,7 +345,7 @@ class ChannelBackups(
             val all = decode(prefs[key]).associateBy { it.id }.toMutableMap()
             channels.forEach { channel ->
                 all[channel.id] = (all[channel.id] ?: ChannelSelection(channel.id, channel.title))
-                    .copy(enabled = enabled, title = channel.title, automaticSource = null,
+                    .copy(enabled = enabled, title = channel.title, group = channel.group, automaticSource = null,
                         copyFrom = if (enabled) all[channel.id]?.copyFrom ?: 0 else 0)
             }
             prefs[key] = codec.encodeToString(all.values.toList())
@@ -369,6 +371,23 @@ class ChannelBackups(
             check(it.enabled)
             it.copy(copyFrom = if (enabled) System.currentTimeMillis() / 1000 + 1 else 0)
         }
+    }
+
+    suspend fun includeHistory(drive: Long, ids: Set<Long>) {
+        require(ids.isNotEmpty() && drive !in ids)
+        check(lock.tryLock()) { "Aguarde o fim da sincronização." }
+        try {
+            val prefs = settings.preferences.first()
+            check(prefs.storageChatId == drive && !prefs.encryptFiles)
+            val key = key(drive)
+            store.edit { data ->
+                val selected = decode(data[key])
+                check(selected.count { it.id in ids && it.enabled && it.copyFrom > 0 } == ids.size)
+                data[key] = codec.encodeToString(selected.map {
+                    if (it.id in ids) it.copy(copyFrom = 1L, media = MediaCursor()) else it
+                })
+            }
+        } finally { lock.unlock() }
     }
 
     fun syncNow(drive: Long) { appScope.launch(Dispatchers.IO) { run(drive) } }
@@ -477,12 +496,12 @@ class ChannelBackups(
                     if (decode(store.data.first()[key]).none { it.id == source.id && it.enabled }) continue
                     val channel = channels[source.id] ?: error("Canal indisponível")
                     mutableStatus.update { it.copy(text = "Sincronizando ${channel.title}") }
-                    val resume = if (source.topic != null || source.metadataVersion < 1)
-                        source.copy(topic = null, media = MediaCursor(), metadataVersion = 1) else source
+                    val resume = if (source.topic != null || source.metadataVersion < 2)
+                        source.copy(topic = null, media = MediaCursor(), metadataVersion = 2) else source
                     if (!task.started) {
                         log(key, "Verificando mídias e retomando do último ponto salvo.", channel = channel.title)
                         update(key, source.id) {
-                            it.copy(title = channel.title, topic = null, media = resume.media, metadataVersion = 1)
+                            it.copy(title = channel.title, topic = null, media = resume.media, group = channel.group, metadataVersion = 2)
                         }
                     }
                     val (cursor, added, existing) = scanPage(key, drive, resume)
@@ -552,10 +571,17 @@ class ChannelBackups(
         ensureActive(key, drive)
         if (decode(store.data.first()[key]).none { it.id == source.id && it.enabled })
             throw SyncInterrupted("O canal foi desmarcado. Sincronização interrompida com progresso salvo.")
-        val page = client.channelMediaPage(source.id, cursor.page)
+        var page = client.channelMediaPage(source.id, cursor.page)
+        // A temporary empty response must not seal the archive prematurely.
+        if (page.documents.isEmpty() && page.nextFromMessageId == 0L && page.newestScannedId == 0L &&
+            (cursor.page != 0L || cursor.latest == 0L)) {
+            delay(350)
+            ensureActive(key, drive)
+            page = client.channelMediaPage(source.id, cursor.page)
+        }
         val newest = maxOf(cursor.newest, page.newestScannedId)
         var copyTopic: Long? = null
-        for (item in page.documents) {
+        for (item in page.documents.sortedByDescending { it.messageId }) {
             if (item.messageId <= cursor.latest) break
             ensureResponsive(drive)
             check(item.chatId == source.id)
@@ -565,7 +591,8 @@ class ChannelBackups(
                 ChannelKind.of(mime, item.animation) != ChannelKind.FILE) {
                 ensureActive(key, drive)
                 val current = decode(store.data.first()[key]).find { it.id == source.id && it.enabled }
-                if (current?.copyFrom == source.copyFrom && !settings.preferences.first().encryptFiles) {
+                if (current?.copyFrom == source.copyFrom) {
+                    check(!settings.preferences.first().encryptFiles) { "Cópia pausada por criptografia. Progresso salvo." }
                     val title = "DiskGram • ${source.id}"
                     val topic = copyTopic ?: (client.listTopics(drive).firstOrNull { it.name == title }?.topicId
                         ?: client.createTopic(drive, title) ?: error("Falha ao criar a pasta do canal"))

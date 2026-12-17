@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
+import com.drdisagree.diskgram.core.telegram.SourceGroup
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.lazy.items
@@ -56,8 +57,9 @@ internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, service: ChannelBac
             val sources by remember { service.observeSelected(drive).catch { error = "Falha ao carregar canais" } }
                 .collectAsStateWithLifecycle(emptyList())
             val options by remember { service.options(drive).catch { error = "Falha ao carregar preferências" } }.collectAsStateWithLifecycle(LibraryOptions())
-            val names = remember(sources, options.pinned) {
-                sources.filter { it.enabled }.sortedByDescending { it.id in options.pinned }.associate { it.id to it.title }
+            var group by remember(drive) { mutableStateOf<SourceGroup?>(null) }
+            val names = remember(sources, options.pinned, group) {
+                sources.filter { it.enabled && (group == null || it.group == group) }.sortedByDescending { it.id in options.pinned }.associate { it.id to it.title }
             }
             var channel by remember { mutableStateOf<Long?>(null) }
             var kind by remember { mutableStateOf("") }
@@ -87,7 +89,7 @@ internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, service: ChannelBac
                 }
             }
             val albumRevision by service.albumRevision.collectAsStateWithLifecycle()
-            val request = listOf(names, channel, kind, query, filter, albumRevision)
+            val request = listOf(names, group, channel, kind, query, filter, albumRevision)
 
             // Apply background updates at the top without jumping out of a deep scroll.
             val atTop by remember { derivedStateOf { grid.firstVisibleItemIndex == 0 } }
@@ -106,14 +108,14 @@ internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, service: ChannelBac
                     loading = true
                     error = ""
                     if (query.isNotBlank()) delay(250)
-                    val first = service.entries(drive, channel, kind, query, 0, filter)
+                    val first = service.entries(drive, channel, kind, query, 0, filter, group = group)
                     rows = first.take(60)
                     more = first.size > 60
                     loading = false
                     snapshotFlow { grid.layoutInfo.let { (it.visibleItemsInfo.lastOrNull()?.index ?: -1) to it.totalItemsCount } }
                         .collect { (last, total) ->
                             if (more && last >= total - 10 && last >= 0) {
-                                val page = service.entries(drive, channel, kind, query, 0, filter, rows.lastOrNull())
+                                val page = service.entries(drive, channel, kind, query, 0, filter, rows.lastOrNull(), group)
                                 rows = rows + page.take(60)
                                 more = page.size > 60
                             }
@@ -141,7 +143,10 @@ internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, service: ChannelBac
                 }
             }
             LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                item { FilterChip(channel == null, { channel = null }, { Text("Todos os canais") }) }
+                item { FilterChip(group == null && channel == null, { channel = null; group = null }, { Text("Todas") }) }
+                items(SourceGroup.entries.toList()) { option ->
+                    FilterChip(group == option && channel == null, { channel = null; group = option }, { Text(option.label) })
+                }
                 items(names.keys.toList()) { id ->
                     FilterChip(channel == id, { channel = id }, { Text((if (id in options.pinned) "★ " else "") + names[id].orEmpty(), maxLines = 1) })
                 }

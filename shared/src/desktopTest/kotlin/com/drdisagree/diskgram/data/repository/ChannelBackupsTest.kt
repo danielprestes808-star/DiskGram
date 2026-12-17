@@ -22,7 +22,7 @@ class ChannelBackupsTest {
                     transform(data.value).also { data.value = it }
             }
             val a = BackupChannel(10, "Cinema", false)
-            val b = BackupChannel(20, "Cinema", false)
+            val b = BackupChannel(20, "Cinema", false, broadcast = false, supergroup = true)
             val titles = mutableMapOf(55L to "Cinema")
             val sent = mutableMapOf<Pair<Long,Long>,Long>()
             val markers = mutableSetOf<Pair<Long,String>>()
@@ -87,6 +87,13 @@ class ChannelBackupsTest {
             next.run(TEST_CHAT)
             assertEquals(10,sent.size)
             assertTrue(sent.containsKey(20L to 8L))
+            assertEquals("SUPERGROUP", next.selected(TEST_CHAT).single { it.id == b.id }.group?.name)
+            assertEquals("CHANNEL", next.selected(TEST_CHAT).single { it.id == a.id }.group?.name)
+            assertTrue(runCatching { next.includeHistory(TEST_CHAT, setOf(a.id, b.id)) }.isFailure)
+            next.includeHistory(TEST_CHAT, setOf(a.id))
+            assertEquals(0L, next.selected(TEST_CHAT).single { it.id == a.id }.media.latest)
+            repeat(2) { service().run(TEST_CHAT) }
+            assertEquals(4, markers.size)
             assertEquals(0,next.selected(TEST_CHAT+1).size)
             assertEquals(0,h.database.folderDao().childrenOf(null,TEST_CHAT).size)
         }

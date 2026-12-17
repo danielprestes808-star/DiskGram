@@ -293,6 +293,29 @@ private fun CopyPreferences(
     val scope = rememberCoroutineScope()
     var failed by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    val sync by service.status.collectAsStateWithLifecycle()
+    var requested by remember(drive) { mutableStateOf(emptySet<Long>()) }
+    if (requested.isNotEmpty()) {
+        AlertDialog(onDismissRequest = { requested = emptySet() },
+            title = { Text("Incluir mídias anteriores?") },
+            text = { Text("O DiskGram vai copiar todo o histórico permitido de ${requested.size} fonte(s) com cópia ativa para a unidade $drive. Todos os membros poderão ver as mídias e legendas. Isso pode levar tempo e consumir dados.") },
+            confirmButton = { Button({
+                val ids = requested
+                requested = emptySet()
+                busy = true
+                scope.launch {
+                    try {
+                        service.includeHistory(drive, ids)
+                        service.syncNow(drive)
+                        failed = false
+                    } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { failed = true }
+                    finally { busy = false }
+                }
+            }, enabled = !sync.busy && !encrypted) { Text("Copiar histórico") } },
+            dismissButton = { TextButton({ requested = emptySet() }) { Text("Cancelar") } })
+        return
+    }
     AlertDialog(onDismissRequest = dismiss, title = { Text("Backup e resumo diário") },
         text = {
             LazyColumn {
@@ -314,13 +337,25 @@ private fun CopyPreferences(
                     if (!notifications) Text("Ative as notificações de backup nos ajustes.")
                     Text("Cópia automática por canal", style = MaterialTheme.typography.titleMedium)
                     Text("Ao ativar, novas publicações de mídia permitidas serão copiadas para um tópico na unidade atual, com a legenda e sem criptografia adicional do DiskGram. Todos os membros da unidade poderão vê-las.")
+                    val eligible = sources.filter { it.copyFrom > 1L }
+                    if (eligible.isNotEmpty()) {
+                        TextButton({ requested = eligible.map { it.id }.toSet() }, enabled = !busy && !sync.busy && !encrypted) {
+                            Text("Incluir anteriores em todas as cópias ativas (${eligible.size})")
+                        }
+                        if (sync.busy) Text("Aguarde o fim da sincronização para incluir o histórico.")
+                    }
                     if (encrypted) Text("Cópias pausadas enquanto a criptografia de arquivos estiver ativa.")
                     if (sources.isEmpty()) Text("Escolha as fontes primeiro na aba Canais.")
                     if (failed) Text("Não foi possível salvar. Confira a unidade ativa.", color = MaterialTheme.colorScheme.error)
                 }
                 items(sources, key = { it.id }) { source ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(source.title, Modifier.weight(1f))
+                        Column(Modifier.weight(1f)) {
+                            Text(source.title)
+                            if (source.copyFrom == 1L) Text("Histórico e novas mídias", style = MaterialTheme.typography.bodySmall)
+                            if (source.copyFrom > 1L) TextButton({ requested = setOf(source.id) },
+                                enabled = !busy && !encrypted && !sync.busy) { Text("Incluir anteriores") }
+                        }
                         Switch(checked = source.copyFrom > 0, enabled = !busy && (!encrypted || source.copyFrom > 0),
                             onCheckedChange = { enabled ->
                                 busy = true

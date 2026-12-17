@@ -139,6 +139,25 @@ class ChannelSyncRecoveryTest {
         }
     }
 
+    @Test fun temporaryEmptyPageIsCheckedBeforeClosingHistory() = runBlocking {
+        Fixture().use { f ->
+            val service = f.service()
+            service.select(TEST_CHAT, f.source, true)
+            var attempts = 0
+            f.page = { cursor ->
+                when {
+                    cursor == 0L -> RemoteDocumentPage(listOf(document(7, "")), 7)
+                    attempts++ == 0 -> RemoteDocumentPage(emptyList(), 0)
+                    else -> RemoteDocumentPage(listOf(document(1, "")), 0)
+                }
+            }
+            assertTrue(service.run(TEST_CHAT))
+            assertEquals(2, attempts)
+            assertEquals(2, f.copies)
+            assertEquals(7L, service.selected(TEST_CHAT).single().media.latest)
+        }
+    }
+
     @Test fun resetRescansHistoryWithoutDuplicatingEntries() = runBlocking {
         Fixture().use { f ->
             val service = f.service()

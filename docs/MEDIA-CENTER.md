@@ -60,3 +60,11 @@ GalleryQueryTest verifica as quatro origens, áudios, paginação, seleção, co
 Em Parecidas, o DiskGram compara localmente até 180 fotos do filtro atual com miniatura disponível. Os grupos são sugestões por cor e contraste. A análise não exclui arquivos.
 
 Em Dispositivos, o Histórico de atividade reúne os últimos 100 registros de canais da unidade e até 30 transferências por estado do perfil. Use Só falhas para investigar problemas e Transferências para gerenciar a fila.
+
+### Histórico de canais e legendas
+
+A versão 5.1.1 revisa uma vez o índice das fontes selecionadas e retoma o trabalho por página. Os filtros Canais avulsos e Supergrupos usam o tipo da conversa no Telegram. Tópicos de fórum permanecem vinculados ao respectivo supergrupo.
+
+Na galeria, abra Backup e resumo diário. Ative a cópia nas fontes desejadas e selecione Incluir anteriores individualmente ou para todas as cópias ativas. A seleção para indexação por si só não autoriza o envio de conteúdo a uma unidade compartilhada. As cópias exigem conteúdo permitido e criptografia de arquivos do DiskGram desativada. Desligar a opção interrompe novas cópias e mantém as anteriores.
+
+Durante a reprodução use Legenda SRT/VTT para abrir um arquivo local UTF-8 com até 4 MiB. A legenda vale para o vídeo atual e pode ser removida nos controles.

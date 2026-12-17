@@ -52,6 +52,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import com.drdisagree.diskgram.presentation.gallery.ExternalCaptions
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -393,6 +394,18 @@ fun DesktopMediaPlayer(
             }
         } else if (buffering && !finished && !failed) {
             CircularWavyProgressIndicator(modifier = Modifier.size(56.dp))
+        }
+
+        if (!isAudio && playback?.preview != true) {
+            ExternalCaptions(controlsVisible, { timeMs }) { accept ->
+                java.awt.EventQueue.invokeLater {
+                    val picker = java.awt.FileDialog(null as java.awt.Frame?, "Legenda SRT ou VTT")
+                    try {
+                        picker.isVisible = true
+                        picker.files.firstOrNull()?.let { file -> accept { file.inputStream() } }
+                    } finally { picker.dispose() }
+                }
+            }
         }
 
         AnimatedVisibility(

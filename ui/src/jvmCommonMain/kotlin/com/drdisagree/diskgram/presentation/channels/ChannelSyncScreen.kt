@@ -2,6 +2,9 @@ package com.drdisagree.diskgram.presentation.channels
 
 import androidx.compose.foundation.layout.*
 import com.drdisagree.diskgram.presentation.BrandMark
+import com.drdisagree.diskgram.core.telegram.SourceGroup
+import com.drdisagree.diskgram.core.telegram.group
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
@@ -89,7 +92,11 @@ internal fun ChannelSyncPanel(drive: Long, backups: ChannelBackups = koinInject(
     val selected = subscriptions.filter { it.enabled }.map { it.id }.toSet()
     val missing = subscriptions.filter { it.enabled && available.none { ch -> ch.id == it.id } }
     val channels = available + missing.map { BackupChannel(it.id, it.title, true) }
-    val visible = channels.filter { it.title.contains(query, true) || it.id.toString().contains(query) }
+    var group by remember(drive) { mutableStateOf<SourceGroup?>(null) }
+    val visible = channels.filter { ch ->
+        val actual = if (ch in available) ch.group else missing.find { it.id == ch.id }?.group
+        (group == null || actual == group) && (ch.title.contains(query, true) || ch.id.toString().contains(query))
+    }
     val targets = visible
     val allSelected = targets.isNotEmpty() && targets.all { it.id in selected }
     val canEdit = !loading && !saving && !status.busy
@@ -178,6 +185,12 @@ internal fun ChannelSyncPanel(drive: Long, backups: ChannelBackups = koinInject(
         }
         if (error.isNotEmpty()) item { Text(error, color = MaterialTheme.colorScheme.error) }
         item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                item { FilterChip(group == null, { group = null }, { Text("Todas") }) }
+                items(SourceGroup.entries.toList()) { option ->
+                    FilterChip(group == option, { group = option }, { Text(option.label) })
+                }
+            }
             OutlinedTextField(query, { query = it }, label = { Text("Buscar canal por nome ou ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             TextButton(onClick = { save(targets, !allSelected) }, enabled = canEdit && targets.isNotEmpty()) {
                 Text(if (allSelected) "Desmarcar visíveis" else "Selecionar visíveis")
@@ -197,7 +210,13 @@ internal fun ChannelSyncPanel(drive: Long, backups: ChannelBackups = koinInject(
                 }
                 Column(Modifier.weight(1f).padding(start = 8.dp)) {
                     Text(channel.title.ifBlank { "Canal ${channel.id}" }, style = MaterialTheme.typography.bodyLarge)
-                    val kind = if (channel.broadcast) "Canal" else "Grupo"
+                    val kind = when {
+                        channel.broadcast -> "Canal avulso"
+                        channel.supergroup -> "Supergrupo"
+                        channel.saved -> "Mensagens salvas"
+                        channel.privateChat -> "Conversa privada"
+                        else -> "Grupo"
+                    }
                     val detail = when {
                         missing.any { it.id == channel.id } -> "Indisponível nesta conta · ${channel.id}"
                         channel.protectedContent -> "$kind · conteúdo protegido · ${channel.id}"

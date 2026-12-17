@@ -20,3 +20,13 @@ val BackupChannel.source: ChatSource get() = when {
 }
 
 class ChannelMediaRestricted : Exception()
+
+enum class SourceGroup(val label: String) {
+    CHANNEL("Canais avulsos"), SUPERGROUP("Supergrupos"), OTHER("Outras conversas")
+}
+
+val BackupChannel.group: SourceGroup get() = when {
+    broadcast -> SourceGroup.CHANNEL
+    supergroup -> SourceGroup.SUPERGROUP
+    else -> SourceGroup.OTHER
+}
