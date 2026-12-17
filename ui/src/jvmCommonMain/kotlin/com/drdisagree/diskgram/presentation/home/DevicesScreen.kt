@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import org.koin.compose.koinInject
 import com.drdisagree.diskgram.data.repository.Continuity
+import com.drdisagree.diskgram.data.repository.LinkAction
 import com.drdisagree.diskgram.core.telegram.LinkedSession
 import com.drdisagree.diskgram.core.telegram.TelegramClient
 import com.drdisagree.diskgram.data.repository.ChannelBackups
@@ -118,6 +119,7 @@ internal fun DevicesScreen(navigate: (Route) -> Unit) {
                                 var notice by remember { mutableStateOf("") }
                                 if (notice.isNotBlank()) Text(notice)
                                 DeviceIdentity(linked, connect, drive.chatId, scope)
+                                LinkPanel(linked, connect, drive.chatId, scope, channels)
                                 linked.peers.forEach { peer ->
                                     val name = peer.alias.ifBlank { if (peer.label == "PHONE") "Celular" else "Computador" }
                                     peer.note?.let { note ->
@@ -353,5 +355,81 @@ private fun DeviceIdentity(state: com.drdisagree.diskgram.data.repository.Connec
                 }
             }, enabled = text.isNotBlank() && !state.busy) { Text(if (id.isEmpty()) "Salvar" else "Enviar") } },
             dismissButton = { TextButton({ target = null }) { Text("Cancelar") } })
+    }
+}
+
+val LocalPairScanner = staticCompositionLocalOf<@Composable ((String) -> Unit) -> Unit> { {} }
+
+@Composable
+private fun LinkPanel(state: com.drdisagree.diskgram.data.repository.ConnectState, connect: Continuity,
+    drive: Long, scope: kotlinx.coroutines.CoroutineScope, channels: ChannelBackups) {
+    if (state.localId.isBlank()) return
+    var entering by remember(drive) { mutableStateOf(false) }
+    var code by remember(drive) { mutableStateOf("") }
+    var seconds by remember(state.expires) { mutableLongStateOf(0L) }
+    fun submit(action: LinkAction) {
+        scope.launch { connect.sync(drive, link = action) }
+    }
+    LaunchedEffect(state.expires) {
+        if (state.expires == 0L) return@LaunchedEffect
+        var next = System.currentTimeMillis() + 15000
+        while (true) {
+            val now = System.currentTimeMillis()
+            seconds = ((state.expires - now) / 1000).coerceAtLeast(0)
+            if (now >= state.expires) {
+                connect.sync(drive)
+                break
+            }
+            if (now >= next) {
+                connect.sync(drive)
+                next = now + 15000
+            }
+            kotlinx.coroutines.delay(1000)
+        }
+    }
+    Text("Pareamento", style = MaterialTheme.typography.titleMedium)
+    Text("Use a mesma conta, unidade e chave nos dois aparelhos. O vínculo permite pedir uma sincronização de canais. Cada pedido precisa ser aceito.", style = MaterialTheme.typography.bodySmall)
+    if (state.code.isNotEmpty() && seconds > 0) {
+        com.drdisagree.diskgram.presentation.components.QrCode("DG1:" + state.code, "Convite temporário", Modifier.size(210.dp))
+        Text(state.code.chunked(4).joinToString("-"), style = MaterialTheme.typography.titleLarge)
+        Text("Válido por $seconds segundos. Mostre apenas ao outro aparelho.")
+        TextButton({ submit(LinkAction.Cancel) }, enabled = !state.busy) { Text("Cancelar convite") }
+    } else {
+        Row {
+            TextButton({ submit(LinkAction.Invite) }, enabled = !state.busy) { Text("Gerar QR") }
+            TextButton({ entering = true; code = "" }, enabled = !state.busy) { Text("Ler ou digitar código") }
+        }
+    }
+    if (entering) AlertDialog(onDismissRequest = { entering = false },
+        title = { Text("Parear aparelhos") }, text = {
+            Column {
+                LocalPairScanner.current { code = it.removePrefix("DG1:") }
+                OutlinedTextField(code, { code = it.uppercase().removePrefix("DG1:").filter { c -> c.isLetterOrDigit() }.take(12) },
+                    label = { Text("Código do outro aparelho") }, singleLine = true)
+            }
+        }, confirmButton = {
+            Button({ entering = false; submit(LinkAction.Join(code)); code = "" },
+                enabled = !state.busy && code.length == 12) { Text("Parear") }
+        }, dismissButton = { TextButton({ entering = false }) { Text("Cancelar") } })
+    val syncing by channels.status.collectAsStateWithLifecycle()
+    for (peer in state.peers.filter { it.paired || it.pendingLink }) {
+        val label = peer.alias.ifBlank { peer.id.take(6) }
+        Text(if (peer.paired) "$label · pareado" else "$label · vínculo sem confirmação")
+        if (peer.reply.isNotBlank()) Text(peer.reply)
+        Row {
+            if (peer.paired) TextButton({ submit(LinkAction.Request(peer.id)) },
+                enabled = !state.busy && peer.reply != "Aguardando resposta") { Text("Pedir sincronização") }
+            TextButton({ submit(LinkAction.Forget(peer.id)) }, enabled = !state.busy) { Text("Remover vínculo") }
+        }
+        peer.requested?.let { timestamp ->
+            Text("$label pediu para sincronizar os canais já selecionados neste aparelho.")
+            Row {
+                Button({
+                    channels.syncNow(drive)
+                    submit(LinkAction.Answer(peer.id, timestamp, true))
+                }, enabled = !state.busy && !syncing.busy) { Text("Aceitar e iniciar") }
+                TextButton({ submit(LinkAction.Answer(peer.id, timestamp, false)) }, enabled = !state.busy) { Text("Recusar") }
+            }
+        }
     }
 }

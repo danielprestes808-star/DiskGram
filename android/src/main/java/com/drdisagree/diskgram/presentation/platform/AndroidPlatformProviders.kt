@@ -214,6 +214,29 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
     }
 
     CompositionLocalProvider(
+        com.drdisagree.diskgram.presentation.home.LocalPairScanner provides { accept ->
+            val context = LocalContext.current
+            val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { photo ->
+                if (photo != null) {
+                    val result = runCatching {
+                        val w = photo.width
+                        val h = photo.height
+                        val pixels = IntArray(w * h)
+                        photo.getPixels(pixels, 0, w, 0, 0, w, h)
+                        val source = com.google.zxing.RGBLuminanceSource(w, h, pixels)
+                        val bitmap = com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(source))
+                        com.google.zxing.qrcode.QRCodeReader().decode(bitmap).text
+                    }.getOrNull()
+                    if (result != null && result.matches(Regex("DG1:[A-Z2-9]{12}"))) accept(result)
+                    else android.widget.Toast.makeText(context, "Aproxime a câmera ou digite o código.", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+            androidx.compose.material3.TextButton({
+                runCatching { camera.launch(null) }.onFailure {
+                    android.widget.Toast.makeText(context, "Câmera indisponível. Digite o código.", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }) { androidx.compose.material3.Text("Fotografar QR") }
+        },
         com.drdisagree.diskgram.presentation.gallery.LocalChannelPlayer provides { playback ->
             var visible by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
             com.drdisagree.diskgram.presentation.preview.MediaPlayer(

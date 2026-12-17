@@ -104,6 +104,7 @@ androidComponents {
 }
 
 dependencies {
+    implementation(libs.zxing.core)
     implementation(project(":shared"))
     implementation(project(":ui"))
 

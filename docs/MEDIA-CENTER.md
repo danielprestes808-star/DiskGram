@@ -84,3 +84,11 @@ Em Galeria, Canais, Cinema, as coleções mostram até 24 vídeos por seção e 
 Em Dispositivos, consulte o código DG da conta Telegram e nomeie o aparelho. O recado substitui o recado anterior do remetente. O aparelho de destino o exibe por até 24 horas após sincronizar. O registro usa a chave compartilhada da unidade, portanto outros aparelhos com a chave também conseguem lê-lo. O prazo limita a exibição e não garante exclusão de todas as cópias.
 
 As ferramentas Web trabalham com arquivos escolhidos no navegador. O cofre gera arquivos .dgv individuais, mantendo o nome visível. Ele não substitui a criptografia de arquivos do aplicativo. O scanner gera uma imagem em tons de cinza e oferece impressão pelo navegador. A detecção de duplicados compara conteúdos de até 64 MiB e não exclui originais.
+
+### Pareamento e pedidos de sincronização na versão 5.4
+
+Entre na mesma conta Telegram e unidade nos dois aparelhos, restaure a chave de recuperação e ative o Connect. Em Dispositivos, selecione Gerar QR em um dos aparelhos. No outro, escolha Ler ou digitar código. O Android pode fotografar o código pela câmera do sistema. Qualquer aparelho pode digitar os 12 caracteres. O convite vence em cinco minutos. Mantenha os relógios sincronizados e a tela do convite aberta até confirmar o vínculo. Para atualizar o outro aparelho antes da próxima consulta automática, use Sincronizar agora.
+
+O QR contém um código temporário. Não contém credenciais nem a chave da unidade. O pareamento associa duas instalações já autorizadas para trocar pedidos. Ele não substitui o login do Telegram ou a restauração da chave. Os recursos existentes do Connect continuam disponíveis independentemente do pareamento.
+
+Em um aparelho pareado, use Pedir sincronização. No destino, escolha Aceitar e iniciar ou Recusar. A aceitação inicia a sincronização dos canais selecionados localmente, respeitando tópicos, cópias e restrições. O retorno informa se o pedido foi aceito ou recusado. Consulte o histórico no destino para acompanhar a conclusão. Os pedidos expiram após 24 horas. Remover vínculo encerra os pedidos entre as duas instalações, sem encerrar sessões do Telegram. Use Aparelhos conectados para gerenciar as sessões.

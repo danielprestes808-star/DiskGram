@@ -81,12 +81,13 @@ data class DeviceNote(val target: String, val body: String, val created: Long)
 internal data class ContinuitySnapshot(
     val scope: String, val device: String, val platform: String, val updated: Long,
     val seen: List<String>, val history: List<HistoryPoint>, val version: Int = 1,
-    val positions: Map<String, FilePosition> = emptyMap(), val library: PortableLibrary? = null, val alias: String = "", val note: DeviceNote? = null
+    val positions: Map<String, FilePosition> = emptyMap(), val library: PortableLibrary? = null, val alias: String = "", val note: DeviceNote? = null, val links: LinkRecord = LinkRecord()
 )
 
-data class Peer(val id: String, val label: String, val updated: Long, val sources: Int? = null, val alias: String = "", val note: String? = null)
+data class Peer(val id: String, val label: String, val updated: Long, val sources: Int? = null, val alias: String = "", val note: String? = null,
+    val paired: Boolean = false, val pendingLink: Boolean = false, val requested: Long? = null, val reply: String = "")
 data class ConnectState(val drive: Long? = null, val enabled: Boolean = false, val busy: Boolean = false,
-    val message: String = "", val peers: List<Peer> = emptyList(), val lastSync: Long = 0, val library: Boolean = false, val localId: String = "", val alias: String = "")
+    val message: String = "", val peers: List<Peer> = emptyList(), val lastSync: Long = 0, val library: Boolean = false, val localId: String = "", val alias: String = "", val code: String = "", val expires: Long = 0)
 
 class Continuity(
     private val client: TelegramClient, private val catalog: ChannelCatalog,
@@ -94,6 +95,7 @@ class Continuity(
     private val channels: ChannelBackups, private val keys: WrappedKeyRepository,
     private val crypto: StreamCrypto, private val paths: AppStoragePaths
 ) {
+    private val pairing = DevicePairing()
     private val mutex = Mutex()
     private val current = MutableStateFlow(ConnectState())
     val state = current.asStateFlow()
@@ -163,10 +165,10 @@ class Continuity(
         }
     }
 
-    suspend fun sync(drive: Long, enable: Boolean? = null, library: Boolean? = null, rename: String? = null, send: DeviceNote? = null) = withContext(Dispatchers.IO) {
+    suspend fun sync(drive: Long, enable: Boolean? = null, library: Boolean? = null, rename: String? = null, send: DeviceNote? = null, link: LinkAction? = null) = withContext(Dispatchers.IO) {
         mutex.withLock {
             if (settings.preferences.first().storageChatId != drive) return@withLock
-            current.update { it.copy(drive = drive, busy = true) }
+            current.update { if (it.drive == drive) it.copy(busy = true) else ConnectState(drive, busy = true) }
             try {
                 val scope = "channel_backups_${client.getCurrentUser().id}_$drive"
                 val flag = booleanPreferencesKey("connect_$scope")
@@ -176,11 +178,13 @@ class Continuity(
                 val config = store.data.first()
                 if (config[flag] != true) {
                     cache.clear()
+                    pairing.clear()
+                    store.edit { it.remove(stringPreferencesKey("device_links_$scope")) }
                     current.value = ConnectState(drive)
                     return@withLock
                 }
                 val share = config[libraryKey] == true
-                current.value = ConnectState(drive, enabled = true, busy = true, library = share)
+                current.update { it.copy(enabled = true, busy = true, library = share) }
                 val key = keys.get(CryptoKeys.CONTENT)
                 if (key == null || !settings.preferences.first().keyBackupCreated) {
                     current.update { it.copy(message = "Crie ou restaure a chave de recuperação em Segurança.") }
@@ -261,9 +265,13 @@ class Continuity(
                     }.getOrNull()
                 }
                 val note = pending?.takeIf { now - it.created in 0L..86_400_000L && it.body.isNotBlank() }
+                val linksKey = stringPreferencesKey("device_links_$scope")
+                val previous = config[linksKey]?.let { codec.decodeFromString<LinkRecord>(it) } ?: LinkRecord()
+                val remoteLinks = snapshots.associate { it.device to it.links }
+                val links = pairing.advance(scope, device, previous, remoteLinks, link, now)
                 val data = ContinuitySnapshot(scope, device, paths.fileOrigin.name, 0,
                     store.data.first()[seenKey].orEmpty().toList().takeLast(10000).sorted(),
-                    catalog.history(scope, allowed), positions = decode(store.data.first()[positionKey]), library = portable, alias = alias, note = note)
+                    catalog.history(scope, allowed), positions = decode(store.data.first()[positionKey]), library = portable, alias = alias, note = note, links = links)
                 val digest = MessageDigest.getInstance("SHA-256").digest(codec.encodeToString(data).toByteArray())
                     .joinToString("") { "%02x".format(it) }
                 val hashKey = stringPreferencesKey("connect_hash_$scope")
@@ -289,6 +297,7 @@ class Continuity(
                             (sent as TelegramUploadEvent.Completed).document
                         }
                         store.edit {
+                            it[linksKey] = codec.encodeToString(links)
                             it[messageKey] = result.messageId
                             it[hashKey] = digest
                             if (note == null) it.remove(noteKey)
@@ -297,14 +306,31 @@ class Continuity(
                         }
                     } finally { file.delete() }
                 }
+                val offer = pairing.offer(scope, now)
+                val devices = peers.map { peer ->
+                    val other = remoteLinks.getValue(peer.id)
+                    val proof = links.proofs[peer.id]
+                    val paired = proof != null && proof == other.proofs[device]
+                    val requested = other.requests[device]?.takeIf {
+                        paired && now - it in 0L..86_400_000L && kotlin.math.abs(links.answers[peer.id] ?: 0L) != it
+                    }
+                    val sent = links.requests[peer.id]
+                    val reply = if (!paired || sent == null) "" else when (other.answers[device]) {
+                        sent -> "Pedido aceito"
+                        -sent -> "Pedido recusado"
+                        else -> "Aguardando resposta"
+                    }
+                    peer.copy(paired = paired, pendingLink = !paired && proof != null, requested = requested, reply = reply)
+                }
                 current.value = ConnectState(drive, true, false,
                     when {
                         skipped > 0 -> "$skipped registros não puderam ser lidos"
                         recovered > 0 -> "$recovered fontes recuperadas para indexação"
                         share -> "Biblioteca e histórico sincronizados"
                         else -> "Histórico sincronizado"
-                    }, peers, now, share, device.take(6), alias)
+                    }, devices, now, share, device.take(6), alias, offer?.code.orEmpty(), offer?.expires ?: 0L)
             } catch (e: CancellationException) { throw e }
+            catch (_: InvalidInvite) { current.update { it.copy(message = "Código inválido ou expirado. Confira a unidade e gere outro código.") } }
             catch (_: Exception) { current.update { it.copy(message = "Falha ao sincronizar. Confira a conexão e a chave da unidade.") } }
             finally { current.update { it.copy(busy = false) } }
         }

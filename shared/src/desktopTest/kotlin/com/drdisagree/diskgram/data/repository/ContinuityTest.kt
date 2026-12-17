@@ -26,6 +26,18 @@ class ContinuityTest {
         assertEquals(local.copy(gridSize = 6, preferredAudioLanguage = "pt"), restored)
     }
 
+    @Test fun inviteIsLimitedToItsScopeAndTime() {
+        val sender = DevicePairing()
+        val receiver = DevicePairing()
+        val offer = sender.advance("one", "pc", LinkRecord(), emptyMap(), LinkAction.Invite, 1L)
+        val join = LinkAction.Join(sender.offer("one", 1L)!!.code)
+        for ((scope, now) in listOf("two" to 2L, "one" to 300001L)) {
+            assertTrue(runCatching {
+                receiver.advance(scope, "mobile", LinkRecord(), mapOf("pc" to offer), join, now)
+            }.exceptionOrNull() is InvalidInvite)
+        }
+    }
+
     @Test fun twoDevicesShareEncryptedHistoryOnlyWhenEnabled() = runBlocking {
         val settings = FakeSettings(UserPreferences(storageChatId = TEST_CHAT, keyBackupCreated = true))
         val docs = mutableListOf<RemoteDocument>()
@@ -109,6 +121,24 @@ class ContinuityTest {
             pc.sync(TEST_CHAT)
             assertEquals("Telefone", pc.state.value.peers.single().alias)
             assertEquals("Teste de recado", pc.state.value.peers.single().note)
+            pc.sync(TEST_CHAT, link = LinkAction.Invite)
+            val code = pc.state.value.code
+            assertEquals(12, code.length)
+            mobile.sync(TEST_CHAT, link = LinkAction.Join("DG1:$code"))
+            assertTrue(mobile.state.value.peers.single().pendingLink)
+            pc.sync(TEST_CHAT)
+            assertTrue(pc.state.value.code.isEmpty())
+            assertTrue(pc.state.value.peers.single().paired)
+            mobile.sync(TEST_CHAT, link = LinkAction.Request(recipient))
+            pc.sync(TEST_CHAT)
+            val incoming = pc.state.value.peers.single()
+            assertNotNull(incoming.requested)
+            pc.sync(TEST_CHAT, link = LinkAction.Answer(incoming.id, incoming.requested!!, true))
+            mobile.sync(TEST_CHAT)
+            assertEquals("Pedido aceito", mobile.state.value.peers.single().reply)
+            mobile.sync(TEST_CHAT, link = LinkAction.Forget(recipient))
+            pc.sync(TEST_CHAT)
+            assertFalse(pc.state.value.peers.single().paired)
             mobile.sync(TEST_CHAT, false)
             assertFalse(mobile.state.value.enabled)
         } finally { files.values.forEach { it.delete() } }
