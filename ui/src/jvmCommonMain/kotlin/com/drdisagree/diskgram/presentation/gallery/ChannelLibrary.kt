@@ -25,7 +25,10 @@ import coil3.compose.AsyncImage
 import com.drdisagree.diskgram.data.repository.*
 import com.drdisagree.diskgram.domain.model.UserPreferences
 import com.drdisagree.diskgram.domain.repository.SettingsRepository
-import com.drdisagree.diskgram.presentation.BrandMark
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.foundation.lazy.LazyColumn
+import org.jetbrains.compose.resources.stringResource
 import com.drdisagree.diskgram.presentation.navigation.LocalBottomBarInset
 import com.drdisagree.diskgram.presentation.platform.LocalPlatformCapabilities
 import org.koin.compose.koinInject
@@ -38,17 +41,18 @@ import java.util.Locale
 private val shelves = mapOf(Shelf.ALL to "Todos", Shelf.FAVORITES to "Favoritos", Shelf.LATER to "Ver depois",
     Shelf.RESUME to "Continuar", Shelf.HISTORY to "Histórico", Shelf.DUPLICATES to "Duplicados", Shelf.HIDDEN to "Ocultos")
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, service: ChannelBackups = koinInject(),
+internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, onArrivals: (() -> Unit)? = null, service: ChannelBackups = koinInject(),
     settings: SettingsRepository = koinInject()) {
     val prefs by settings.preferences.collectAsStateWithLifecycle(UserPreferences())
     val status by service.status.collectAsStateWithLifecycle()
     val revision by service.revision.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom = LocalBottomBarInset.current)) {
-        MediaOriginSelector(GalleryOrigin.CHANNELS, onSelect = select)
         val drive = prefs.storageChatId
         if (drive == null) {
+            MediaOriginSelector(GalleryOrigin.CHANNELS, onArrivals, select)
             Text("Escolha uma unidade para carregar o perfil de sincronização.")
             return@Column
         }
@@ -127,46 +131,120 @@ internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, service: ChannelBac
             if (theater) {
                 Cinema(service, drive, channel, group, options.blur, names, revision, status.busy) { theater = false }
             } else {
-                Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    BrandMark(Modifier.size(30.dp))
-                    OutlinedTextField(query, { query = it }, Modifier.weight(1f).padding(horizontal = 8.dp),
-                        placeholder = { Text("Nome, legenda ou álbum", maxLines = 1) }, singleLine = true,
-                        shape = RoundedCornerShape(18.dp))
-                    TextButton({ theater = true }) { Text("Cinema") }
-                    TextButton({ showFilters = true }) { Text("Filtros") }
+                var searching by remember { mutableStateOf(false) }
+                var menu by remember { mutableStateOf(false) }
+                var panel by remember { mutableStateOf(false) }
+                val kinds = mapOf("" to "Tudo", ChannelKind.IMAGE to "Fotos", ChannelKind.VIDEO to "Vídeos",
+                    ChannelKind.AUDIO to "Áudios", ChannelKind.GIF to "GIFs", ChannelKind.FILE to "Arquivos")
+                val active = listOfNotNull(channel?.let { names[it] } ?: group?.label,
+                    shelves[filter.shelf]?.takeIf { filter.shelf != Shelf.ALL },
+                    kinds[kind]?.takeIf { kind.isNotEmpty() },
+                    "Avançados".takeIf { filter.copy(shelf = Shelf.ALL) != MediaFilter() })
+                fun clearFilters() {
+                    channel = null
+                    group = null
+                    kind = ""
+                    filter = MediaFilter()
+                    query = ""
+                    searching = false
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (searching) {
+                        OutlinedTextField(query, { query = it }, Modifier.weight(1f),
+                            placeholder = { Text("Nome, legenda ou álbum", maxLines = 1) }, singleLine = true,
+                            shape = RoundedCornerShape(18.dp))
+                        IconButton({ query = ""; searching = false }) { Icon(Icons.Filled.Close, "Limpar e fechar busca") }
+                    } else {
+                        Box(Modifier.weight(1f)) {
+                            TextButton({ menu = true }) {
+                                Text("Canais", style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Icon(Icons.Filled.ArrowDropDown, "Trocar origem")
+                            }
+                            DropdownMenu(menu, { menu = false }) {
+                                if (onArrivals != null) DropdownMenuItem({ Text("Novidades") }, { menu = false; onArrivals() })
+                                GalleryOrigin.entries.forEach { source ->
+                                    DropdownMenuItem({ Text(stringResource(source.labelRes)) }, { menu = false; select(source) })
+                                }
+                                HorizontalDivider()
+                                DropdownMenuItem({ Text("Atualizar canais") },
+                                    { menu = false; service.syncNow(drive) }, enabled = !status.busy && sources.any { it.enabled })
+                            }
+                        }
+                        IconButton({ searching = true }) { Icon(Icons.Filled.Search, "Pesquisar mídias") }
+                        TextButton({ theater = true }) { Text("Cinema") }
+                        FilledTonalButton({ panel = true }, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                            Icon(Icons.Filled.Tune, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Filtros")
+                        }
+                    }
+                }
+                if (active.isNotEmpty()) Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(active.joinToString(" · "), Modifier.weight(1f), maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                    TextButton({ clearFilters() }) { Text("Limpar") }
+                }
+                if (panel) {
+                    var find by remember { mutableStateOf("") }
+                    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    ModalBottomSheet(onDismissRequest = { panel = false }, sheetState = sheet) {
+                        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Filtros", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                            TextButton({ clearFilters(); find = "" }) { Text("Limpar") }
+                            Button({ panel = false }) { Text("Ver mídias") }
+                        }
+                        LazyColumn(Modifier.fillMaxWidth().imePadding(), contentPadding = PaddingValues(16.dp)) {
+                            item {
+                                Text("Tipo de mídia", style = MaterialTheme.typography.titleMedium)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    kinds.forEach { (value, label) ->
+                                        FilterChip(kind == value, { kind = value }, { Text(label) })
+                                    }
+                                }
+                                Text("Coleção", style = MaterialTheme.typography.titleMedium)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    shelves.forEach { (shelf, label) ->
+                                        FilterChip(filter.shelf == shelf, {
+                                            if (shelf == Shelf.HIDDEN) { panel = false; pin = true }
+                                            else filter = filter.copy(shelf = shelf)
+                                        }, { Text(label) })
+                                    }
+                                }
+                                TextButton({ panel = false; showFilters = true }) { Text("Filtros avançados e exibição") }
+                                HorizontalDivider()
+                                Text("Origem", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(group == null, { group = null; channel = null }, { Text("Todas") })
+                                    SourceGroup.entries.forEach { value ->
+                                        FilterChip(group == value, { group = value; channel = null }, { Text(value.label) })
+                                    }
+                                }
+                                OutlinedTextField(find, { find = it }, Modifier.fillMaxWidth(), singleLine = true,
+                                    label = { Text("Buscar canal ou grupo") })
+                            }
+                            val matches = names.filterValues { it.contains(find, true) }
+                            if (matches.isEmpty()) item { Text("Nenhuma fonte encontrada.", Modifier.padding(12.dp)) }
+                            items(matches.keys.toList(), key = { it }) { id ->
+                                val pinned = id in options.pinned
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Row(Modifier.weight(1f).heightIn(min = 52.dp).clickable {
+                                        channel = if (channel == id) null else id
+                                    }, verticalAlignment = Alignment.CenterVertically) {
+                                        RadioButton(channel == id, null)
+                                        Text(names[id].orEmpty(), Modifier.padding(start = 8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    TextButton({ configure { it.copy(pinned = if (pinned) it.pinned - id else it.pinned + id) } }) {
+                                        Text(if (pinned) "Desafixar" else "Fixar")
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 if (showFilters) LibraryFilters(filter, options, { filter = it }, { configure(it) }) { showFilters = false }
                 if (pin) PinDialog(service, drive, { pin = false }) {
                     pin = false
                     filter = filter.copy(shelf = Shelf.HIDDEN)
-                }
-                LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(shelves.keys.toList()) { shelf ->
-                        FilterChip(filter.shelf == shelf, {
-                            if (shelf == Shelf.HIDDEN) pin = true else filter = filter.copy(shelf = shelf)
-                        }, { Text(shelves.getValue(shelf)) })
-                    }
-                }
-                LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    item { FilterChip(group == null && channel == null, { channel = null; group = null }, { Text("Todas") }) }
-                    items(SourceGroup.entries.toList()) { option ->
-                        FilterChip(group == option && channel == null, { channel = null; group = option }, { Text(option.label) })
-                    }
-                    items(names.keys.toList()) { id ->
-                        FilterChip(channel == id, { channel = id }, { Text((if (id in options.pinned) "★ " else "") + names[id].orEmpty(), maxLines = 1) })
-                    }
-                }
-                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    channel?.let { id ->
-                        TextButton({ configure { it.copy(pinned = if (id in it.pinned) it.pinned - id else it.pinned + id) } }) {
-                            Text(if (id in options.pinned) "Desafixar" else "Fixar canal")
-                        }
-                    }
-                    listOf("" to "Tudo", ChannelKind.IMAGE to "Fotos", ChannelKind.VIDEO to "Vídeos",
-                        ChannelKind.AUDIO to "Áudios", ChannelKind.GIF to "GIFs", ChannelKind.FILE to "Arquivos").forEach { (value, label) ->
-                        FilterChip(kind == value, { kind = value }, { Text(label) })
-                    }
-                    TextButton({ service.syncNow(drive) }, enabled = names.isNotEmpty() && !status.busy) { Text("Atualizar") }
                 }
                 if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
                 if (loading || status.busy && status.drive == drive) LinearProgressIndicator(Modifier.fillMaxWidth())

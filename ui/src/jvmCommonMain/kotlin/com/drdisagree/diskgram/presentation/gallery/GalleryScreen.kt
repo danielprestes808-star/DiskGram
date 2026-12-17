@@ -434,7 +434,7 @@ fun GalleryScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     if (state.origin == GalleryOrigin.CHANNELS) {
-        ChannelLibrary(viewModel::setOrigin)
+        ChannelLibrary(viewModel::setOrigin, onArrivals)
         return
     }
     val media = viewModel.pagedMedia.collectAsLazyPagingItems()
@@ -1087,6 +1087,21 @@ fun GalleryScreen(
                                 lockedCount > 0 -> {
                                     Text("$lockedCount arquivos bloqueados")
                                     Text("Restaure a chave de criptografia em Ajustes para acessar esses arquivos.")
+                                }
+                                state.origin == GalleryOrigin.COMPUTER && !state.isAlbumView -> {
+                                    Text(when (state.tab) {
+                                        GalleryTab.VIDEOS -> "Nenhum vídeo do computador"
+                                        GalleryTab.PHOTOS -> "Nenhuma foto do computador"
+                                        GalleryTab.AUDIO -> "Nenhum áudio do computador"
+                                        else -> "Nenhuma mídia do computador"
+                                    }, style = MaterialTheme.typography.titleMedium)
+                                    Text("Esta unidade mostra mídias com backup concluído no PC. Confira as pastas e as falhas de envio no computador.",
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                    if (state.tab != GalleryTab.ALL) {
+                                        androidx.compose.material3.Button({ viewModel.setTab(GalleryTab.ALL) }) { Text("Ver tudo do computador") }
+                                    }
+                                    androidx.compose.material3.TextButton({ viewModel.refresh() }) { Text("Atualizar catálogo") }
+                                    androidx.compose.material3.TextButton(onOpenDrives) { Text("Verificar unidade") }
                                 }
                                 filtered -> {
                                     Text("Nenhuma mídia com estes filtros")

@@ -20,6 +20,20 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface FileDao {
+    @Query("""SELECT DISTINCT f.messageId FROM files f
+        JOIN backup_records b ON b.fileId=f.id AND b.chatId=f.chatId AND b.sizeBytes=f.sizeBytes
+        JOIN transfers t ON t.fileId=f.id AND t.chatId=f.chatId AND t.type='BACKUP' AND t.state='COMPLETED'
+        WHERE f.chatId=:chatId AND f.messageId IS NOT NULL AND f.remoteBase IS NOT NULL
+        AND f.origin='UNKNOWN' AND f.category IN ('IMAGE','VIDEO','AUDIO')
+        AND f.trashedAt IS NULL AND f.isHidden=0 AND f.isArchived=0
+        AND (substr(b.sourcePath,2,1)=':' OR substr(b.sourcePath,1,1)='/')
+        ORDER BY f.messageId""")
+    suspend fun desktopBackupMessages(chatId: Long): List<Long>
+
+    @Query("""UPDATE files SET origin='COMPUTER' WHERE chatId=:chatId AND messageId IN (:ids)
+        AND origin='UNKNOWN' AND category IN ('IMAGE','VIDEO','AUDIO') AND remoteBase IS NOT NULL""")
+    suspend fun recoverDesktopOrigins(chatId: Long, ids: List<Long>): Int
+
     @Query("""SELECT * FROM files WHERE chatId IN (:units)
         AND trashedAt IS NULL AND isHidden=0 AND isArchived=0
         AND instr(lower(name),lower(:query))>0 ORDER BY name LIMIT 60""")

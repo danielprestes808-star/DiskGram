@@ -92,3 +92,9 @@ Entre na mesma conta Telegram e unidade nos dois aparelhos, restaure a chave de 
 O QR contém um código temporário. Não contém credenciais nem a chave da unidade. O pareamento associa duas instalações já autorizadas para trocar pedidos. Ele não substitui o login do Telegram ou a restauração da chave. Os recursos existentes do Connect continuam disponíveis independentemente do pareamento.
 
 Em um aparelho pareado, use Pedir sincronização. No destino, escolha Aceitar e iniciar ou Recusar. A aceitação inicia a sincronização dos canais selecionados localmente, respeitando tópicos, cópias e restrições. O retorno informa se o pedido foi aceito ou recusado. Consulte o histórico no destino para acompanhar a conclusão. Os pedidos expiram após 24 horas. Remover vínculo encerra os pedidos entre as duas instalações, sem encerrar sessões do Telegram. Use Aparelhos conectados para gerenciar as sessões.
+
+### Origem dos backups antigos e navegação na versão 5.4.1
+
+O filtro Computador mostra mídias identificadas como backup do PC na unidade ativa. Ele não espelha o disco local. A recuperação usa a correspondência entre o registro local de backup, transferência concluída, unidade, tamanho e arquivo do catálogo. A unidade recebe apenas os identificadores das mensagens recuperadas nos metadados de pastas. Atualize os dois aparelhos e use Atualizar catálogo para buscar esses dados. Transferências com falha não são repetidas por essa recuperação.
+
+Em Galeria, Canais, use o título para trocar de origem ou atualizar. A lupa busca nome, legenda ou álbum. Em Filtros, escolha tipo, coleção e origem, procure um canal e use Ver mídias. Limpar restaura a exibição inicial.

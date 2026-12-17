@@ -11,6 +11,11 @@ import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.drdisagree.diskgram.domain.model.FileOrigin
+import com.drdisagree.diskgram.domain.model.TransferState
+import com.drdisagree.diskgram.domain.model.TransferType
+import com.drdisagree.diskgram.data.local.entity.TransferEntity
+import com.drdisagree.diskgram.data.local.entity.BackupRecordEntity
 
 class RepeatSyncTest {
 
@@ -19,6 +24,34 @@ class RepeatSyncTest {
 
     @After
     fun tearDown() = harness.close()
+
+    @Test fun desktopRepairsOnlyVerifiedUploadsAndPhoneReceivesOrigins() = runBlocking {
+        val db = harness.database
+        val image = manifest("pc", "old.jpg").copy(mimeType = "image/jpeg", origin = FileOrigin.UNKNOWN)
+        telegram.documents = listOf(document(5, harness.caption(image)),
+            document(6, harness.caption(image.copy(fileId = "missing"))))
+        stats(harness.newSync().fullResync())
+        val dao = db.fileDao()
+        val old = dao.byIds(listOf("pc")).single()
+        db.backupDao().upsertRecord(BackupRecordEntity("backup", "C:/images/old.jpg", "pc", old.sizeBytes, 0, null, 1, TEST_CHAT))
+        assertEquals(emptyList<Long>(), dao.desktopBackupMessages(TEST_CHAT))
+        db.transferDao().upsert(TransferEntity("upload", TransferType.BACKUP, "pc", "old.jpg", null, TEST_CHAT,
+            null, null, sizeBytes = old.sizeBytes, state = TransferState.COMPLETED, createdAt = 0, updatedAt = 1))
+        assertEquals(listOf(5L), dao.desktopBackupMessages(TEST_CHAT))
+        harness.storagePaths.fileOrigin = FileOrigin.COMPUTER
+        harness.folderState.repairDesktopOrigins(TEST_CHAT)
+        assertEquals(FileOrigin.COMPUTER, dao.byIds(listOf("pc")).single().origin)
+        val count = telegram.uploads.size
+        harness.folderState.repairDesktopOrigins(TEST_CHAT)
+        assertEquals(count, telegram.uploads.size)
+        val state = com.drdisagree.diskgram.data.remote.telegram.FolderStateCodec.decode(telegram.uploads.last().second)
+        dao.update(old)
+        harness.storagePaths.fileOrigin = FileOrigin.PHONE
+        telegram.publishFolderState(state)
+        harness.folderState.pull()
+        assertEquals(FileOrigin.COMPUTER, dao.byIds(listOf("pc")).single().origin)
+        assertEquals(FileOrigin.UNKNOWN, dao.byIds(listOf("missing")).single().origin)
+    }
 
     @Test
     fun duplicatesAndMemoriesAreScopedAndExcludeHiddenMedia() = runBlocking {

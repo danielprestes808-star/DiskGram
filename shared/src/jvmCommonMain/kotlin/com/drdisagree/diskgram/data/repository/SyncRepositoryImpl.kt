@@ -271,6 +271,9 @@ class SyncRepositoryImpl(
         locked: Int,
         partial: Boolean
     ): AppResult<SyncStats> {
+        folderStateSynchronizer.applyOrigins(chatId)
+        runCatching { folderStateSynchronizer.repairDesktopOrigins(chatId) }
+            .onFailure { SafeLog.w(TAG, "Desktop origin repair deferred", it) }
         var detached = 0
         // Locked files count as seen, so pruning needs no restored key. Uploads that finish
         // mid-scan are newer than the pages read.
@@ -577,7 +580,7 @@ class SyncRepositoryImpl(
             addedAt = existing?.addedAt ?: (document.dateSeconds * 1000L).takeIf { it > 0 } ?: now,
             origin = when {
                 local != null -> local.origin
-                manifest?.origin != null -> manifest.origin
+                manifest?.origin != null && manifest.origin != FileOrigin.UNKNOWN -> manifest.origin
                 manifest != null -> existing?.origin ?: FileOrigin.UNKNOWN
                 existing?.origin != null && existing.origin != FileOrigin.UNKNOWN ->
                     existing.origin

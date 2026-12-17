@@ -52,7 +52,8 @@ internal class SyncHarness : AutoCloseable {
         settings,
         StreamCrypto(),
         unused<WrappedKeyRepository>(),
-        folderMerger
+        folderMerger,
+        database.fileDao()
     )
     val indexSnapshot = IndexSnapshot(storagePaths, telegram, folderState)
     val noteStore = NoteStore(storagePaths)

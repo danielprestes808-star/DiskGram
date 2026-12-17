@@ -11,6 +11,11 @@ import com.drdisagree.diskgram.core.telegram.TelegramDownloadEvent
 import com.drdisagree.diskgram.core.telegram.TelegramException
 import com.drdisagree.diskgram.core.telegram.TelegramUploadEvent
 import com.drdisagree.diskgram.data.local.dao.FolderDao
+import com.drdisagree.diskgram.data.local.dao.FileDao
+import com.drdisagree.diskgram.domain.model.FileOrigin
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import com.drdisagree.diskgram.data.local.dao.FolderTombstoneDao
 import com.drdisagree.diskgram.data.local.entity.FolderEntity
 import com.drdisagree.diskgram.data.local.entity.FolderTombstoneEntity
@@ -37,10 +42,34 @@ class FolderStateSynchronizer(
     private val settingsRepository: SettingsRepository,
     private val streamCrypto: StreamCrypto,
     private val wrappedKeyRepository: WrappedKeyRepository,
-    private val folderMerger: FolderMerger
+    private val folderMerger: FolderMerger,
+    private val fileDao: FileDao
 ) {
 
     private val mutex = Mutex()
+    private val pcKey = "desktopBackupMessages"
+    @Volatile private var recovered: Pair<Long, Set<Long>>? = null
+
+    private fun origins(state: RemoteFolderState?): Set<Long> =
+        (state?.extra?.get(pcKey) as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.longOrNull }?.toSet().orEmpty()
+
+    private fun originFields(ids: Set<Long>) = if (ids.isEmpty()) emptyMap()
+        else mapOf(pcKey to JsonArray(ids.sorted().map { JsonPrimitive(it) }))
+
+    internal suspend fun applyOrigins(chatId: Long) {
+        val ids = recovered?.takeIf { it.first == chatId }?.second ?: return
+        for (batch in ids.chunked(SQL_BATCH)) fileDao.recoverDesktopOrigins(chatId, batch)
+    }
+
+    internal suspend fun repairDesktopOrigins(chatId: Long) = mutex.withLock {
+        if (storagePaths.fileOrigin != FileOrigin.COMPUTER) return@withLock
+        val ids = fileDao.desktopBackupMessages(chatId).toSet()
+        if (ids.isEmpty()) return@withLock
+        if (recovered?.takeIf { it.first == chatId }?.second?.containsAll(ids) == true) return@withLock
+        if (settingsRepository.preferences.first().storageChatId != chatId) return@withLock
+        publish(null, chatId, ids)
+        applyOrigins(chatId)
+    }
 
     @Volatile
     var indexMessageId: Long? = null
@@ -54,22 +83,29 @@ class FolderStateSynchronizer(
 
     suspend fun pointIndexAt(messageId: Long) = mutex.withLock { publish(pointIndexAt = messageId) }
 
-    private suspend fun publish(pointIndexAt: Long?) {
+    private suspend fun publish(pointIndexAt: Long?, expected: Long? = null, repairs: Set<Long> = emptySet()) {
         val chatId = storageChatId()
+        if (expected != null && chatId != expected) return
         val existing = findStateDocuments(chatId)
         var remote: RemoteFolderState? = null
         for (document in existing) {
             when (val read = read(document)) {
                 is RemoteFolderRead.Ok -> remote = combined(remote, read.state)
-                RemoteFolderRead.Unreadable -> SafeLog.w(TAG, "Folder state unreadable, replacing it")
+                RemoteFolderRead.Unreadable -> if (repairs.isNotEmpty()) return else SafeLog.w(TAG, "Folder state unreadable, replacing it")
                 RemoteFolderRead.Unavailable -> error("Folder state download failed")
             }
         }
-        val state = merged(chatId, remote).copy(
+        val known = origins(remote)
+        if (repairs.isNotEmpty() && known.containsAll(repairs)) {
+            recovered = chatId to known
+            return
+        }
+        val base = if (repairs.isEmpty()) merged(chatId, remote) else remote ?: RemoteFolderState()
+        val state = base.copy(
             indexMessageId = pointIndexAt ?: remote?.indexMessageId,
-            extra = remote?.extra.orEmpty()
+            extra = remote?.extra.orEmpty() + originFields(known + repairs)
         )
-        applyLocally(chatId, state)
+        if (repairs.isEmpty()) applyLocally(chatId, state)
 
         val staging = File(storagePaths.cacheDir, RemoteFolderState.FILE_NAME)
         val payload = FolderStateCodec.encode(state).toByteArray(Charsets.UTF_8)
@@ -78,6 +114,7 @@ class FolderStateSynchronizer(
             if (prefs.encryptFiles && prefs.keyBackupCreated) seal(payload) else payload
         )
         try {
+            var uploaded = false
             telegramClient.uploadDocument(
                 chatId = chatId,
                 topicId = null,
@@ -86,15 +123,17 @@ class FolderStateSynchronizer(
                 mimeType = "application/json",
                 caption = RemoteFolderState.MARKER
             ).collect { event ->
-                if (event is TelegramUploadEvent.Completed) Unit
+                if (event is TelegramUploadEvent.Completed) uploaded = true
             }
+            check(uploaded) { "Folder state upload incomplete" }
             if (existing.isNotEmpty()) {
                 telegramClient.deleteMessages(chatId, existing.map { it.messageId })
             }
         } finally {
             staging.delete()
         }
-        tombstoneDao.deleteOlderThan(deletionCutoff())
+        if (repairs.isEmpty()) tombstoneDao.deleteOlderThan(deletionCutoff())
+        recovered = chatId to origins(state)
         indexMessageId = state.indexMessageId
     }
 
@@ -130,6 +169,8 @@ class FolderStateSynchronizer(
             remote = combined(remote, read.state)
         }
         val found = remote ?: return@withLock 0
+        recovered = chatId to origins(found)
+        applyOrigins(chatId)
         indexMessageId = found.indexMessageId
         applyLocally(chatId, merged(chatId, found))
     }
@@ -157,7 +198,7 @@ class FolderStateSynchronizer(
                 keepDeletionsSince = deletionCutoff()
             ).copy(
                 indexMessageId = listOfNotNull(first.indexMessageId, next.indexMessageId).maxOrNull(),
-                extra = next.extra + first.extra
+                extra = next.extra + first.extra + originFields(origins(first) + origins(next))
             )
         }
 
