@@ -126,122 +126,122 @@ internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, service: ChannelBac
             }
             if (theater) {
                 Cinema(service, drive, channel, group, options.blur, names, revision, status.busy) { theater = false }
-                return@key
-            }
-            Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                BrandMark(Modifier.size(30.dp))
-                OutlinedTextField(query, { query = it }, Modifier.weight(1f).padding(horizontal = 8.dp),
-                    placeholder = { Text("Nome, legenda ou álbum", maxLines = 1) }, singleLine = true,
-                    shape = RoundedCornerShape(18.dp))
-                TextButton({ theater = true }) { Text("Cinema") }
-                TextButton({ showFilters = true }) { Text("Filtros") }
-            }
-            if (showFilters) LibraryFilters(filter, options, { filter = it }, { configure(it) }) { showFilters = false }
-            if (pin) PinDialog(service, drive, { pin = false }) {
-                pin = false
-                filter = filter.copy(shelf = Shelf.HIDDEN)
-            }
-            LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(shelves.keys.toList()) { shelf ->
-                    FilterChip(filter.shelf == shelf, {
-                        if (shelf == Shelf.HIDDEN) pin = true else filter = filter.copy(shelf = shelf)
-                    }, { Text(shelves.getValue(shelf)) })
+            } else {
+                Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BrandMark(Modifier.size(30.dp))
+                    OutlinedTextField(query, { query = it }, Modifier.weight(1f).padding(horizontal = 8.dp),
+                        placeholder = { Text("Nome, legenda ou álbum", maxLines = 1) }, singleLine = true,
+                        shape = RoundedCornerShape(18.dp))
+                    TextButton({ theater = true }) { Text("Cinema") }
+                    TextButton({ showFilters = true }) { Text("Filtros") }
                 }
-            }
-            LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                item { FilterChip(group == null && channel == null, { channel = null; group = null }, { Text("Todas") }) }
-                items(SourceGroup.entries.toList()) { option ->
-                    FilterChip(group == option && channel == null, { channel = null; group = option }, { Text(option.label) })
+                if (showFilters) LibraryFilters(filter, options, { filter = it }, { configure(it) }) { showFilters = false }
+                if (pin) PinDialog(service, drive, { pin = false }) {
+                    pin = false
+                    filter = filter.copy(shelf = Shelf.HIDDEN)
                 }
-                items(names.keys.toList()) { id ->
-                    FilterChip(channel == id, { channel = id }, { Text((if (id in options.pinned) "★ " else "") + names[id].orEmpty(), maxLines = 1) })
-                }
-            }
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                channel?.let { id ->
-                    TextButton({ configure { it.copy(pinned = if (id in it.pinned) it.pinned - id else it.pinned + id) } }) {
-                        Text(if (id in options.pinned) "Desafixar" else "Fixar canal")
+                LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(shelves.keys.toList()) { shelf ->
+                        FilterChip(filter.shelf == shelf, {
+                            if (shelf == Shelf.HIDDEN) pin = true else filter = filter.copy(shelf = shelf)
+                        }, { Text(shelves.getValue(shelf)) })
                     }
                 }
-                listOf("" to "Tudo", ChannelKind.IMAGE to "Fotos", ChannelKind.VIDEO to "Vídeos",
-                    ChannelKind.AUDIO to "Áudios", ChannelKind.GIF to "GIFs", ChannelKind.FILE to "Arquivos").forEach { (value, label) ->
-                    FilterChip(kind == value, { kind = value }, { Text(label) })
+                LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    item { FilterChip(group == null && channel == null, { channel = null; group = null }, { Text("Todas") }) }
+                    items(SourceGroup.entries.toList()) { option ->
+                        FilterChip(group == option && channel == null, { channel = null; group = option }, { Text(option.label) })
+                    }
+                    items(names.keys.toList()) { id ->
+                        FilterChip(channel == id, { channel = id }, { Text((if (id in options.pinned) "★ " else "") + names[id].orEmpty(), maxLines = 1) })
+                    }
                 }
-                TextButton({ service.syncNow(drive) }, enabled = names.isNotEmpty() && !status.busy) { Text("Atualizar") }
-            }
-            if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-            if (loading || status.busy && status.drive == drive) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (!loading && rows.isEmpty()) Text(if (names.isEmpty()) "Escolha seus canais na aba Canais."
-                else "Nenhuma mídia encontrada.", Modifier.padding(16.dp))
-            val open = LocalOpenChannel.current
-            val desktop = LocalPlatformCapabilities.current.supportsStartWithComputer
-            var hovered by remember { mutableStateOf<ChannelEntry?>(null) }
-            val groups = remember(rows, options.grouping, filter.shelf) {
-                val format = SimpleDateFormat(when (options.grouping) {
-                    "Ano" -> "yyyy"
-                    "Mês" -> "MMMM yyyy"
-                    else -> "dd MMM yyyy"
-                }, Locale.getDefault())
-                rows.groupBy { if (options.grouping == "Sem grupos" || filter.shelf in listOf(Shelf.RESUME, Shelf.HISTORY)) ""
-                    else format.format(Date(it.date * 1000)) }
-            }
-            Row(Modifier.weight(1f)) {
-                LazyVerticalGrid(GridCells.Fixed(options.columns.coerceIn(1, 8)), Modifier.weight(1f).fillMaxHeight()
-                    .pointerInput(options.columns) {
-                        awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false)
-                            var zoom = 1f
-                            do {
-                                val event = awaitPointerEvent()
-                                if (event.changes.count { it.pressed } > 1) {
-                                    zoom *= event.calculateZoom()
-                                    event.changes.forEach { it.consume() }
-                                    if (zoom > 1.25f || zoom < .8f) {
-                                        configure { it.copy(columns = (it.columns + if (zoom > 1) -1 else 1).coerceIn(1, 8)) }
-                                        break
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    channel?.let { id ->
+                        TextButton({ configure { it.copy(pinned = if (id in it.pinned) it.pinned - id else it.pinned + id) } }) {
+                            Text(if (id in options.pinned) "Desafixar" else "Fixar canal")
+                        }
+                    }
+                    listOf("" to "Tudo", ChannelKind.IMAGE to "Fotos", ChannelKind.VIDEO to "Vídeos",
+                        ChannelKind.AUDIO to "Áudios", ChannelKind.GIF to "GIFs", ChannelKind.FILE to "Arquivos").forEach { (value, label) ->
+                        FilterChip(kind == value, { kind = value }, { Text(label) })
+                    }
+                    TextButton({ service.syncNow(drive) }, enabled = names.isNotEmpty() && !status.busy) { Text("Atualizar") }
+                }
+                if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+                if (loading || status.busy && status.drive == drive) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (!loading && rows.isEmpty()) Text(if (names.isEmpty()) "Escolha seus canais na aba Canais."
+                    else "Nenhuma mídia encontrada.", Modifier.padding(16.dp))
+                val open = LocalOpenChannel.current
+                val desktop = LocalPlatformCapabilities.current.supportsStartWithComputer
+                var hovered by remember { mutableStateOf<ChannelEntry?>(null) }
+                val groups = remember(rows, options.grouping, filter.shelf) {
+                    val format = SimpleDateFormat(when (options.grouping) {
+                        "Ano" -> "yyyy"
+                        "Mês" -> "MMMM yyyy"
+                        else -> "dd MMM yyyy"
+                    }, Locale.getDefault())
+                    rows.groupBy { if (options.grouping == "Sem grupos" || filter.shelf in listOf(Shelf.RESUME, Shelf.HISTORY)) ""
+                        else format.format(Date(it.date * 1000)) }
+                }
+                Row(Modifier.weight(1f)) {
+                    LazyVerticalGrid(GridCells.Fixed(options.columns.coerceIn(1, 8)), Modifier.weight(1f).fillMaxHeight()
+                        .pointerInput(options.columns) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false)
+                                var zoom = 1f
+                                do {
+                                    val event = awaitPointerEvent()
+                                    if (event.changes.count { it.pressed } > 1) {
+                                        zoom *= event.calculateZoom()
+                                        event.changes.forEach { it.consume() }
+                                        if (zoom > 1.25f || zoom < .8f) {
+                                            configure { it.copy(columns = (it.columns + if (zoom > 1) -1 else 1).coerceIn(1, 8)) }
+                                            break
+                                        }
+                                    }
+                                } while (event.changes.any { it.pressed })
+                            }
+                        }, state = grid, horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(8.dp)) {
+                        groups.forEach { (title, entries) ->
+                            if (title.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                                Text(title, Modifier.padding(8.dp), style = MaterialTheme.typography.titleSmall)
+                            }
+                            items(entries, key = { "${it.chat}:${it.message}" }) { entry ->
+                                MediaTile(entry, names[entry.chat].orEmpty(), options.blur, Modifier.fillMaxWidth(),
+                                    { hovered = it }, { hovered = null; open(rows, entry) })
+                            }
+                        }
+                    }
+                    if (desktop && !options.blur) hovered?.takeIf { it in rows }?.let { entry ->
+                        Column(Modifier.width(240.dp).padding(12.dp)) {
+                            key(entry.chat, entry.message) {
+                                var preview by remember { mutableStateOf<ChannelPlayback?>(null) }
+                                val playing = LocalViewing.current
+                                LaunchedEffect(options.hoverVideo, playing) {
+                                    preview = null
+                                    if (options.hoverVideo && !playing && entry.kind == ChannelKind.VIDEO) {
+                                        delay(850)
+                                        try {
+                                            val doc = service.resolve(entry)
+                                            preview = ChannelPlayback(entry, doc.remoteFileId, service, preview = true) {}
+                                            delay(7000)
+                                            preview = null
+                                        } catch (e: CancellationException) { throw e }
+                                        catch (_: Exception) { preview = null }
                                     }
                                 }
-                            } while (event.changes.any { it.pressed })
-                        }
-                    }, state = grid, horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(8.dp)) {
-                    groups.forEach { (title, entries) ->
-                        if (title.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                            Text(title, Modifier.padding(8.dp), style = MaterialTheme.typography.titleSmall)
-                        }
-                        items(entries, key = { "${it.chat}:${it.message}" }) { entry ->
-                            MediaTile(entry, names[entry.chat].orEmpty(), options.blur, Modifier.fillMaxWidth(),
-                                { hovered = it }, { hovered = null; open(rows, entry) })
-                        }
-                    }
-                }
-                if (desktop && !options.blur) hovered?.takeIf { it in rows }?.let { entry ->
-                    Column(Modifier.width(240.dp).padding(12.dp)) {
-                        key(entry.chat, entry.message) {
-                            var preview by remember { mutableStateOf<ChannelPlayback?>(null) }
-                            val playing = LocalViewing.current
-                            LaunchedEffect(options.hoverVideo, playing) {
-                                preview = null
-                                if (options.hoverVideo && !playing && entry.kind == ChannelKind.VIDEO) {
-                                    delay(850)
-                                    try {
-                                        val doc = service.resolve(entry)
-                                        preview = ChannelPlayback(entry, doc.remoteFileId, service, preview = true) {}
-                                        delay(7000)
-                                        preview = null
-                                    } catch (e: CancellationException) { throw e }
-                                    catch (_: Exception) { preview = null }
+                                Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+                                    if (preview == null) AsyncImage(entry.thumb, entry.name, Modifier.fillMaxSize())
+                                    else LocalChannelPlayer.current(preview!!)
                                 }
                             }
-                            Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
-                                if (preview == null) AsyncImage(entry.thumb, entry.name, Modifier.fillMaxSize())
-                                else LocalChannelPlayer.current(preview!!)
-                            }
+                            Text(entry.name, maxLines = 3)
+                            Text(names[entry.chat].orEmpty())
+                            Text("${entry.bytes / 1024} KB · ${entry.mime}")
+                            if (entry.duration > 0) Text("${entry.duration} s · ${entry.height}p")
                         }
-                        Text(entry.name, maxLines = 3)
-                        Text(names[entry.chat].orEmpty())
-                        Text("${entry.bytes / 1024} KB · ${entry.mime}")
-                        if (entry.duration > 0) Text("${entry.duration} s · ${entry.height}p")
                     }
                 }
             }
