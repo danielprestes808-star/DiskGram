@@ -81,11 +81,11 @@ data class DeviceNote(val target: String, val body: String, val created: Long)
 internal data class ContinuitySnapshot(
     val scope: String, val device: String, val platform: String, val updated: Long,
     val seen: List<String>, val history: List<HistoryPoint>, val version: Int = 1,
-    val positions: Map<String, FilePosition> = emptyMap(), val library: PortableLibrary? = null, val alias: String = "", val note: DeviceNote? = null, val links: LinkRecord = LinkRecord()
+    val positions: Map<String, FilePosition> = emptyMap(), val library: PortableLibrary? = null, val alias: String = "", val note: DeviceNote? = null, val links: LinkRecord = LinkRecord(), val nearby: NearbyOffer? = null
 )
 
 data class Peer(val id: String, val label: String, val updated: Long, val sources: Int? = null, val alias: String = "", val note: String? = null,
-    val paired: Boolean = false, val pendingLink: Boolean = false, val requested: Long? = null, val reply: String = "", val catalogRequested: Boolean = false)
+    val paired: Boolean = false, val pendingLink: Boolean = false, val requested: Long? = null, val reply: String = "", val catalogRequested: Boolean = false, val nearby: NearbyOffer? = null)
 data class ConnectState(val drive: Long? = null, val enabled: Boolean = false, val busy: Boolean = false,
     val message: String = "", val peers: List<Peer> = emptyList(), val lastSync: Long = 0, val library: Boolean = false, val localId: String = "", val alias: String = "", val code: String = "", val expires: Long = 0)
 
@@ -95,6 +95,26 @@ class Continuity(
     private val channels: ChannelBackups, private val keys: WrappedKeyRepository,
     private val crypto: StreamCrypto, private val paths: AppStoragePaths
 ) {
+    private data class LocalOffer(val drive: Long, val sender: String, val file: NearbyOffer)
+    private val outgoing = java.util.concurrent.atomic.AtomicReference<LocalOffer?>()
+    @Volatile private var published: NearbyOffer? = null
+
+    suspend fun advertise(drive: Long, sender: String, file: NearbyOffer): Boolean {
+        val state = current.value
+        require(state.drive == drive && state.localId == sender && state.enabled &&
+            state.peers.any { it.id == file.target && it.paired })
+        check(outgoing.compareAndSet(null, LocalOffer(drive, sender, file)))
+        sync(drive)
+        return published === file
+    }
+
+    fun withdraw(drive: Long, file: NearbyOffer) {
+        val value = outgoing.get() ?: return
+        if (value.file === file && outgoing.compareAndSet(value, null) && ::background.isInitialized) {
+            background.launch(Dispatchers.IO) { sync(drive) }
+        }
+    }
+
     private val pairing = DevicePairing()
     private val mutex = Mutex()
     private val current = MutableStateFlow(ConnectState())
@@ -178,6 +198,8 @@ class Continuity(
                 val config = store.data.first()
                 if (config[flag] != true) {
                     cache.clear()
+                    outgoing.set(null)
+                    published = null
                     pairing.clear()
                     store.edit { it.remove(stringPreferencesKey("device_links_$scope")) }
                     current.value = ConnectState(drive)
@@ -269,9 +291,13 @@ class Continuity(
                 val previous = config[linksKey]?.let { codec.decodeFromString<LinkRecord>(it) } ?: LinkRecord()
                 val remoteLinks = snapshots.associate { it.device to it.links }
                 val links = pairing.advance(scope, device, previous, remoteLinks, link, now)
+                val nearby = outgoing.get()?.takeIf { it.drive == drive && it.sender == device }?.file?.takeIf {
+                    val proof = links.proofs[it.target]
+                    proof != null && proof == remoteLinks[it.target]?.proofs?.get(device) && it.validFor(it.target, now)
+                }
                 val data = ContinuitySnapshot(scope, device, paths.fileOrigin.name, 0,
                     store.data.first()[seenKey].orEmpty().toList().takeLast(10000).sorted(),
-                    catalog.history(scope, allowed), positions = decode(store.data.first()[positionKey]), library = portable, alias = alias, note = note, links = links)
+                    catalog.history(scope, allowed), positions = decode(store.data.first()[positionKey]), library = portable, alias = alias, note = note, links = links, nearby = nearby)
                 val digest = MessageDigest.getInstance("SHA-256").digest(codec.encodeToString(data).toByteArray())
                     .joinToString("") { "%02x".format(it) }
                 val hashKey = stringPreferencesKey("connect_hash_$scope")
@@ -310,6 +336,7 @@ class Continuity(
                         }
                     } finally { file.delete() }
                 }
+                published = nearby
                 val offer = pairing.offer(scope, now)
                 val devices = peers.map { peer ->
                     val other = remoteLinks.getValue(peer.id)
@@ -325,7 +352,8 @@ class Continuity(
                         else -> "Aguardando resposta"
                     }
                     peer.copy(paired = paired, pendingLink = !paired && proof != null, requested = requested, reply = reply,
-                        catalogRequested = requested != null && other.requests[device] == null)
+                        catalogRequested = requested != null && other.requests[device] == null,
+                        nearby = snapshots.firstOrNull { it.device == peer.id }?.nearby?.takeIf { paired && it.validFor(device, now) })
                 }
                 current.value = ConnectState(drive, true, false,
                     when {
@@ -333,7 +361,7 @@ class Continuity(
                         recovered > 0 -> "$recovered fontes recuperadas para indexação"
                         share -> "Biblioteca e histórico sincronizados"
                         else -> "Histórico sincronizado"
-                    }, devices, now, share, device.take(6), alias, offer?.code.orEmpty(), offer?.expires ?: 0L)
+                    }, devices, now, share, device, alias, offer?.code.orEmpty(), offer?.expires ?: 0L)
             } catch (e: CancellationException) { throw e }
             catch (_: InvalidInvite) { current.update { it.copy(message = "Código inválido ou expirado. Confira a unidade e gere outro código.") } }
             catch (_: Exception) { current.update { it.copy(message = "Falha ao sincronizar. Confira a conexão e a chave da unidade.") } }

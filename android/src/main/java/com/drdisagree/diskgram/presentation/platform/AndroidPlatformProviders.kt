@@ -82,6 +82,22 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
         }
     }
 
+    val lanCallback = remember { CallbackHolder<Boolean>() }
+    val lanLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        lanCallback.fire(it)
+    }
+    val lanPermission = remember(context, lanLauncher) {
+        NetworkPermission { done ->
+            val permission = "android.permission.ACCESS_LOCAL_NETWORK"
+            if (android.os.Build.VERSION.SDK_INT < 37 ||
+                context.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                done(true)
+            } else {
+                lanCallback.arm(done)
+                lanLauncher.launch(permission)
+            }
+        }
+    }
     val fileCallback = remember { CallbackHolder<PickResult>() }
     val fileLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -252,6 +268,7 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
         LocalUrlOpener provides urlOpener,
         LocalTelegramLinkOpener provides telegramLinkOpener,
         LocalFolderPicker provides folderPicker,
+        LocalNetworkPermission provides lanPermission,
         LocalFilePicker provides filePicker,
         LocalImagePicker provides imagePicker,
         LocalMultiFilePicker provides multiFilePicker,

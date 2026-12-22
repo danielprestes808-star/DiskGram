@@ -41,6 +41,11 @@ internal fun DevicesScreen(navigate: (Route) -> Unit) {
     val scope = rememberCoroutineScope()
     val connect = koinInject<Continuity>()
     val linked by connect.state.collectAsStateWithLifecycle()
+    val networkPermission = com.drdisagree.diskgram.presentation.platform.LocalNetworkPermission.current
+    var nearby by remember(drive?.chatId, linked.localId) { mutableStateOf(false) }
+    if (nearby && drive != null && linked.enabled && linked.drive == drive.chatId) {
+        NearbyDialog(linked, connect, drive.chatId) { nearby = false }
+    }
     val sync = koinInject<SyncRepository>()
     val channels = koinInject<ChannelBackups>()
     val cache = koinInject<CacheRepository>()
@@ -130,6 +135,14 @@ internal fun DevicesScreen(navigate: (Route) -> Unit) {
                                 Text("Ative nos dois aparelhos para compartilhar seleções e aparência com a chave da unidade. A galeria importa novas fontes permitidas sem ativar cópias. Desmarcações ficam neste aparelho.", style = MaterialTheme.typography.bodySmall)
                                 var notice by remember { mutableStateOf("") }
                                 if (notice.isNotBlank()) Text(notice)
+                                if (linked.peers.any { it.paired }) {
+                                    Button({ networkPermission.request { allowed ->
+                                        nearby = allowed
+                                        if (!allowed) result = "Permita o acesso à rede local para transferir entre aparelhos."
+                                    } }) {
+                                        Text(if (linked.peers.any { it.nearby != null }) "Receber arquivo na rede local" else "Transferir pela rede local")
+                                    }
+                                }
                                 DeviceIdentity(linked, connect, drive.chatId, scope)
                                 LinkPanel(linked, connect, drive.chatId, scope, channels)
                                 linked.peers.forEach { peer ->
@@ -343,7 +356,7 @@ private fun DeviceIdentity(state: com.drdisagree.diskgram.data.repository.Connec
     var text by remember(drive) { mutableStateOf("") }
     if (state.localId.isBlank()) return
     TextButton({ text = state.alias; target = "" }) {
-        Text("Este aparelho · " + state.alias.ifBlank { state.localId } + " · Renomear")
+        Text("Este aparelho · " + state.alias.ifBlank { state.localId.take(6) } + " · Renomear")
     }
     for (p in state.peers) {
         TextButton({ text = ""; target = p.id }) {

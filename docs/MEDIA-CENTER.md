@@ -136,3 +136,11 @@ Em Dispositivos, abra Conferir mídias por origem na unidade desejada. A contage
 A conferência completa lê o histórico da unidade, inclusive edições antigas. Uma página que não avança interrompe a conferência antes da remoção de vínculos ausentes. A reconexão em primeiro plano solicita uma leitura incremental. A leitura completa também pode ser solicitada ao outro aparelho pareado.
 
 Em Comparar com backups posteriores, o aplicativo procura backups concluídos na mesma unidade com o mesmo nome e tamanho e verifica a consistência do registro posterior com o catálogo. A comparação não comprova que o conteúdo original era idêntico. Ela não envia arquivos, altera o histórico nem marca falhas como resolvidas.
+
+## Transferência local na versão 5.9
+
+Em Dispositivos, ative o Connect na mesma unidade e pareie os dois aparelhos. Abra Transferir pela rede local nos dois. No Android 17 ou superior, autorize a rede local. Use a mesma rede Wi-Fi privada e permita a comunicação entre aparelhos no roteador. O envio funciona com IPv4 privado e um arquivo local de até 4 GiB. Redes de convidados, adaptadores virtuais e firewalls podem impedir a conexão.
+
+No remetente, escolha Enviar arquivo ao lado do aparelho. O convite vale por cinco minutos. O destinatário confere nome e tamanho antes de aceitar. Mantenha as janelas abertas até a confirmação. Fechar a janela cancela a transferência local. O convite usa o registro criptografado do Connect no Telegram, portanto é necessária internet para negociar o envio. O conteúdo é transmitido pela rede local e gravado no armazenamento do aplicativo na unidade de destino.
+
+As cópias recebidas permanecem locais. Toque no nome para compartilhar no Android ou abrir a pasta no computador. Excluir remove apenas a cópia recebida. Arquivos homônimos ficam separados. Salve cópias importantes fora do aplicativo antes de remover o perfil ou desinstalar.

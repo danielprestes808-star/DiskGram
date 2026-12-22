@@ -129,6 +129,15 @@ class ContinuityTest {
             pc.sync(TEST_CHAT)
             assertTrue(pc.state.value.code.isEmpty())
             assertTrue(pc.state.value.peers.single().paired)
+            val outgoing = NearbyOffer(mobile.state.value.localId, "photo.jpg", 123, "192.168.0.2",
+                50001, System.currentTimeMillis()+120000, "a".repeat(44), "b".repeat(44))
+            assertTrue(pc.advertise(TEST_CHAT, recipient, outgoing))
+            mobile.sync(TEST_CHAT)
+            assertEquals(outgoing.name, mobile.state.value.peers.single().nearby?.name)
+            pc.withdraw(TEST_CHAT, outgoing)
+            pc.sync(TEST_CHAT)
+            mobile.sync(TEST_CHAT)
+            assertNull(mobile.state.value.peers.single().nearby)
             val pulse = longPreferencesKey("connect_pulse_$scope")
             a.edit { it.remove(pulse) }
             pc.sync(TEST_CHAT, announce = true)
