@@ -226,6 +226,7 @@ internal class WindowsExplorerDrive(
             lib.filter = cfg.filter
             val srv = serverFactory(lib) { current() == binding }
             server = srv
+            srv.bandwidth = ExplorerBandwidth(cfg.bandwidth)
             srv.readOnly = cfg.readOnly
             srv.paused = pauseRequested
             srv.start()

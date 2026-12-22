@@ -105,6 +105,8 @@ androidComponents {
 
 dependencies {
     implementation(libs.zxing.core)
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.mlkit:image-labeling:17.0.9")
     implementation(project(":shared"))
     implementation(project(":ui"))
 

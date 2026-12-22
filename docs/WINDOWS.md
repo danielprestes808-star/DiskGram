@@ -56,3 +56,9 @@ Em Revisar, compare os caminhos e selecione a versão a manter. O histórico reg
 No Explorador do DiskGram, escolha Drop e selecione uma pasta. Ative a rede local apenas em rede privada. A sessão HTTPS dura 30 minutos e depende do PC ligado. Confira a impressão digital do certificado antes de abrir o endereço em outro aparelho. Qualquer pessoa com o link pode acessar os arquivos diretamente nessa pasta durante a sessão.
 
 Use as categorias, a pesquisa e a ordenação para localizar arquivos. Anterior e Próximo respeitam a categoria e a pesquisa atuais. O navegador precisa ser compatível com o formato da mídia. A recepção opcional aceita seleção múltipla ou arrastar e soltar, com limite de 1 GiB por arquivo e 2 GiB por sessão.
+
+## Recuperação e unidade na versão 5.5
+
+Em Dispositivos, confira as pastas de backup e as falhas sem registro de arquivo. Quando o vínculo original se perde, a tentativa individual fica indisponível. Antes de confirmar uma nova varredura, confira as pastas ativas. A operação pode enviar todos os arquivos pendentes permitidos nessas pastas. Arquivos ausentes precisam ser recuperados na origem.
+
+O limite de velocidade da unidade também vale para leituras e gravações pelo servidor WebDAV. As operações simultâneas compartilham esse limite.

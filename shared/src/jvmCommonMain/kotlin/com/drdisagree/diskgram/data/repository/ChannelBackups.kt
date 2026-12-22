@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
 import com.drdisagree.diskgram.core.telegram.ChannelEvents
@@ -430,6 +431,10 @@ class ChannelBackups(
         } finally { lock.unlock() }
     }
 
+    // The screen may stop awaiting the result while the application finishes the scan.
+    fun reviewHistory(drive: Long, chat: Long) =
+        appScope.async(Dispatchers.IO) { run(drive, reindex = chat) }
+
     fun syncNow(drive: Long) { appScope.launch(Dispatchers.IO) { run(drive) } }
 
     fun stop(drive: Long) {
@@ -502,7 +507,9 @@ class ChannelBackups(
         }
     }
 
-    suspend fun run(drive: Long): Boolean {
+    suspend fun summary(drive: Long, chat: Long) = catalog.summary(key(drive).name, chat)
+
+    suspend fun run(drive: Long, reindex: Long? = null): Boolean {
         if (!lock.tryLock()) return false
         var accountKey: Preferences.Key<String>? = null
         stopRequested = false
@@ -512,12 +519,12 @@ class ChannelBackups(
             accountKey = key
             ensureActive(key, drive)
             val types = options(drive).first().autoSources
-            val discovered = if (types.isEmpty()) null else client.conversationChoices()
+            val discovered = if (types.isEmpty() || reindex != null) null else client.conversationChoices()
             if (discovered != null) {
                 ensureActive(key, drive)
                 applyDiscovery(key, drive, types, discovered, false)
             }
-            val sources = decode(store.data.first()[key]).filter { it.enabled }
+            val sources = decode(store.data.first()[key]).filter { it.enabled && (reindex == null || it.id == reindex) }
             if (sources.isEmpty()) {
                 mutableStatus.value = ChannelBackupStatus(drive = drive, text = "Selecione pelo menos um canal para sincronizar.")
                 return true
@@ -538,7 +545,7 @@ class ChannelBackups(
                     if (decode(store.data.first()[key]).none { it.id == source.id && it.enabled }) continue
                     val channel = channels[source.id] ?: error("Canal indisponível")
                     mutableStatus.update { it.copy(text = "Sincronizando ${channel.title}") }
-                    val resume = if (source.topic != null || source.metadataVersion < 2)
+                    val resume = if ((!task.started && reindex != null) || source.topic != null || source.metadataVersion < 2)
                         source.copy(topic = null, media = MediaCursor(), metadataVersion = 2) else source
                     if (!task.started) {
                         if (resume.group == SourceGroup.SUPERGROUP && resume.media == MediaCursor())
@@ -547,6 +554,15 @@ class ChannelBackups(
                         update(key, source.id) {
                             it.copy(title = channel.title, topic = null, media = resume.media, group = channel.group, metadataVersion = 2)
                         }
+                    }
+                    // Read new posts before resuming an interrupted archive. Only the historical
+                    // scan can advance its checkpoint, so intervening pages remain reachable.
+                    if (!task.started && resume.media.page > 0 && resume.media.newest > 0) {
+                        try {
+                            scanPage(key, drive, resume.copy(media = MediaCursor(latest = resume.media.newest)), false)
+                        } catch (e: CancellationException) { throw e }
+                        catch (e: SyncInterrupted) { throw e }
+                        catch (_: Exception) { log(key, "Novidades pendentes. Retomando o histórico.", "AVISO", source.title) }
                     }
                     val (cursor, added, existing) = scanPage(key, drive, resume)
                     if (cursor.page != 0L) {
@@ -608,7 +624,7 @@ class ChannelBackups(
         store.edit { prefs -> prefs[key] = codec.encodeToString(decode(prefs[key]).map { if (it.id == id) change(it) else it }) }
     }
 
-    private suspend fun scanPage(key: Preferences.Key<String>, drive: Long, source: ChannelSelection): Triple<MediaCursor, Int, Int> {
+    private suspend fun scanPage(key: Preferences.Key<String>, drive: Long, source: ChannelSelection, checkpoint: Boolean = true): Triple<MediaCursor, Int, Int> {
         var added = 0
         var existing = 0
         var cursor = source.media
@@ -660,7 +676,7 @@ class ChannelBackups(
         check(done || cursor.page == 0L || page.nextFromMessageId < cursor.page) { "O Telegram não avançou a página de mídias. Tente novamente." }
         cursor = if (done) MediaCursor(latest = maxOf(newest, cursor.latest))
             else cursor.copy(page = page.nextFromMessageId, newest = newest)
-        update(key, source.id) { it.copy(media = cursor) }
+        if (checkpoint) update(key, source.id) { it.copy(media = cursor) }
         return Triple(cursor, added, existing)
     }
 }

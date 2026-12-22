@@ -65,6 +65,16 @@ interface TransferDao {
     )
     fun observeFailed(limit: Int): Flow<List<TransferEntity>>
 
+    @Query("""SELECT t.id FROM transfers t WHERE t.type='BACKUP' AND t.state='FAILED'
+        AND (:drive IS NULL OR t.chatId=:drive)
+        AND NOT EXISTS (SELECT 1 FROM files f WHERE f.id=t.fileId)""")
+    fun missingBackupIds(drive: Long?): Flow<List<String>>
+
+    @Query("""UPDATE transfers SET state='QUEUED', transferredBytes=0, errorMessage=NULL, updatedAt=:now
+        WHERE id=:id AND state IN ('FAILED','CANCELLED')
+        AND (type!='BACKUP' OR EXISTS (SELECT 1 FROM files f WHERE f.id=transfers.fileId))""")
+    suspend fun requeueIfRecoverable(id: String, now: Long): Int
+
     @Query(
         """SELECT * FROM transfers WHERE state = 'COMPLETED'
            ORDER BY COALESCE(completedAt, updatedAt) DESC LIMIT :limit"""

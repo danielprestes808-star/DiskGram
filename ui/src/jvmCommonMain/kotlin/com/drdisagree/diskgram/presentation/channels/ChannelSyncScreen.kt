@@ -1,6 +1,8 @@
 package com.drdisagree.diskgram.presentation.channels
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import com.drdisagree.diskgram.presentation.BrandMark
 import com.drdisagree.diskgram.core.telegram.SourceGroup
 import com.drdisagree.diskgram.core.telegram.group
@@ -98,9 +100,49 @@ internal fun ChannelSyncPanel(drive: Long, backups: ChannelBackups = koinInject(
         (group == null || actual == group) && (ch.title.contains(query, true) || ch.id.toString().contains(query))
     }
     var forum by remember(drive) { mutableStateOf<BackupChannel?>(null) }
+    var review by remember(drive) { mutableStateOf<BackupChannel?>(null) }
     val targets = visible
     val allSelected = targets.isNotEmpty() && targets.all { it.id in selected }
     val canEdit = !loading && !saving && !status.busy
+    review?.let { chat ->
+        val source = subscriptions.firstOrNull { it.enabled && it.id == chat.id }
+        var stats by remember(chat.id) { mutableStateOf<com.drdisagree.diskgram.data.repository.ChannelSummary?>(null) }
+        var failed by remember(chat.id) { mutableStateOf(false) }
+        LaunchedEffect(chat.id, status.busy) {
+            try { stats = backups.summary(drive, chat.id) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { failed = true }
+        }
+        AlertDialog(onDismissRequest = { review = null }, title = { Text(chat.title) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (failed) Text("Falha ao consultar o catálogo.")
+                    else if (stats == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    stats?.let { s ->
+                        Text("${s.count} itens visíveis · ${s.bytes / 1048576} MB", style = MaterialTheme.typography.titleMedium)
+                        Text("${s.photos} fotos · ${s.videos} vídeos")
+                        if (s.count > 0) {
+                            val date = DateFormat.getDateInstance(DateFormat.SHORT)
+                            Text("De ${date.format(Date(s.first * 1000))} até ${date.format(Date(s.last * 1000))}")
+                        }
+                    }
+                    if (source != null) {
+                        Text(if (source.media.page != 0L) "Leitura do histórico em andamento ou pausada." else "Sem página pendente.")
+                        Text(if (source.topicIds.isEmpty()) "Todos os tópicos" else "${source.topicIds.size} tópicos selecionados")
+                        Text(if (source.copyFrom > 0) "Cópia automática ativa. A revisão também pode copiar mídias permitidas pelo período configurado." else "Somente indexação na galeria.")
+                    }
+                    Text("Revisar percorre o histórico desta fonte e mantém os favoritos e o progresso de reprodução.")
+                }
+            },
+            confirmButton = { Button({
+                review = null
+                val scan = backups.reviewHistory(drive, chat.id)
+                scope.launch {
+                    if (!scan.await()) error = "A revisão não foi concluída. Consulte os registros."
+                }
+            }, enabled = canEdit && source != null && chat in available) { Text("Revisar histórico") } },
+            dismissButton = { TextButton({ review = null }) { Text("Fechar") } })
+    }
     forum?.let { chat ->
         val source = subscriptions.firstOrNull { it.id == chat.id && it.enabled }
         if (source != null) TopicPicker(chat, source.topicIds, backups, canEdit, { forum = null }) { topics ->
@@ -242,10 +284,13 @@ internal fun ChannelSyncPanel(drive: Long, backups: ChannelBackups = koinInject(
                 }
                 Switch(checked, onCheckedChange = null, enabled = enabled)
             }
-            if (checked && channel.group == SourceGroup.SUPERGROUP && channel in available) {
+            if (checked) Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton({ review = channel }) { Text("Detalhes e revisão") }
+                if (channel.group == SourceGroup.SUPERGROUP && channel in available) {
                 val count = subscriptions.find { it.id == channel.id }?.topicIds?.size ?: 0
                 TextButton({ forum = channel }, enabled = canEdit) {
                     Text(if (count == 0) "Tópicos · Todos" else "Tópicos selecionados · $count")
+                }
                 }
             }
             HorizontalDivider()

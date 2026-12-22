@@ -185,6 +185,29 @@ class ChannelSyncRecoveryTest {
         }
     }
 
+    @Test fun recentPostsAppearBeforeResumingTheArchive() = runBlocking {
+        Fixture().use { f ->
+            val service = f.service()
+            service.select(TEST_CHAT, f.source, true)
+            var live = false
+            f.page = { cursor ->
+                if (cursor == 0L) RemoteDocumentPage(listOf(document(if (live) 10L else 8L, "")), 8)
+                else {
+                    if (!live) error("interrupted")
+                    check(f.copies == 2)
+                    RemoteDocumentPage(listOf(document(1L, "")), 0)
+                }
+            }
+            assertFalse(service.run(TEST_CHAT))
+            live = true
+            assertTrue(service.run(TEST_CHAT))
+            assertEquals(3, f.copies)
+            assertEquals(8L, service.selected(TEST_CHAT).single().media.latest)
+            assertTrue(service.run(TEST_CHAT))
+            assertEquals(10L, service.selected(TEST_CHAT).single().media.latest)
+        }
+    }
+
     @Test fun stopPreservesCursorAndResumeDoesNotDuplicate() = runBlocking {
         Fixture().use { f ->
             val service = f.service()

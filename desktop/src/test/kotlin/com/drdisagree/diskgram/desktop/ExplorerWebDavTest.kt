@@ -30,6 +30,14 @@ class ExplorerWebDavTest {
         _, method, _ -> error("Unexpected call: ${method.name}")
     } as T
 
+    @Test fun sharedLimitAccountsForConcurrentReadsAndWrites() {
+        val limit = ExplorerBandwidth(2)
+        assertEquals(0L, limit.reserve(1048576, 100))
+        assertEquals(500000000L, limit.reserve(1048576, 100))
+        assertEquals(0L, limit.reserve(32, 2000000000))
+        assertEquals(0L, ExplorerBandwidth(0).reserve(1048576, 100))
+    }
+
     @Test fun protectsLibraryAndServesRanges() = runBlocking {
         val dir = Files.createTempDirectory("diskgram-dav-test").toFile()
         val sample = File(dir,"movie.mp4").apply { writeText("abcdefghijkl") }

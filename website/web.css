@@ -26,3 +26,9 @@ strong{flex:1;overflow-wrap:anywhere}
 nav{flex:1;gap:5px}
 nav button{padding:8px 11px;font-size:14px}
 @media print{main>*:not(#viewer),header,#viewer .tools{display:none}#viewer{background:white;padding:0;margin:0}canvas{max-height:95vh}}
+select{background:#17213a;color:inherit;font:inherit;border:1px solid #344567;padding:11px 16px;border-radius:18px;max-width:100%}
+[hidden]{display:none!important}
+button,label,select{min-height:46px}
+nav button{min-height:44px}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+@media(max-width:560px){.tools nav{flex-basis:100%}.tools input[type=search]{flex:1;min-width:150px}}

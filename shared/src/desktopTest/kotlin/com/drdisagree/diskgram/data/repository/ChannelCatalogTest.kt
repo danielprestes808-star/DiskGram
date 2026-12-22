@@ -52,6 +52,8 @@ class ChannelCatalogTest {
             db.filterTopics("a", TEST_CHAT, setOf(19))
             assertEquals(1, db.list("a", ids, "", "", 0).size)
             assertEquals(1, db.explorer("a", ids).size)
+            assertEquals(1L, db.summary("a", TEST_CHAT).photos)
+            assertEquals(0L, db.summary("different", TEST_CHAT).count)
             assertTrue(db.history("a", ids).isEmpty())
             db.filterTopics("a", TEST_CHAT, emptySet())
             db.add("a", doc, doc.mimeType)

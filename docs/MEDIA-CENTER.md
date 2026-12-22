@@ -98,3 +98,13 @@ Em um aparelho pareado, use Pedir sincronização. No destino, escolha Aceitar e
 O filtro Computador mostra mídias identificadas como backup do PC na unidade ativa. Ele não espelha o disco local. A recuperação usa a correspondência entre o registro local de backup, transferência concluída, unidade, tamanho e arquivo do catálogo. A unidade recebe apenas os identificadores das mensagens recuperadas nos metadados de pastas. Atualize os dois aparelhos e use Atualizar catálogo para buscar esses dados. Transferências com falha não são repetidas por essa recuperação.
 
 Em Galeria, Canais, use o título para trocar de origem ou atualizar. A lupa busca nome, legenda ou álbum. Em Filtros, escolha tipo, coleção e origem, procure um canal e use Ver mídias. Limpar restaura a exibição inicial.
+
+## Revisão de canais e reprodução na versão 5.5
+
+Em Canais, abra os detalhes de uma fonte selecionada para conferir quantidades, período e progresso. Revisar histórico percorre aquela fonte novamente. É possível sair da tela durante a revisão enquanto o aplicativo continua em execução. Se a cópia automática estiver ativa, as mídias elegíveis também podem ser copiadas. Ao retomar uma leitura interrompida, o aplicativo consulta as mensagens recentes e continua o histórico pendente.
+
+O player permite adiantar ou atrasar legendas externas em passos de 100 ms até 10 segundos e zerar o ajuste.
+
+No Android, abra uma imagem disponível localmente e escolha “Ler texto e identificar objetos” no menu. A análise usa os modelos locais do ML Kit por solicitação. O texto latino pode ser selecionado. Os rótulos podem aparecer em inglês e não entram no índice de pesquisa.
+
+No DiskGram Web, a primeira visita online prepara a interface para uso offline em navegadores compatíveis. O cache contém recursos públicos da interface. Selecione novamente os arquivos locais após recarregar. O site não acessa o catálogo do Telegram.

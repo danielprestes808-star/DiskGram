@@ -301,7 +301,7 @@ fun TransfersScreen(
                 section("failed", failedTitle, state.failed, state.failedTotal) { transfer ->
                     TransferRow(
                         transfer = transfer,
-                        primaryIcon = Icons.Filled.Refresh,
+                        primaryIcon = if (transfer.missingBackupRecord) null else Icons.Filled.Refresh,
                         primaryLabel = stringResource(Res.string.common_retry),
                         onPrimary = { viewModel.retry(transfer.id) },
                         onCancel = { viewModel.cancel(transfer.id) },

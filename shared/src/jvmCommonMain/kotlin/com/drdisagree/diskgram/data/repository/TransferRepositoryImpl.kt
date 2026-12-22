@@ -23,6 +23,8 @@ import com.drdisagree.diskgram.domain.repository.SettingsRepository
 import com.drdisagree.diskgram.domain.repository.TransferRepository
 import com.drdisagree.diskgram.domain.usecase.ValidateUploadUseCase
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -43,15 +45,30 @@ class TransferRepositoryImpl(
 
     private val enqueueLock = Mutex()
 
+    override fun missingBackupCount(drive: Long) =
+        transferDao.missingBackupIds(drive).map { it.size }.distinctUntilChanged()
+
     override fun observeSection(
         section: TransferSection,
         limit: Int
-    ): Flow<List<TransferTask>> = when (section) {
+    ): Flow<List<TransferTask>> {
+        if (section == TransferSection.FAILED) {
+            return combine(transferDao.observeFailed(limit), transferDao.missingBackupIds(null).distinctUntilChanged()) { rows, ids ->
+                val missing = ids.toSet()
+                rows.map { task ->
+                    val entry = task.toDomain()
+                    if (task.id in missing) entry.copy(missingBackupRecord = true,
+                        errorMessage = "Registro ausente. Verifique as pastas em Dispositivos.") else entry
+                }
+            }
+        }
+        return when (section) {
         TransferSection.ACTIVE -> transferDao.observeActive(limit)
         TransferSection.PAUSED -> transferDao.observePaused(limit)
         TransferSection.FAILED -> transferDao.observeFailed(limit)
         TransferSection.COMPLETED -> transferDao.observeCompleted(limit)
-    }.map { list -> list.map { it.toDomain() } }
+        }.map { list -> list.map { it.toDomain() } }
+    }
 
     override fun observeSectionCount(section: TransferSection): Flow<Int> = when (section) {
         TransferSection.ACTIVE -> transferDao.observeActiveCount()
@@ -335,18 +352,7 @@ class TransferRepositoryImpl(
     }
 
     override suspend fun retry(id: String) {
-        val transfer = transferDao.byId(id) ?: return
-        if (transfer.state == TransferState.FAILED || transfer.state == TransferState.CANCELLED) {
-            transferDao.upsert(
-                transfer.copy(
-                    state = TransferState.QUEUED,
-                    transferredBytes = 0,
-                    errorMessage = null,
-                    updatedAt = System.currentTimeMillis()
-                )
-            )
-            kickWorker()
-        }
+        if (transferDao.requeueIfRecoverable(id, System.currentTimeMillis()) > 0) kickWorker()
     }
 
     override suspend fun clearFinished() {

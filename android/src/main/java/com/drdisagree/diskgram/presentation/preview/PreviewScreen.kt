@@ -257,6 +257,11 @@ fun PreviewScreen(
     val liveFile by remember(pagedFile.id) { viewModel.observeFile(pagedFile.id) }
         .collectAsStateWithLifecycle(initialValue = pagedFile)
     val currentFile = liveFile ?: pagedFile
+    var inspectPhoto by remember(currentFile.id) { mutableStateOf(false) }
+    val inspectPath = currentFile.localPath
+    if (inspectPhoto && inspectPath != null && currentFile.category == FileCategory.IMAGE) {
+        PhotoInsights(inspectPath) { inspectPhoto = false }
+    }
 
     val immersive = currentFile.category == FileCategory.IMAGE ||
             currentFile.category == FileCategory.VIDEO
@@ -506,6 +511,12 @@ fun PreviewScreen(
                                                                 }
                                                             }
                                                         }
+                                                    )
+                                                }
+                                                if (currentFile.category == FileCategory.IMAGE && inspectPath != null) {
+                                                    DropdownMenuItem(
+                                                        text = { Text("Ler texto e identificar objetos") },
+                                                        onClick = { showOverflow = false; inspectPhoto = true }
                                                     )
                                                 }
                                                 if (currentFile.hasLocalCopy) {

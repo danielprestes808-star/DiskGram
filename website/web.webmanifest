@@ -1,0 +1,23 @@
+{
+  "name": "DiskGram Web",
+  "short_name": "DiskGram",
+  "lang": "pt-BR",
+  "id": "./web.html",
+  "start_url": "./web.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0a1020",
+  "theme_color": "#0a1020",
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/diskgram.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

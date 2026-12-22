@@ -31,6 +31,23 @@ private fun <T> AppResult<T>.value(): T = when (this) {
     is AppResult.Failure -> throw DavFailure(409)
 }
 
+internal class ExplorerBandwidth(private val megabytes: Int) {
+    private var next: Long? = null
+
+    @Synchronized fun reserve(bytes: Int, now: Long): Long {
+        if (megabytes <= 0 || bytes <= 0) return 0L
+        val backlog = next?.let { (it - now).coerceAtLeast(0L) } ?: 0L
+        val duration = bytes * 1_000_000_000L / (megabytes * 1_048_576L)
+        next = now + backlog + duration
+        return backlog
+    }
+
+    suspend fun pace(bytes: Int) {
+        val nanos = reserve(bytes, System.nanoTime())
+        if (nanos > 0) kotlinx.coroutines.delay((nanos + 999_999) / 1_000_000)
+    }
+}
+
 internal class ExplorerWebDav(
     private val files: FileRepository, private val transfers: TransferRepository,
     private val trash: TrashRepository, private val media: MediaSourceFactory,
@@ -47,6 +64,7 @@ internal class ExplorerWebDav(
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 16)
     private val pool = Executors.newFixedThreadPool(6) { r -> Thread(r, "DiskGram Explorer").apply { isDaemon = true } }
     private val writes = Mutex()
+    var bandwidth = ExplorerBandwidth(0)
     @Volatile var readOnly = false
     @Volatile var paused = false
     private val mutations = java.util.ArrayDeque<Long>()
@@ -234,7 +252,18 @@ internal class ExplorerWebDav(
         val stage = File(dir, UUID.randomUUID().toString())
         var registered = false
         try {
-            stage.outputStream().use { out -> x.requestBody.use { it.copyTo(out) } }
+            stage.outputStream().use { out ->
+                x.requestBody.use { input ->
+                    val buffer = ByteArray(128 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        bandwidth.pace(count)
+                        if (paused) throw DavFailure(403)
+                        out.write(buffer, 0, count)
+                    }
+                }
+            }
             if (!accessible()) throw DavFailure(403)
             val newFile = files.importLocalFile(stage.path, parent.id, name).value()
             registered = true
@@ -323,6 +352,7 @@ internal class ExplorerWebDav(
                 while (left > 0) {
                     val n = input.read(buf, 0, minOf(left,buf.size.toLong()).toInt())
                     if (n < 0) break
+                    bandwidth.pace(n)
                     x.responseBody.write(buf, 0, n)
                     left -= n
                 }
@@ -332,6 +362,8 @@ internal class ExplorerWebDav(
                     if (paused) break
                     val bytes = requireNotNull(remote).read(pos, minOf(256 * 1024L, end - pos + 1).toInt())
                     if (bytes.isEmpty()) break
+                    bandwidth.pace(bytes.size)
+                    if (paused) throw DavFailure(403)
                     x.responseBody.write(bytes)
                     pos += bytes.size
                 }

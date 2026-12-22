@@ -29,6 +29,11 @@ import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
+import com.drdisagree.diskgram.domain.model.TransferState
+import com.drdisagree.diskgram.domain.model.TransferType
+import com.drdisagree.diskgram.domain.model.TransferSection
+import com.drdisagree.diskgram.data.local.entity.TransferEntity
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -48,6 +53,18 @@ class BackupScanTest {
     fun tearDown() {
         harness.close()
         root.deleteRecursively()
+    }
+
+    @Test fun missingBackupsAreNotRequeuedAndRemainVisible() = runBlocking {
+        val task = TransferEntity("old", TransferType.BACKUP, "gone", "old.jpg", null, TEST_CHAT,
+            null, null, sizeBytes = 100, state = TransferState.FAILED, createdAt = 1, updatedAt = 2)
+        database.transferDao().upsert(task)
+        val repo = transfers()
+        assertEquals(1, repo.missingBackupCount(TEST_CHAT).first())
+        assertEquals(0, repo.missingBackupCount(TEST_CHAT + 1).first())
+        assertEquals(true, repo.observeSection(TransferSection.FAILED, 5).first().single().missingBackupRecord)
+        repo.retry("old")
+        assertEquals(TransferState.FAILED, database.transferDao().byId("old")!!.state)
     }
 
     @Test

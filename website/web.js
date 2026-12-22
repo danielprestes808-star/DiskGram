@@ -10,6 +10,20 @@ function button(text,click){
   b.onclick=click;
   return b;
 }
+let installPrompt;
+window.addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault();installPrompt=event;el('install').hidden=false;
+});
+el('install').onclick=async()=>{
+  if(!installPrompt)return;
+  const prompt=installPrompt;installPrompt=null;el('install').hidden=true;
+  await prompt.prompt();
+};
+if(location.protocol!=='file:' && 'serviceWorker' in navigator){
+  navigator.serviceWorker.register('./web-worker.js').then(()=>navigator.serviceWorker.ready).then(()=>{
+    el('offline').textContent=' · Interface disponível offline';
+  }).catch(()=>{el('offline').textContent=' · Modo offline indisponível'});
+}
 const files=[], urls=new Map(), duplicates=new Set();
 const categories=['Tudo','Fotos','Cinema','Música','Outros','Duplicados'];
 let tab=0, session=0;
@@ -36,7 +50,13 @@ function closeView(){
 }
 function visible(){
   const q=el('search').value.toLocaleLowerCase();
-  return files.filter(f=>(!tab||(tab===5?duplicates.has(f):kind(f)===tab))&&f.name.toLocaleLowerCase().includes(q));
+  const matches=files.filter(f=>(!tab||(tab===5?duplicates.has(f):kind(f)===tab))&&f.name.toLocaleLowerCase().includes(q));
+  switch(el('sort').value){
+    case 'size': return matches.sort((a,b)=>b.size-a.size);
+    case 'date': return matches.sort((a,b)=>b.lastModified-a.lastModified);
+    case 'name': return matches.sort((a,b)=>a.name.localeCompare(b.name,'pt-BR',{numeric:true}));
+    default:return matches;
+  }
 }
 function show(f,play=false){
   closeView();
@@ -50,6 +70,13 @@ function show(f,play=false){
   else media.src=url(f);
   if(k===2||k===3){
     media.controls=true;media.playsInline=true;
+    const speed=node('select');speed.setAttribute('aria-label','Velocidade da reprodução');
+    for(const rate of [0.5,0.75,1,1.25,1.5,1.75,2,2.5,3]){
+      const opt=node('option',rate+'×');opt.value=rate;opt.selected=rate===1;speed.append(opt);
+    }
+    speed.onchange=()=>media.playbackRate=Number(speed.value);
+    el('controls').append(speed,button('Voltar 10 s',()=>media.currentTime=Math.max(0,media.currentTime-10)),
+      button('Avançar 10 s',()=>{if(Number.isFinite(media.duration))media.currentTime=Math.min(media.duration,media.currentTime+10)}));
     media.onended=()=>move(1);
     media.onerror=()=>say('O navegador não conseguiu reproduzir este formato.');
     if(play)media.play().catch(()=>say('Toque em reproduzir para continuar.'));
@@ -84,10 +111,12 @@ function render(){
   more();
 }
 function add(items){
-  files.push(...items);duplicates.clear();tab=0;el('search').value='';render();
+  for(const f of items)files.push(f);
+  duplicates.clear();tab=0;el('search').value='';render();
 }
 categories.forEach((name,i)=>document.querySelector('nav').append(button(name,()=>{tab=i;render()})));
 el('search').oninput=render;
+el('sort').onchange=render;
 el('close').onclick=closeView;
 el('pick').onchange=e=>{add([...e.target.files]);e.target.value='';say('')};
 el('clear').onclick=()=>{

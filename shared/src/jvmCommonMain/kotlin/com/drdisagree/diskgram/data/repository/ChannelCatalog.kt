@@ -44,6 +44,8 @@ object ChannelKind {
  * Local index of channel media metadata. Nothing is copied or downloaded: entries only keep what
  * Telegram already reports, so protected channels can be indexed too.
  */
+data class ChannelSummary(val count: Long, val photos: Long, val videos: Long, val bytes: Long, val first: Long, val last: Long)
+
 open class ChannelCatalog(private val file: File) {
     private val db by lazy {
         file.parentFile?.mkdirs()
@@ -65,6 +67,19 @@ open class ChannelCatalog(private val file: File) {
             connection.prepare("UPDATE media SET kind = CASE WHEN kind IS NULL OR kind = '' THEN CASE WHEN mime LIKE 'image/%' THEN 'image' WHEN mime LIKE 'video/%' THEN 'video' WHEN mime LIKE 'audio/%' THEN 'audio' ELSE 'file' END ELSE kind END WHERE kind IS NULL OR kind = ''").use { it.step() }
             connection.prepare("CREATE INDEX IF NOT EXISTS timeline ON media(scope,date DESC,chat,msg DESC)").use { it.step() }
             connection.prepare("CREATE INDEX IF NOT EXISTS kinded ON media(scope,kind,date DESC)").use { it.step() }
+        }
+    }
+
+    suspend fun summary(scope: String, chat: Long) = withContext(Dispatchers.IO) {
+        synchronized(this@ChannelCatalog) {
+            db.prepare("""SELECT count(*), coalesce(sum(kind='image'),0), coalesce(sum(kind='video'),0),
+                coalesce(sum(bytes),0), coalesce(min(date),0), coalesce(max(date),0) FROM media
+                WHERE scope=? AND chat=? AND hidden=0 AND topicExcluded=0""").use {
+                it.bindText(1, scope)
+                it.bindLong(2, chat)
+                check(it.step())
+                ChannelSummary(it.getLong(0), it.getLong(1), it.getLong(2), it.getLong(3), it.getLong(4), it.getLong(5))
+            }
         }
     }
 

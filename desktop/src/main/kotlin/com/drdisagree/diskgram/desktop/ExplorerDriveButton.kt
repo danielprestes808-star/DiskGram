@@ -213,7 +213,7 @@ internal fun ExplorerDriveButton(drive: WindowsExplorerDrive) {
                                 Text("O cache de leitura do WinFsp pode manter dados locais em %LOCALAPPDATA%\\DiskGram\\Explorer. Ative em unidades de leitura ou na segunda letra. Limites por letra, sem afetar a pasta nativa.")
                                 NumberOption("Cache inteligente em GB · 0 desativa", draft.cacheGB, edit) { draft = draft.copy(cacheGB = it) }
                                 NumberOption("Retenção em dias", draft.cacheDays, edit, 365) { draft = draft.copy(cacheDays = it.coerceAtLeast(1)) }
-                                NumberOption("Velocidade por montagem WinFsp em MB/s · 0 livre", draft.bandwidth, edit) { draft = draft.copy(bandwidth = it) }
+                                NumberOption("Limite total do Explorador em MiB/s · 0 livre", draft.bandwidth, edit) { draft = draft.copy(bandwidth = it) }
                                 Text("Horário dos vínculos · horas iguais permitem o dia todo")
                                 NumberOption("Início (0–23)", draft.startHour, edit, 23) { draft = draft.copy(startHour = it) }
                                 NumberOption("Fim (0–23)", draft.endHour, edit, 23) { draft = draft.copy(endHour = it) }

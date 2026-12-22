@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.items
 import com.drdisagree.diskgram.domain.repository.TransferRepository
 import com.drdisagree.diskgram.domain.model.TransferSection
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -152,6 +153,7 @@ internal fun DevicesScreen(navigate: (Route) -> Unit) {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Saúde do DiskGram", style = MaterialTheme.typography.titleLarge)
+                        RecoveryPanel(drive, navigate)
                         Text(if (syncing || channelStatus.busy) "Sincronização em andamento" else "Sem sincronização em andamento")
                         Text("${state.localOnlyCount} apenas locais · ${drive.lockedFiles} bloqueados")
                         if (channelStatus.failed && channelStatus.drive == drive.chatId) Text(channelStatus.text,
@@ -432,4 +434,58 @@ private fun LinkPanel(state: com.drdisagree.diskgram.data.repository.ConnectStat
             }
         }
     }
+}
+
+@Composable
+private fun RecoveryPanel(drive: com.drdisagree.diskgram.domain.model.DriveChannel, navigate: (Route) -> Unit) {
+    val transfers = koinInject<TransferRepository>()
+    val backup = koinInject<com.drdisagree.diskgram.domain.repository.BackupRepository>()
+    val settings = koinInject<com.drdisagree.diskgram.domain.repository.SettingsRepository>()
+    val repositories = koinInject<com.drdisagree.diskgram.domain.repository.ChannelRepository>()
+    val scope = rememberCoroutineScope()
+    val missing by remember(drive.chatId) { transfers.missingBackupCount(drive.chatId) }.collectAsStateWithLifecycle(0)
+    val session by remember(backup) { backup.observeActiveSession() }.collectAsStateWithLifecycle(null)
+    val folders = drive.activeBackupFolders
+    var confirm by remember(drive.chatId, folders) { mutableStateOf(false) }
+    var working by remember(drive.chatId) { mutableStateOf(false) }
+    var feedback by remember(drive.chatId) { mutableStateOf("") }
+    Text("${drive.fileCount} arquivos no catálogo · ${folders.size} pastas de backup ativas")
+    if (missing > 0) {
+        Text("$missing envios sem registro de arquivo", color = MaterialTheme.colorScheme.error)
+        Text("A fila perdeu a referência aos originais. Uma nova busca nas pastas ativas pode localizar arquivos ainda disponíveis. O histórico de falhas será mantido.",
+            style = MaterialTheme.typography.bodyMedium)
+        TextButton({ navigate(Route.Transfers) }) { Text("Ver transferências") }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton({ navigate(Route.SettingsSection(SettingsSectionType.BACKUP.name)) }) { Text("Pastas") }
+        if (folders.isNotEmpty()) Button({ confirm = true }, enabled = !working && session == null) {
+            Text(if (working) "Verificando…" else "Refazer busca")
+        }
+    }
+    if (feedback.isNotBlank()) Text(feedback)
+    if (confirm) AlertDialog(onDismissRequest = { confirm = false },
+        title = { Text("Buscar e enviar arquivos?") },
+        text = { Text("O backup da unidade ${drive.displayName} vai verificar ${folders.size} pastas ativas e enviar todos os arquivos pendentes permitidos, inclusive novos. Isso pode consumir dados.") },
+        confirmButton = { Button({
+            confirm = false
+            working = true
+            scope.launch {
+                try {
+                    val current = settings.preferences.first()
+                    if (current.storageChatId != drive.chatId || repositories.activeBackupFolders(drive.chatId) != folders) {
+                        feedback = "A unidade ou as pastas mudaram. Revise a seleção."
+                    } else {
+                        val result = backup.startBackup(com.drdisagree.diskgram.domain.model.BackupTrigger.MANUAL)
+                        feedback = when (result) {
+                            is com.drdisagree.diskgram.core.common.AppResult.Success ->
+                                if (result.value == null) "Nenhum arquivo pendente encontrado." else "Backup iniciado. Acompanhe em Transferências."
+                            else -> "O backup não começou. Confira as permissões e o registro."
+                        }
+                    }
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { feedback = "Não foi possível verificar as pastas." }
+                finally { working = false }
+            }
+        }) { Text("Iniciar backup") } },
+        dismissButton = { TextButton({ confirm = false }) { Text("Cancelar") } })
 }

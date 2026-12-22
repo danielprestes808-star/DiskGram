@@ -51,13 +51,15 @@ fun BoxScope.ExternalCaptions(controls: Boolean, position: () -> Long,
     val scope = rememberCoroutineScope()
     var cues by remember { mutableStateOf(emptyList<Cue>()) }
     var label by remember { mutableStateOf("") }
+    var delayMs by remember { mutableLongStateOf(0L) }
+    var adjust by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     val clock by rememberUpdatedState(position)
     LaunchedEffect(cues) {
         label = ""
         while (cues.isNotEmpty()) {
-            val now = clock()
+            val now = clock() - delayMs
             val index = cues.binarySearchBy(now) { it.start }.let { if (it < 0) -it - 2 else it }
             label = cues.getOrNull(index)?.takeIf { now < it.end }?.text.orEmpty()
             delay(100)
@@ -67,12 +69,12 @@ fun BoxScope.ExternalCaptions(controls: Boolean, position: () -> Long,
         .padding(bottom = if (controls) 128.dp else 30.dp).background(Color.Black.copy(alpha = .78f)).padding(6.dp),
         color = Color.White, textAlign = TextAlign.Center, maxLines = 4)
     if (controls) FilledTonalButton({
-        if (cues.isNotEmpty()) cues = emptyList()
+        if (cues.isNotEmpty()) adjust = true
         else choose { open ->
             scope.launch {
                 loading = true
                 failed = false
-                try { cues = withContext(Dispatchers.IO) { captions(open()) } }
+                try { cues = withContext(Dispatchers.IO) { captions(open()) }; delayMs = 0L }
                 catch (e: CancellationException) { throw e }
                 catch (_: Exception) { failed = true }
                 finally { loading = false }
@@ -82,7 +84,24 @@ fun BoxScope.ExternalCaptions(controls: Boolean, position: () -> Long,
         Text(when {
             failed -> "Erro · tente SRT/VTT UTF-8 até 4 MB"
             cues.isEmpty() -> "Legenda SRT/VTT"
-            else -> "Remover legenda"
+            else -> "Ajustar legenda"
         })
     }
+    if (adjust) AlertDialog(onDismissRequest = { adjust = false }, title = { Text("Sincronizar legenda") },
+        text = {
+            Column {
+                Text(when {
+                    delayMs > 0 -> "Legenda atrasada em $delayMs ms"
+                    delayMs < 0 -> "Legenda adiantada em ${-delayMs} ms"
+                    else -> "Tempo original"
+                })
+                Slider(delayMs.toFloat(), { delayMs = (it / 100).toLong() * 100 }, valueRange = -10000f..10000f)
+                Row {
+                    TextButton({ delayMs = (delayMs - 100).coerceAtLeast(-10000) }) { Text("−100 ms") }
+                    TextButton({ delayMs = 0 }) { Text("Zerar") }
+                    TextButton({ delayMs = (delayMs + 100).coerceAtMost(10000) }) { Text("+100 ms") }
+                }
+            }
+        }, confirmButton = { Button({ adjust = false }) { Text("Concluir") } },
+        dismissButton = { TextButton({ cues = emptyList(); adjust = false }) { Text("Remover legenda") } })
 }

@@ -6,6 +6,7 @@ import com.drdisagree.diskgram.domain.model.TransferSection
 import kotlinx.coroutines.flow.Flow
 
 interface TransferRepository {
+    fun missingBackupCount(drive: Long): Flow<Int>
 
     /** Bounded, because a backup can queue tens of thousands of transfers. */
     fun observeSection(section: TransferSection, limit: Int): Flow<List<TransferTask>>
