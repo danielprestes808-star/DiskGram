@@ -165,7 +165,7 @@ class Continuity(
         }
     }
 
-    suspend fun sync(drive: Long, enable: Boolean? = null, library: Boolean? = null, rename: String? = null, send: DeviceNote? = null, link: LinkAction? = null) = withContext(Dispatchers.IO) {
+    suspend fun sync(drive: Long, enable: Boolean? = null, library: Boolean? = null, rename: String? = null, send: DeviceNote? = null, link: LinkAction? = null, announce: Boolean = false) = withContext(Dispatchers.IO) {
         mutex.withLock {
             if (settings.preferences.first().storageChatId != drive) return@withLock
             current.update { if (it.drive == drive) it.copy(busy = true) else ConnectState(drive, busy = true) }
@@ -280,7 +280,10 @@ class Continuity(
                 val saved = config[messageKey]
                 val own = if (saved == null) null else docs.find { it.messageId == saved }
                     ?: client.getDocument(drive, saved)
-                if (own == null || config[hashKey] != digest) {
+                val pulse = longPreferencesKey("connect_pulse_$scope")
+                val last = config[pulse] ?: 0L
+                val refresh = announce && links.proofs.isNotEmpty() && (last > now || now - last >= 60_000L)
+                if (own == null || config[hashKey] != digest || refresh) {
                     check(settings.preferences.first().storageChatId == drive && scope == "channel_backups_${client.getCurrentUser().id}_$drive")
                     val encrypted = crypto.encryptBytes(key, codec.encodeToString(data.copy(updated = now)).toByteArray())
                     check(encrypted.size <= MAX_BYTES)
@@ -300,6 +303,7 @@ class Continuity(
                             it[linksKey] = codec.encodeToString(links)
                             it[messageKey] = result.messageId
                             it[hashKey] = digest
+                            it[pulse] = now
                             if (note == null) it.remove(noteKey)
                             else if (send != null) it[noteKey] = java.util.Base64.getEncoder().encodeToString(
                                 crypto.encryptBytes(key, codec.encodeToString(note).toByteArray()))

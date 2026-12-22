@@ -32,3 +32,9 @@ button,label,select{min-height:46px}
 nav button{min-height:44px}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 @media(max-width:560px){.tools nav{flex-basis:100%}.tools input[type=search]{flex:1;min-width:150px}}
+
+.timeline{position:relative;display:flex;align-items:center;width:100%;gap:12px}
+.timeline input{flex:1;min-width:0;accent-color:#51ddcc;min-height:44px}
+.timeline video{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);width:min(200px,60vw);max-height:130px;border-radius:14px;pointer-events:none;background:black}
+.timeline output{font-variant-numeric:tabular-nums}
+.timeline [hidden]{display:none}

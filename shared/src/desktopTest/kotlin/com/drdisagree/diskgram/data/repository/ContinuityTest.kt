@@ -129,6 +129,14 @@ class ContinuityTest {
             pc.sync(TEST_CHAT)
             assertTrue(pc.state.value.code.isEmpty())
             assertTrue(pc.state.value.peers.single().paired)
+            val pulse = longPreferencesKey("connect_pulse_$scope")
+            a.edit { it.remove(pulse) }
+            pc.sync(TEST_CHAT, announce = true)
+            val edits = docs.map { it.uniqueFileId }
+            assertTrue((a.data.first()[pulse] ?: 0L) > 0L)
+            pc.sync(TEST_CHAT, announce = true)
+            assertEquals(edits, docs.map { it.uniqueFileId })
+            assertEquals(2, docs.size)
             mobile.sync(TEST_CHAT, link = LinkAction.Request(recipient))
             pc.sync(TEST_CHAT)
             val incoming = pc.state.value.peers.single()

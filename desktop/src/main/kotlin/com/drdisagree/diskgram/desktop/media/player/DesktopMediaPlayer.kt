@@ -266,6 +266,22 @@ fun DesktopMediaPlayer(
         player.audio().isMute = muted
     }
     val playerKeys = LocalPlayerKeys.current
+    val scenes = remember(mrl) { linkedMapOf<Long, ImageBitmap>() }
+    val bucket = timeMs / 5000L
+    LaunchedEffect(bucket, playing) {
+        if (playing && !isAudio && bucket !in scenes) {
+            kotlinx.coroutines.delay(200)
+            frame?.let { src ->
+                val w = 160
+                val h = (w.toLong() * src.height / src.width.coerceAtLeast(1)).toInt().coerceIn(1, 280)
+                val thumb = ImageBitmap(w, h)
+                androidx.compose.ui.graphics.Canvas(thumb).drawImageRect(src,
+                    dstSize = androidx.compose.ui.unit.IntSize(w, h), paint = androidx.compose.ui.graphics.Paint())
+                if (scenes.size >= 120) scenes.remove(scenes.keys.first())
+                scenes[bucket] = thumb
+            }
+        }
+    }
     val currentTimeMs by rememberUpdatedState(timeMs)
     val currentDurationMs by rememberUpdatedState(durationMs)
     val currentPlayPause by rememberUpdatedState(playPause)
@@ -419,6 +435,7 @@ fun DesktopMediaPlayer(
                 isAudio = isAudio,
                 playing = playing,
                 finished = finished,
+                scenes = scenes,
                 timeMs = timeMs,
                 durationMs = durationMs,
                 muted = muted,
@@ -461,6 +478,7 @@ private fun PlayerControlsBar(
     isAudio: Boolean,
     playing: Boolean,
     finished: Boolean,
+    scenes: Map<Long, ImageBitmap>,
     timeMs: Long,
     durationMs: Long,
     muted: Boolean,
@@ -494,6 +512,11 @@ private fun PlayerControlsBar(
             .background(Color.Black.copy(alpha = 0.55f))
             .padding(horizontal = 12.dp, vertical = 4.dp)
     ) {
+        scrubTarget?.let { target ->
+            scenes[target.toLong() / 5000L]?.let { thumbnail ->
+                Image(thumbnail, "Prévia da cena", Modifier.align(Alignment.CenterHorizontally).size(160.dp, 90.dp))
+            }
+        }
         Slider(
             value = scrubTarget ?: if (durationMs > 0) timeMs.toFloat() else 0f,
             onValueChange = { value ->

@@ -50,10 +50,28 @@ private fun loadPicture(path: String): Bitmap {
 internal fun PhotoInsights(path: String, close: () -> Unit) {
     var text by remember(path) { mutableStateOf<String?>(null) }
     var labels by remember(path) { mutableStateOf<String?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var location by remember(path) { mutableStateOf<String?>(null) }
+    var faces by remember(path) { mutableStateOf<Int?>(null) }
+    var mapError by remember(path) { mutableStateOf(false) }
     var error by remember(path) { mutableStateOf(false) }
     LaunchedEffect(path) {
         try {
             val picture = withContext(Dispatchers.IO) { loadPicture(path) }
+            location = withContext(Dispatchers.IO) {
+                runCatching { ExifInterface(path).latLong?.joinToString(",") }.getOrNull()
+            }
+            faces = withContext(Dispatchers.Default) {
+                runCatching {
+                    val width = picture.width.coerceAtMost(800) / 2 * 2
+                    val height = (picture.height.toLong() * width / picture.width).toInt().coerceIn(1, 1600)
+                    val sample = Bitmap.createScaledBitmap(picture, width, height, true)
+                        .copy(Bitmap.Config.RGB_565, false)
+                    try {
+                        android.media.FaceDetector(width, height, 32).findFaces(sample, arrayOfNulls(32))
+                    } finally { sample.recycle() }
+                }.getOrNull()
+            }
             val input = InputImage.fromBitmap(picture, 0)
             val reader = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
             try {
@@ -76,6 +94,17 @@ internal fun PhotoInsights(path: String, close: () -> Unit) {
                 Text("Análise no aparelho. As sugestões podem estar em inglês ou conter erros.")
                 if (labels == null && !error) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (error) Text("Análise incompleta. Confira se a foto está disponível neste aparelho.")
+                faces?.let { Text("Rostos detectados na foto · $it (estimativa, até 32)") }
+                location?.let { coordinates ->
+                    Text("Ao abrir o mapa, as coordenadas serão compartilhadas com o aplicativo de mapas.")
+                    OutlinedButton({
+                        val uri = android.net.Uri.parse("geo:$coordinates?q=$coordinates")
+                        mapError = runCatching {
+                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
+                        }.isFailure
+                    }) { Text("Ver local da foto no mapa") }
+                    if (mapError) Text("Não foi possível abrir o mapa.")
+                }
                 labels?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
                 text?.let {
                     Text("Texto reconhecido", style = MaterialTheme.typography.titleMedium)

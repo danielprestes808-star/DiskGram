@@ -108,3 +108,11 @@ O player permite adiantar ou atrasar legendas externas em passos de 100 ms até 
 No Android, abra uma imagem disponível localmente e escolha “Ler texto e identificar objetos” no menu. A análise usa os modelos locais do ML Kit por solicitação. O texto latino pode ser selecionado. Os rótulos podem aparecer em inglês e não entram no índice de pesquisa.
 
 No DiskGram Web, a primeira visita online prepara a interface para uso offline em navegadores compatíveis. O cache contém recursos públicos da interface. Selecione novamente os arquivos locais após recarregar. O site não acessa o catálogo do Telegram.
+
+## Dispositivos e prévias na versão 5.6
+
+Em Dispositivos, habilite Acompanhar aparelhos nas duas telas pareadas. A consulta ocorre a cada 20 segundos enquanto a tela está ativa. O aplicativo atualiza o documento criptografado do aparelho por volta de uma vez por minuto se não houver mudanças. A atividade recente também inclui atualizações normais. A ausência de um sinal recente não comprova desconexão. Pedidos de sincronização continuam exigindo confirmação no destino.
+
+No Android, arraste a barra de um vídeo local para ver o quadro de referência próximo. No computador, a prévia cobre até 120 intervalos de cinco segundos já reproduzidos por vídeo aberto. Na Web, use a barra sob o vídeo. A biblioteca Web cria grupos mensais pela data de modificação dos arquivos selecionados.
+
+A análise local de fotos no Android estima a quantidade de rostos sem identificar pessoas. Se houver GPS no arquivo, o botão de mapa envia as coordenadas ao aplicativo escolhido somente ao tocar nele.

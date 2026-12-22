@@ -66,6 +66,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
@@ -115,6 +116,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun PlayerControls(
+    previewPath: String?,
     player: Player,
     session: PlayerSession,
     visible: Boolean,
@@ -433,6 +435,9 @@ fun PlayerControls(
                             .align(Alignment.CenterHorizontally)
                             .padding(bottom = 8.dp)
                     )
+                }
+                if (!audioOnly && previewPath != null) scrubTarget?.let {
+                    SeekFrame(previewPath, it.toLong(), Modifier.align(Alignment.CenterHorizontally))
                 }
                 Slider(
                     value = scrubTarget ?: position.toFloat(),
@@ -758,3 +763,36 @@ private val THUMB_HEIGHT = 26.dp
 private val PLAY_BUTTON_SIZE = 72.dp
 private val PLAY_ICON_SIZE = 36.dp
 private val TOP_BAR_HEIGHT = 64.dp
+
+@Composable
+private fun SeekFrame(path: String, ms: Long, modifier: Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val tick = androidx.compose.runtime.rememberUpdatedState(ms / 1000)
+    var frame by remember(path) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(path) {
+        androidx.compose.runtime.snapshotFlow { tick.value }.collect { _ ->
+            kotlinx.coroutines.delay(90)
+            val target = tick.value
+            frame = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val decoder = android.media.MediaMetadataRetriever()
+                try {
+                    val uri = android.net.Uri.parse(path)
+                    when (uri.scheme) {
+                        null -> decoder.setDataSource(path)
+                        "file", "content" -> decoder.setDataSource(context, uri)
+                        else -> return@withContext null
+                    }
+                    decoder.getScaledFrameAtTime(target * 1_000_000L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 320, 180)
+                } catch (_: Exception) { null }
+                finally { runCatching { decoder.release() } }
+            }
+        }
+    }
+    androidx.compose.foundation.layout.Column(modifier) {
+        frame?.let { bitmap ->
+            androidx.compose.foundation.Image(bitmap.asImageBitmap(), null,
+                Modifier.size(144.dp, 81.dp))
+        }
+        androidx.compose.material3.Text(Formatters.duration(ms), color = androidx.compose.ui.graphics.Color.White)
+    }
+}

@@ -521,6 +521,7 @@ fun MediaPlayer(
         }
         if (player != null) {
             PlayerControls(
+                previewPath = (content as? PreviewContent.LocalMedia)?.path,
                 player = player,
                 session = session,
                 visible = controlsVisible &&

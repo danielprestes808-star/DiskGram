@@ -414,9 +414,30 @@ private fun LinkPanel(state: com.drdisagree.diskgram.data.repository.ConnectStat
                 enabled = !state.busy && code.length == 12) { Text("Parear") }
         }, dismissButton = { TextButton({ entering = false }) { Text("Cancelar") } })
     val syncing by channels.status.collectAsStateWithLifecycle()
+    var live by remember(drive, state.localId) { mutableStateOf(false) }
+    var clock by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    if (state.peers.any { it.paired }) {
+        FilterChip(live, { live = !live }, { Text(if (live) "Parar acompanhamento" else "Acompanhar aparelhos") })
+        Text("Enquanto esta tela estiver aberta, o acompanhamento consulta pedidos a cada 20 segundos e atualiza seu registro criptografado a cada minuto. Ative nos dois aparelhos.", style = MaterialTheme.typography.bodySmall)
+        LaunchedEffect(drive, live, state.localId) {
+            while (live) {
+                connect.sync(drive, announce = true)
+                clock = System.currentTimeMillis()
+                kotlinx.coroutines.delay(20_000)
+            }
+        }
+    }
     for (peer in state.peers.filter { it.paired || it.pendingLink }) {
         val label = peer.alias.ifBlank { peer.id.take(6) }
         Text(if (peer.paired) "$label · pareado" else "$label · vínculo sem confirmação")
+        if (live && peer.paired) {
+            val age = clock - peer.updated
+            Text(when {
+                age < -30_000 -> "Confira o relógio do outro aparelho"
+                age <= 100_000 -> "Atividade recente · ${age.coerceAtLeast(0) / 1000} s"
+                else -> "Sem sinal recente · última atividade há ${age / 60000} min"
+            }, style = MaterialTheme.typography.bodySmall)
+        }
         if (peer.reply.isNotBlank()) Text(peer.reply)
         Row {
             if (peer.paired) TextButton({ submit(LinkAction.Request(peer.id)) },
