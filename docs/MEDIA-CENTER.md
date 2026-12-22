@@ -128,3 +128,11 @@ O cofre Web mantém o formato DGV1 por senha e oferece DGH1 com um autenticador 
 O acesso ao Telegram em telegram.html usa um cliente independente em memória. Use as credenciais de aplicativo de my.telegram.org e aprove o QR pelo celular. Consulte as Mensagens Salvas em páginas e baixe individualmente anexos de até 64 MiB. O cliente não interpreta o catálogo DiskGram criptografado. Antes de fechar, encerre a sessão e confirme no Telegram em Dispositivos.
 
 Para compilar os módulos Web, use Node 24 em web-tools, execute npm ci --ignore-scripts e node build.mjs. Sirva website por HTTPS ou localhost. Os módulos gerados e suas licenças ficam em website/modules. O fluxo Pages executa esses passos a cada publicação.
+
+## Conferência do catálogo na versão 5.8
+
+Em Dispositivos, abra Conferir mídias por origem na unidade desejada. A contagem inclui registros com backup concluído, mesmo ocultos e arquivados, e exclui itens da lixeira. A mídia que só foi indexada em um canal fica fora dessa contagem. Para comparar aparelhos, use a mesma conta, unidade e chave. Confira os filtros da galeria.
+
+A conferência completa lê o histórico da unidade, inclusive edições antigas. Uma página que não avança interrompe a conferência antes da remoção de vínculos ausentes. A reconexão em primeiro plano solicita uma leitura incremental. A leitura completa também pode ser solicitada ao outro aparelho pareado.
+
+Em Comparar com backups posteriores, o aplicativo procura backups concluídos na mesma unidade com o mesmo nome e tamanho e verifica a consistência do registro posterior com o catálogo. A comparação não comprova que o conteúdo original era idêntico. Ela não envia arquivos, altera o histórico nem marca falhas como resolvidas.

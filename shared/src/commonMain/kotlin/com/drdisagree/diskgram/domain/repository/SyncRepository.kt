@@ -3,7 +3,10 @@ package com.drdisagree.diskgram.domain.repository
 import com.drdisagree.diskgram.core.common.AppResult
 import kotlinx.coroutines.flow.Flow
 
+data class MediaCoverage(val origin: String, val photos: Int, val videos: Int, val audio: Int)
+
 interface SyncRepository {
+    fun mediaCoverage(drive: Long): Flow<List<MediaCoverage>>
 
     val syncing: Flow<Boolean>
 

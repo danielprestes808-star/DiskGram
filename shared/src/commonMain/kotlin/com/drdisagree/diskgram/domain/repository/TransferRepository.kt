@@ -5,7 +5,10 @@ import com.drdisagree.diskgram.domain.model.TransferTask
 import com.drdisagree.diskgram.domain.model.TransferSection
 import kotlinx.coroutines.flow.Flow
 
+data class BackupCandidate(val transferId: String, val displayName: String, val matches: Int)
+
 interface TransferRepository {
+    suspend fun backupCandidates(drive: Long): List<BackupCandidate>
     fun missingBackupCount(drive: Long): Flow<Int>
 
     /** Bounded, because a backup can queue tens of thousands of transfers. */

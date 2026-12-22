@@ -39,7 +39,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
@@ -82,7 +82,9 @@ class SyncRepositoryImpl(
     private val captionRepairsQueued = mutableSetOf<String>()
 
     @Volatile
-    private var lastFullSyncAt = 0L
+    private var lastFullSync: Pair<Long, Long>? = null
+
+    override fun mediaCoverage(drive: Long) = fileDao.mediaCoverage(drive)
 
     override suspend fun fullResync(): AppResult<SyncStats> =
         runSync(incremental = false)
@@ -97,8 +99,10 @@ class SyncRepositoryImpl(
 
     override suspend fun catchUpWithRemote(): AppResult<SyncStats>? {
         if (syncMutex.isLocked) return null
-        val since = System.currentTimeMillis() - lastFullSyncAt
-        if (since in 0 until CATCH_UP_INTERVAL_MS) return null
+        val drive = activeChannel.id() ?: return null
+        lastFullSync?.let { (previous, time) ->
+            if (drive == previous && System.currentTimeMillis() - time in 0 until CATCH_UP_INTERVAL_MS) return null
+        }
         return runSync(incremental = false, quiet = true)
     }
 
@@ -112,11 +116,7 @@ class SyncRepositoryImpl(
                 _indexedSoFar.value = 0
             }
             try {
-                doSync(incremental, quiet).also { result ->
-                    if (!incremental && result is AppResult.Success) {
-                        lastFullSyncAt = System.currentTimeMillis()
-                    }
-                }
+                doSync(incremental, quiet)
             } catch (e: TelegramException) {
                 AppResult.Failure(
                     if (e.isRateLimit) AppError.RateLimited(e.retryAfterSeconds ?: 0)
@@ -171,17 +171,23 @@ class SyncRepositoryImpl(
         val channelDocuments = mutableListOf<RemoteDocument>()
         val snapshots = mutableListOf<RemoteDocument>()
         var fromMessageId = 0L
-        var pages = 0
+        var rateRetries = 0
 
-        while (pages++ < MAX_PAGES) {
+        while (true) {
             val page = try {
                 telegramClient.fetchDocuments(chatId, fromMessageId, PAGE_SIZE)
             } catch (e: TelegramException) {
-                if (e.isRateLimit) {
+                if (e.isRateLimit && rateRetries++ < 3) {
                     delay((((e.retryAfterSeconds ?: 5) + 1) * 1000L).milliseconds)
                     continue
                 }
                 throw e
+            }
+            rateRetries = 0
+            val next = page.nextFromMessageId
+            if (next < 0 || (fromMessageId != 0L && next >= fromMessageId)) {
+                // A truncated listing must never detach unseen files or replace the snapshot.
+                return AppResult.Failure(AppError.Unknown("O histórico não avançou. Catálogo preservado."))
             }
             SafeLog.d(TAG, "Sync page ${page.documents.size} documents")
             if (page.documents.isEmpty() && page.nextFromMessageId == 0L) break
@@ -232,6 +238,7 @@ class SyncRepositoryImpl(
             partial = incremental
         )
         if (!incremental) {
+            lastFullSync = chatId to System.currentTimeMillis()
             runCatching { indexSnapshot.refresh(chatId, channelDocuments, snapshots) }
                 .onFailure { SafeLog.w(TAG, "Index snapshot refresh failed", it) }
         }
@@ -306,14 +313,26 @@ class SyncRepositoryImpl(
     }
 
     override suspend fun followRemoteChanges() {
-        activeChannel.observe().filterNotNull().collectLatest { chatId ->
-            runCatching { telegramClient.openChat(chatId) }
-            try {
-                ChangeBatcher(LIVE_BATCH_MS).run(telegramClient.messageChanges(chatId)) { updated, deleted ->
-                    applyRemoteChanges(chatId, updated, deleted)
+        activeChannel.observe().collectLatest { chatId ->
+            if (chatId == null) return@collectLatest
+            var backoff = 2_000L
+            while (true) {
+                try {
+                    telegramClient.openChat(chatId)
+                    ChangeBatcher(LIVE_BATCH_MS).run(telegramClient.messageChanges(chatId)) { updated, deleted ->
+                        applyRemoteChanges(chatId, updated, deleted)
+                        backoff = 2_000L
+                    }
+                } catch (e: CancellationException) { throw e }
+                catch (e: Exception) { SafeLog.w(TAG, "Remote listener interrupted", e) }
+                finally {
+                    withContext(NonCancellable) { runCatching { telegramClient.closeChat(chatId) } }
                 }
-            } finally {
-                withContext(NonCancellable) { runCatching { telegramClient.closeChat(chatId) } }
+                delay(backoff)
+                backoff = (backoff * 2).coerceAtMost(60_000L)
+                try { catchUpWithRemote() }
+                catch (e: CancellationException) { throw e }
+                catch (e: Exception) { SafeLog.w(TAG, "Remote catch-up deferred", e) }
             }
         }
     }
@@ -326,6 +345,7 @@ class SyncRepositoryImpl(
         updated: Set<Long>,
         deleted: Set<Long>
     ) = syncMutex.withLock {
+        if (activeChannel.id() != chatId) return@withLock
         try {
             val pendingDeletes = pendingDeleteDao.messageIdsIn(chatId).toSet()
             val documents = updated.sortedDescending()
@@ -335,6 +355,7 @@ class SyncRepositoryImpl(
             if (documents.any { it.isFolderState() }) {
                 runCatching { folderStateSynchronizer.pull() }
                     .onFailure { SafeLog.w(TAG, "Folder state pull failed", it) }
+                folderMerger.mergeDuplicates(chatId)
                 if (folderDao.pendingPublishCount() > 0) publishScheduler.kick()
             }
 
@@ -665,7 +686,6 @@ class SyncRepositoryImpl(
         private const val KEY_BACKUP_MARKER = "#diskgram-keybackup"
         private const val ICON_MARKER = "#diskgram-icon"
         private const val PAGE_SIZE = 100
-        private const val MAX_PAGES = 2000
         private const val SQL_BATCH = 500
         private const val CATCH_UP_INTERVAL_MS = 60_000L
         private const val LIVE_BATCH_MS = 2_000L

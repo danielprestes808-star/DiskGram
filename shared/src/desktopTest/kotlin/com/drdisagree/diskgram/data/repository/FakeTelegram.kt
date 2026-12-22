@@ -74,6 +74,7 @@ internal class FakeTelegram : TelegramClient by unused() {
 
     override suspend fun ensureStorageChat(knownChatId: Long?): Long = TEST_CHAT
 
+    var forcedNext: Long? = null
     override suspend fun fetchDocuments(
         chatId: Long,
         fromMessageId: Long,
@@ -86,7 +87,7 @@ internal class FakeTelegram : TelegramClient by unused() {
             .take(limit)
         return RemoteDocumentPage(
             documents = newestFirst,
-            nextFromMessageId = newestFirst.lastOrNull()?.messageId ?: 0L
+            nextFromMessageId = forcedNext ?: newestFirst.lastOrNull()?.messageId ?: 0L
         )
     }
 

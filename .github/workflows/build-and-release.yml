@@ -111,4 +111,5 @@ jobs:
           TAG: ${{ needs.build.outputs.tag }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then exit 0; fi
+          (cd dist && shopt -s nullglob && sha256sum -- *.apk *.msi *.zip > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
           gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "DiskGram ${TAG#v}" --generate-notes

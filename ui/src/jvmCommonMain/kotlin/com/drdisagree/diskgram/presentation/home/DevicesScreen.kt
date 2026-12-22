@@ -164,6 +164,7 @@ internal fun DevicesScreen(navigate: (Route) -> Unit) {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Saúde do DiskGram", style = MaterialTheme.typography.titleLarge)
+                        CoveragePanel(drive.chatId, sync)
                         RecoveryPanel(drive, navigate)
                         Text(if (syncing || channelStatus.busy) "Sincronização em andamento" else "Sem sincronização em andamento")
                         Text("${state.localOnlyCount} apenas locais · ${drive.lockedFiles} bloqueados")
@@ -176,7 +177,7 @@ internal fun DevicesScreen(navigate: (Route) -> Unit) {
                             scope.launch {
                                 running = true
                                 try {
-                                    val stats = sync.incrementalSync().getOrNull()
+                                    val stats = sync.fullResync().getOrNull()
                                     cache.refreshStats()
                                     if (linked.enabled && linked.drive == drive.chatId) connect.sync(drive.chatId)
                                     result = if (stats == null) "Falha na conferência. Verifique sua conexão e o registro de sincronização."
@@ -185,7 +186,7 @@ internal fun DevicesScreen(navigate: (Route) -> Unit) {
                                 catch (_: Exception) { result = "Diagnóstico incompleto. Consulte o registro de sincronização." }
                                 finally { running = false }
                             }
-                        }) { Text("Conferir e atualizar catálogo") }
+                        }) { Text("Conferência completa do catálogo") }
                         if (channelStatus.failed) TextButton({ channels.syncNow(drive.chatId) }, enabled = !channelStatus.busy) {
                             Text("Tentar sincronizar canais")
                         }
@@ -480,7 +481,7 @@ private fun LinkPanel(state: com.drdisagree.diskgram.data.repository.ConnectStat
                     if (peer.catalogRequested) scope.launch {
                         result = "Atualizando catálogo…"
                         result = try {
-                            repository.incrementalSync().getOrNull()?.let { "Catálogo atualizado · ${it.inserted} novos arquivos" }
+                            repository.fullResync().getOrNull()?.let { "Catálogo atualizado · ${it.inserted} novos arquivos" }
                                 ?: "Falha ao atualizar catálogo"
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) { "Falha ao atualizar catálogo" }
@@ -491,6 +492,27 @@ private fun LinkPanel(state: com.drdisagree.diskgram.data.repository.ConnectStat
             }
         }
     }
+}
+
+@Composable
+private fun CoveragePanel(drive: Long, sync: SyncRepository) {
+    var expanded by remember(drive) { mutableStateOf(false) }
+    OutlinedButton({ expanded = !expanded }) {
+        Text(if (expanded) "Ocultar contagem" else "Conferir mídias por origem")
+    }
+    if (!expanded) return
+    val rows by remember(drive) { sync.mediaCoverage(drive) }.collectAsStateWithLifecycle(null)
+    val counts = rows ?: return LinearProgressIndicator(Modifier.fillMaxWidth())
+    Text("Mídias com backup nesta unidade, incluindo arquivos ocultos e arquivados. A contagem pode ser diferente da galeria.",
+        style = MaterialTheme.typography.bodySmall)
+    for ((origin, title) in listOf("COMPUTER" to "Computador", "PHONE" to "Celular",
+        "SYNC_CHANNEL" to "Canais", "UNKNOWN" to "Origem não identificada")) {
+        val row = counts.firstOrNull { it.origin == origin }
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        Text("${row?.photos ?: 0} fotos · ${row?.videos ?: 0} vídeos · ${row?.audio ?: 0} áudios",
+            style = MaterialTheme.typography.bodyMedium)
+    }
+    Text("Se faltarem itens, confira a unidade e a chave nos dois aparelhos e execute a conferência completa.", style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable
@@ -511,6 +533,35 @@ private fun RecoveryPanel(drive: com.drdisagree.diskgram.domain.model.DriveChann
         Text("$missing envios sem registro de arquivo", color = MaterialTheme.colorScheme.error)
         Text("A fila perdeu a referência aos originais. Uma nova busca nas pastas ativas pode localizar arquivos ainda disponíveis. O histórico de falhas será mantido.",
             style = MaterialTheme.typography.bodyMedium)
+        var candidates by remember(drive.chatId, missing) {
+            mutableStateOf<List<com.drdisagree.diskgram.domain.repository.BackupCandidate>?>(null)
+        }
+        var checking by remember(drive.chatId) { mutableStateOf(false) }
+        OutlinedButton({
+            checking = true
+            scope.launch {
+                try { candidates = transfers.backupCandidates(drive.chatId) }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { feedback = "Não foi possível comparar o histórico." }
+                finally { checking = false }
+            }
+        }, enabled = !checking) { Text(if (checking) "Comparando…" else "Comparar com backups posteriores") }
+        candidates?.let { rows ->
+            AlertDialog(onDismissRequest = { candidates = null },
+                title = { Text("Possíveis cópias") },
+                text = {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item {
+                            Text("${rows.count { it.matches == 1 }} com uma cópia possível · ${rows.count { it.matches > 1 }} com várias · ${(missing - rows.size).coerceAtLeast(0)} sem correspondência")
+                            Text("Mesmo nome e tamanho em backups posteriores. A identidade do original não pôde ser confirmada. Nenhum arquivo foi alterado.", style = MaterialTheme.typography.bodySmall)
+                        }
+                        items(rows.size) { index ->
+                            val row = rows[index]
+                            Text("${row.matches} × ${row.displayName}", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }, confirmButton = { TextButton({ candidates = null }) { Text("Fechar") } })
+        }
         TextButton({ navigate(Route.Transfers) }) { Text("Ver transferências") }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -55,6 +55,23 @@ class BackupScanTest {
         root.deleteRecursively()
     }
 
+    @Test fun laterBackupIsOnlyASuggestionForTheSameDrive() = runBlocking {
+        val file = File(media, "a.jpg").apply { writeText("sample") }
+        backups(exclude = null).startBackup(BackupTrigger.MANUAL)
+        val saved = database.fileDao().byLocalPath(file.absolutePath, TEST_CHAT)!!
+        database.fileDao().upsert(saved.copy(contentHash = Hashing.sha256(file)))
+        markBackedUp(saved.id, file)
+        val old = TransferEntity("old", TransferType.BACKUP, "gone", file.name, null, TEST_CHAT,
+            null, null, sizeBytes = file.length(), state = TransferState.FAILED, createdAt = 1, updatedAt = 2)
+        database.transferDao().upsert(old)
+        val later = old.copy(id = "later", fileId = saved.id, state = TransferState.COMPLETED, completedAt = 3)
+        database.transferDao().upsert(later)
+        assertEquals(1, transfers().backupCandidates(TEST_CHAT).single().matches)
+        database.transferDao().upsert(later.copy(chatId = TEST_CHAT + 1))
+        assertTrue(transfers().backupCandidates(TEST_CHAT).isEmpty())
+        assertEquals(TransferState.FAILED, database.transferDao().byId("old")!!.state)
+    }
+
     @Test fun missingBackupsAreNotRequeuedAndRemainVisible() = runBlocking {
         val task = TransferEntity("old", TransferType.BACKUP, "gone", "old.jpg", null, TEST_CHAT,
             null, null, sizeBytes = 100, state = TransferState.FAILED, createdAt = 1, updatedAt = 2)
@@ -63,6 +80,7 @@ class BackupScanTest {
         assertEquals(1, repo.missingBackupCount(TEST_CHAT).first())
         assertEquals(0, repo.missingBackupCount(TEST_CHAT + 1).first())
         assertEquals(true, repo.observeSection(TransferSection.FAILED, 5).first().single().missingBackupRecord)
+        assertEquals(0, repo.backupCandidates(TEST_CHAT).size)
         repo.retry("old")
         assertEquals(TransferState.FAILED, database.transferDao().byId("old")!!.state)
     }

@@ -13,6 +13,20 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TransferDao {
+    // A later backup is evidence for review only. The failed row has no original hash.
+    @Query("""SELECT t.id AS transferId, t.displayName AS displayName, COUNT(DISTINCT f.id) AS matches
+        FROM transfers t
+        JOIN transfers ok ON ok.chatId=t.chatId AND ok.displayName=t.displayName
+          AND ok.sizeBytes=t.sizeBytes AND ok.completedAt>t.updatedAt
+          AND ok.state='COMPLETED' AND ok.type='BACKUP'
+        JOIN files f ON f.id=ok.fileId AND f.chatId=t.chatId AND f.sizeBytes=t.sizeBytes
+          AND f.messageId IS NOT NULL AND f.backupState='BACKED_UP' AND f.trashedAt IS NULL
+        JOIN backup_records r ON r.fileId=f.id AND r.chatId=f.chatId AND r.contentHash=f.contentHash
+        WHERE t.type='BACKUP' AND t.state='FAILED' AND t.chatId=:drive
+          AND NOT EXISTS (SELECT 1 FROM files original WHERE original.id=t.fileId)
+        GROUP BY t.id, t.displayName ORDER BY matches DESC, t.displayName""")
+    suspend fun backupCandidates(drive: Long): List<com.drdisagree.diskgram.domain.repository.BackupCandidate>
+
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(transfer: TransferEntity)

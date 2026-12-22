@@ -23,6 +23,25 @@ class RemoteChangesSyncTest {
     private val database = harness.database
     private val telegram = harness.telegram
 
+    @Test fun stalledPagePreservesOlderRecordsAndAllowsRetry() = runBlocking {
+        val sync = harness.newSync()
+        database.fileDao().upsert(localFile("older", 12))
+        telegram.forcedNext = 25L
+        assertNull(sync.fullResync().getOrNull())
+        assertEquals(12L, database.fileDao().byId("older")!!.messageId)
+        telegram.forcedNext = null
+        assertNotNull(sync.catchUpWithRemote()?.getOrNull())
+    }
+
+    @Test fun coverageIsScopedAndOnlyCountsBackedUpMedia() = runBlocking {
+        val sync = harness.newSync()
+        database.fileDao().upsert(localFile("image", 10).copy(origin = FileOrigin.COMPUTER))
+        database.fileDao().upsert(localFile("gone", 11).copy(trashedAt = 99))
+        database.fileDao().upsert(localFile("local", null).copy(chatId = TEST_CHAT))
+        assertEquals(1, sync.mediaCoverage(TEST_CHAT).first().single().photos)
+        assertTrue(sync.mediaCoverage(TEST_CHAT+1).first().isEmpty())
+    }
+
     @After
     fun tearDown() = harness.close()
 

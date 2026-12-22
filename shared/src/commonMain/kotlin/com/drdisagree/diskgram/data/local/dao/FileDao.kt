@@ -20,6 +20,13 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface FileDao {
+    @Query("""SELECT origin, SUM(CASE WHEN category='IMAGE' THEN 1 ELSE 0 END) AS photos,
+        SUM(CASE WHEN category='VIDEO' THEN 1 ELSE 0 END) AS videos,
+        SUM(CASE WHEN category='AUDIO' THEN 1 ELSE 0 END) AS audio
+        FROM files WHERE chatId=:drive AND trashedAt IS NULL AND backupState='BACKED_UP'
+        AND category IN ('IMAGE','VIDEO','AUDIO') GROUP BY origin ORDER BY origin""")
+    fun mediaCoverage(drive: Long): Flow<List<com.drdisagree.diskgram.domain.repository.MediaCoverage>>
+
     @Query("""SELECT DISTINCT f.messageId FROM files f
         JOIN backup_records b ON b.fileId=f.id AND b.chatId=f.chatId AND b.sizeBytes=f.sizeBytes
         JOIN transfers t ON t.fileId=f.id AND t.chatId=f.chatId AND t.type='BACKUP' AND t.state='COMPLETED'

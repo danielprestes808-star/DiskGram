@@ -110,6 +110,21 @@ class AppViewModel(
                 kotlinx.coroutines.delay(60L * 60 * 1000)
             }
         }
+        // Catch messages missed during a network outage without restarting backup.
+        viewModelScope.launch {
+            var disconnected = false
+            telegramAuthRepository.connectionState.collect { connection ->
+                if (connection != com.drdisagree.diskgram.core.telegram.TelegramConnectionState.READY) {
+                    disconnected = driveReady
+                } else if (disconnected && driveReady && following?.isActive == true) {
+                    disconnected = false
+                    try {
+                        if (!syncRepository.syncing.first()) syncRepository.incrementalSync()
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { /* The foreground listener continues independently. */ }
+                }
+            }
+        }
         telegramAuthRepository.sessionRevoked
             .onEach { if (uiState.value.onboardingComplete) _sessionRevoked.value = true }
             .launchIn(viewModelScope)

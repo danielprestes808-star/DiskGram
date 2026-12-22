@@ -45,6 +45,8 @@ class TransferRepositoryImpl(
 
     private val enqueueLock = Mutex()
 
+    override suspend fun backupCandidates(drive: Long) = transferDao.backupCandidates(drive)
+
     override fun missingBackupCount(drive: Long) =
         transferDao.missingBackupIds(drive).map { it.size }.distinctUntilChanged()
 
