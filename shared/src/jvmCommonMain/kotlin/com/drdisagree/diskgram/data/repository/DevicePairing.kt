@@ -9,7 +9,8 @@ sealed interface LinkAction {
     data object Cancel : LinkAction
     data class Join(val code: String) : LinkAction
     data class Forget(val id: String) : LinkAction
-    data class Request(val id: String) : LinkAction
+    data class Request(val id: String, val catalog: Boolean = false) : LinkAction
+    data class Withdraw(val id: String) : LinkAction
     data class Answer(val id: String, val timestamp: Long, val accepted: Boolean) : LinkAction
 }
 
@@ -18,7 +19,8 @@ internal data class LinkRecord(
     val offer: String = "", val expires: Long = 0,
     val proofs: Map<String, String> = emptyMap(),
     val requests: Map<String, Long> = emptyMap(),
-    val answers: Map<String, Long> = emptyMap()
+    val answers: Map<String, Long> = emptyMap(),
+    val catalogs: Map<String, Long> = emptyMap()
 )
 
 internal data class Offer(val scope: String, val code: String, val expires: Long)
@@ -32,6 +34,7 @@ internal class DevicePairing {
     fun advance(scope: String, device: String, local: LinkRecord, others: Map<String, LinkRecord>,
         action: LinkAction?, now: Long): LinkRecord {
         val proofs = local.proofs.toMutableMap()
+        val catalogs = local.catalogs.filterValues { now - it in 0L..86_400_000L }.toMutableMap()
         val requests = local.requests.filterValues { now - it in 0L..86_400_000L }.toMutableMap()
         val answers = local.answers.filterValues { now - kotlin.math.abs(it) in 0L..86_400_000L }.toMutableMap()
         fun paired(id: String) = proofs[id] != null && proofs[id] == others[id]?.proofs?.get(device)
@@ -49,22 +52,30 @@ internal class DevicePairing {
                         record.offer == hash("$scope/$id/$code")
                 }?.key ?: throw InvalidInvite()
                 proofs[id] = hash("$scope/$id/$code/$device")
+                catalogs.remove(id)
                 requests.remove(id)
                 answers.remove(id)
                 clear()
             }
             is LinkAction.Forget -> {
                 proofs.remove(action.id)
+                catalogs.remove(action.id)
                 requests.remove(action.id)
                 answers.remove(action.id)
                 clear()
             }
             is LinkAction.Request -> {
                 require(paired(action.id))
-                requests[action.id] = now
+                catalogs.remove(action.id)
+                requests.remove(action.id)
+                if (action.catalog) catalogs[action.id] = now else requests[action.id] = now
+            }
+            is LinkAction.Withdraw -> {
+                requests.remove(action.id)
+                catalogs.remove(action.id)
             }
             is LinkAction.Answer -> {
-                require(paired(action.id) && others[action.id]?.requests?.get(device) == action.timestamp &&
+                require(paired(action.id) && (others[action.id]?.requests?.get(device) ?: others[action.id]?.catalogs?.get(device)) == action.timestamp &&
                     now - action.timestamp in 0L..86_400_000L)
                 answers[action.id] = if (action.accepted) action.timestamp else -action.timestamp
             }
@@ -76,6 +87,7 @@ internal class DevicePairing {
             }
             if (match != null) {
                 proofs[match.key] = match.value.proofs.getValue(device)
+                catalogs.remove(match.key)
                 requests.remove(match.key)
                 answers.remove(match.key)
                 clear()
@@ -83,7 +95,7 @@ internal class DevicePairing {
         }
         val invite = offer(scope, now)
         return LinkRecord(invite?.let { hash("$scope/$device/${it.code}") }.orEmpty(),
-            invite?.expires ?: 0L, proofs, requests, answers)
+            invite?.expires ?: 0L, proofs, requests, answers, catalogs)
     }
 }
 

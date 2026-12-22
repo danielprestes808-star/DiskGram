@@ -24,9 +24,10 @@ if(location.protocol!=='file:' && 'serviceWorker' in navigator){
     el('offline').textContent=' · Interface disponível offline';
   }).catch(()=>{el('offline').textContent=' · Modo offline indisponível'});
 }
+const peopleNames=new Map();
 const files=[], urls=new Map(), duplicates=new Set();
 const categories=['Tudo','Fotos','Cinema','Música','Outros','Duplicados'];
-let tab=0, session=0;
+let tab=0, session=0, group=null;
 const say = text => el('msg').textContent=text;
 const size = n => n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KiB':(n/1048576).toFixed(1)+' MiB';
 function kind(f){
@@ -81,7 +82,7 @@ function month(f){
 }
 function visible(){
   const q=el('search').value.toLocaleLowerCase();
-  const matches=files.filter(f=>(!el("month").value||month(f)===el("month").value)&&(!tab||(tab===5?duplicates.has(f):kind(f)===tab))&&f.name.toLocaleLowerCase().includes(q));
+  const matches=files.filter(f=>(!group||group.has(f))&&(!el("month").value||month(f)===el("month").value)&&(!tab||(tab===5?duplicates.has(f):kind(f)===tab))&&(f.name.toLocaleLowerCase().includes(q)||peopleNames.get(f)?.some(name=>name.toLocaleLowerCase().includes(q))));
   switch(el('sort').value){
     case 'size': return matches.sort((a,b)=>b.size-a.size);
     case 'date': return matches.sort((a,b)=>b.lastModified-a.lastModified);
@@ -124,6 +125,7 @@ function render(){
   const rows=visible();
   el('count').textContent=rows.length?rows.length+(rows.length===1?' arquivo · ':' arquivos · ')+size(rows.reduce((n,f)=>n+f.size,0)):'Nenhum arquivo nesta seleção';
   el('list').replaceChildren();
+  if(group)el('list').append(button('Mostrar todas as pessoas',()=>{group=null;render()}));
   let index=0;
   function more(){
     for(const f of rows.slice(index,index+60)){
@@ -143,6 +145,7 @@ function render(){
   more();
 }
 function add(items){
+  group=null;
   for(const f of items)files.push(f);
   const albums=el('month');
   albums.length=1;albums.value='';
@@ -159,7 +162,7 @@ el('sort').onchange=render;
 el('close').onclick=closeView;
 el('pick').onchange=e=>{add([...e.target.files]);e.target.value='';say('')};
 el('clear').onclick=()=>{
-  session++;closeView();urls.forEach(u=>URL.revokeObjectURL(u));urls.clear();
+  session++;el('forget').click();el('personPanel').hidden=true;closeView();urls.forEach(u=>URL.revokeObjectURL(u));urls.clear();
   el('pass').value='';el('secure').hidden=true;files.length=0;add([]);say('Sessão limpa. Os arquivos originais permanecem no aparelho.');
 };
 const limit=64*1024*1024;
@@ -178,7 +181,7 @@ el('check').onclick=async()=>{
     }catch{skipped++}
   }
   if(id!==session)return;
-  tab=5;el('search').value='';render();
+  group=null;tab=5;el('month').value=el('search').value='';render();
   say('Comparação por conteúdo até 64 MiB. '+skipped+' sem análise. Nenhum original foi apagado.');
 };
 async function scan(f){

@@ -38,3 +38,14 @@ nav button{min-height:44px}
 .timeline video{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);width:min(200px,60vw);max-height:130px;border-radius:14px;pointer-events:none;background:black}
 .timeline output{font-variant-numeric:tabular-nums}
 .timeline [hidden]{display:none}
+
+body{background:radial-gradient(ellipse at 15% 0%,#142948,transparent 32rem);min-height:100vh}
+main>.tools:first-of-type{margin:22px 0 28px}
+.direct{font-size:16px;color:#63e9ce;padding:12px}
+#groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px}
+#groups article{display:grid;gap:10px;padding:14px;background:#0b1427;border-radius:18px}
+#groups canvas{border-radius:50%;justify-self:center}
+#groups input{width:100%;min-width:0}
+button:disabled{opacity:.6;cursor:wait}
+#list button{min-height:64px}
+#list button:focus-visible,.direct:focus-visible{outline:3px solid #63e9ce}

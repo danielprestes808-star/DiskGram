@@ -78,7 +78,18 @@ internal fun DevicesScreen(navigate: (Route) -> Unit) {
                     Text("Este dispositivo · $connection", style = MaterialTheme.typography.labelLarge)
                     Text(drive?.displayName ?: "Selecione uma unidade", style = MaterialTheme.typography.titleLarge)
                     if (drive != null) {
-                        Text("${state.backedUpCount} com backup · ${state.pendingCount} pendentes · ${state.failedCount} falhas")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            for ((title, count) in listOf("Salvos" to state.backedUpCount, "Na fila" to state.pendingCount, "Falhas" to state.failedCount)) {
+                                Surface(onClick = { navigate(Route.Transfers) }, modifier = Modifier.weight(1f),
+                                    shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface) {
+                                    Column(Modifier.padding(10.dp)) {
+                                        Text(count.toString(), style = MaterialTheme.typography.titleLarge,
+                                            color = if (title == "Falhas" && count.toLong() > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                                        Text(title, style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+                            }
+                        }
                         Text(if (state.autoBackupEnabled) "Backup automático ativo" else "Backup automático desativado")
                         state.lastBackupAt?.let { Text("Último backup em " + DateFormat.getDateTimeInstance().format(Date(it))) }
                     }
@@ -87,7 +98,7 @@ internal fun DevicesScreen(navigate: (Route) -> Unit) {
                     TextButton({
                         runCatching { handler.openUri("https://danielprestes808-star.github.io/DiskGram/web.html") }
                             .onFailure { result = "Não foi possível abrir o navegador." }
-                    }) { Text("Abrir ferramentas Web · cofre e digitalização") }
+                    }) { Text("DiskGram Web · Cofre, pessoas e Telegram") }
                     if (drive != null) LocalExplorerDriveControls.current()
                 }
             }
@@ -390,7 +401,7 @@ private fun LinkPanel(state: com.drdisagree.diskgram.data.repository.ConnectStat
         }
     }
     Text("Pareamento", style = MaterialTheme.typography.titleMedium)
-    Text("Use a mesma conta, unidade e chave nos dois aparelhos. O vínculo permite pedir uma sincronização de canais. Cada pedido precisa ser aceito.", style = MaterialTheme.typography.bodySmall)
+    Text("Use a mesma conta, unidade e chave nos dois aparelhos. O vínculo permite pedir uma atualização do catálogo ou dos canais. Cada pedido precisa ser aceito.", style = MaterialTheme.typography.bodySmall)
     if (state.code.isNotEmpty() && seconds > 0) {
         com.drdisagree.diskgram.presentation.components.QrCode("DG1:" + state.code, "Convite temporário", Modifier.size(210.dp))
         Text(state.code.chunked(4).joinToString("-"), style = MaterialTheme.typography.titleLarge)
@@ -413,6 +424,9 @@ private fun LinkPanel(state: com.drdisagree.diskgram.data.repository.ConnectStat
             Button({ entering = false; submit(LinkAction.Join(code)); code = "" },
                 enabled = !state.busy && code.length == 12) { Text("Parear") }
         }, dismissButton = { TextButton({ entering = false }) { Text("Cancelar") } })
+    val repository = koinInject<SyncRepository>()
+    val updating by repository.syncing.collectAsStateWithLifecycle(false)
+    var result by remember(drive) { mutableStateOf("") }
     val syncing by channels.status.collectAsStateWithLifecycle()
     var live by remember(drive, state.localId) { mutableStateOf(false) }
     var clock by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -427,6 +441,7 @@ private fun LinkPanel(state: com.drdisagree.diskgram.data.repository.ConnectStat
             }
         }
     }
+    if (result.isNotEmpty()) Text(result)
     for (peer in state.peers.filter { it.paired || it.pendingLink }) {
         val label = peer.alias.ifBlank { peer.id.take(6) }
         Text(if (peer.paired) "$label · pareado" else "$label · vínculo sem confirmação")
@@ -439,18 +454,39 @@ private fun LinkPanel(state: com.drdisagree.diskgram.data.repository.ConnectStat
             }, style = MaterialTheme.typography.bodySmall)
         }
         if (peer.reply.isNotBlank()) Text(peer.reply)
-        Row {
-            if (peer.paired) TextButton({ submit(LinkAction.Request(peer.id)) },
-                enabled = !state.busy && peer.reply != "Aguardando resposta") { Text("Pedir sincronização") }
-            TextButton({ submit(LinkAction.Forget(peer.id)) }, enabled = !state.busy) { Text("Remover vínculo") }
+        if (peer.paired && peer.reply == "Aguardando resposta") {
+            TextButton({ submit(LinkAction.Withdraw(peer.id)) }, enabled = !state.busy) { Text("Cancelar pedido") }
+        } else if (peer.paired) {
+            var expanded by remember(peer.id) { mutableStateOf(false) }
+            Box {
+                OutlinedButton({ expanded = true }, enabled = !state.busy) { Text("Pedir atualização") }
+                DropdownMenu(expanded, { expanded = false }) {
+                    DropdownMenuItem({ Text("Catálogo de arquivos · 5.7+") }, {
+                        expanded = false
+                        submit(LinkAction.Request(peer.id, catalog = true))
+                    })
+                    DropdownMenuItem({ Text("Canais selecionados") }, {
+                        expanded = false
+                        submit(LinkAction.Request(peer.id))
+                    })
+                }
+            }
         }
+        TextButton({ submit(LinkAction.Forget(peer.id)) }, enabled = !state.busy) { Text("Remover vínculo") }
         peer.requested?.let { timestamp ->
-            Text("$label pediu para sincronizar os canais já selecionados neste aparelho.")
+            Text(if (peer.catalogRequested) "$label pediu para atualizar o catálogo de arquivos neste aparelho." else "$label pediu para sincronizar os canais já selecionados neste aparelho.")
             Row {
                 Button({
-                    channels.syncNow(drive)
+                    if (peer.catalogRequested) scope.launch {
+                        result = "Atualizando catálogo…"
+                        result = try {
+                            repository.incrementalSync().getOrNull()?.let { "Catálogo atualizado · ${it.inserted} novos arquivos" }
+                                ?: "Falha ao atualizar catálogo"
+                        } catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { "Falha ao atualizar catálogo" }
+                    } else channels.syncNow(drive)
                     submit(LinkAction.Answer(peer.id, timestamp, true))
-                }, enabled = !state.busy && !syncing.busy) { Text("Aceitar e iniciar") }
+                }, enabled = !state.busy && !updating && !syncing.busy) { Text("Aceitar e iniciar") }
                 TextButton({ submit(LinkAction.Answer(peer.id, timestamp, false)) }, enabled = !state.busy) { Text("Recusar") }
             }
         }

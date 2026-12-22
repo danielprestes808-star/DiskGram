@@ -85,7 +85,7 @@ internal data class ContinuitySnapshot(
 )
 
 data class Peer(val id: String, val label: String, val updated: Long, val sources: Int? = null, val alias: String = "", val note: String? = null,
-    val paired: Boolean = false, val pendingLink: Boolean = false, val requested: Long? = null, val reply: String = "")
+    val paired: Boolean = false, val pendingLink: Boolean = false, val requested: Long? = null, val reply: String = "", val catalogRequested: Boolean = false)
 data class ConnectState(val drive: Long? = null, val enabled: Boolean = false, val busy: Boolean = false,
     val message: String = "", val peers: List<Peer> = emptyList(), val lastSync: Long = 0, val library: Boolean = false, val localId: String = "", val alias: String = "", val code: String = "", val expires: Long = 0)
 
@@ -315,16 +315,17 @@ class Continuity(
                     val other = remoteLinks.getValue(peer.id)
                     val proof = links.proofs[peer.id]
                     val paired = proof != null && proof == other.proofs[device]
-                    val requested = other.requests[device]?.takeIf {
+                    val requested = (other.requests[device] ?: other.catalogs[device])?.takeIf {
                         paired && now - it in 0L..86_400_000L && kotlin.math.abs(links.answers[peer.id] ?: 0L) != it
                     }
-                    val sent = links.requests[peer.id]
+                    val sent = links.requests[peer.id] ?: links.catalogs[peer.id]
                     val reply = if (!paired || sent == null) "" else when (other.answers[device]) {
                         sent -> "Pedido aceito"
                         -sent -> "Pedido recusado"
                         else -> "Aguardando resposta"
                     }
-                    peer.copy(paired = paired, pendingLink = !paired && proof != null, requested = requested, reply = reply)
+                    peer.copy(paired = paired, pendingLink = !paired && proof != null, requested = requested, reply = reply,
+                        catalogRequested = requested != null && other.requests[device] == null)
                 }
                 current.value = ConnectState(drive, true, false,
                     when {

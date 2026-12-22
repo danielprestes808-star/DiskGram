@@ -5,6 +5,7 @@ on:
     branches: [master]
     paths:
       - website/**
+      - web-tools/**
       - .github/workflows/pages.yml
   release:
     types: [published, deleted]
@@ -31,7 +32,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: website
+          sparse-checkout: |
+            website
+            web-tools
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Bundle browser clients
+        working-directory: web-tools
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node build.mjs
 
       - name: Snapshot release data
         env:

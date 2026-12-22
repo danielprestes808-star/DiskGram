@@ -1,8 +1,8 @@
 'use strict';
 // Cache only the public application shell. Drop sessions and user files never enter this cache.
 const prefix='diskgram-web-shell-';
-const cacheName=prefix+'5.6.0';
-const resources=['web.html','web.css','web.js','web.webmanifest','assets/icon-32.png',
+const cacheName=prefix+'5.7.0';
+const resources=['web.html','library.js','web.css','web.js','web.webmanifest','assets/icon-32.png',
   'assets/icon-64.png','assets/icon-192.png','assets/diskgram.svg'].map(p=>new URL(p,self.location.href).href);
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(resources.map(url=>new Request(url,{cache:'reload'})))));

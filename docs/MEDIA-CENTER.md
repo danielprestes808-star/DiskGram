@@ -116,3 +116,15 @@ Em Dispositivos, habilite Acompanhar aparelhos nas duas telas pareadas. A consul
 No Android, arraste a barra de um vídeo local para ver o quadro de referência próximo. No computador, a prévia cobre até 120 intervalos de cinco segundos já reproduzidos por vídeo aberto. Na Web, use a barra sob o vídeo. A biblioteca Web cria grupos mensais pela data de modificação dos arquivos selecionados.
 
 A análise local de fotos no Android estima a quantidade de rostos sem identificar pessoas. Se houver GPS no arquivo, o botão de mapa envia as coordenadas ao aplicativo escolhido somente ao tocar nele.
+
+## Conexão e privacidade na versão 5.7
+
+Em Dispositivos, use Pedir atualização em aparelhos pareados. A opção de catálogo exige a versão 5.7 ou mais recente no destino. O outro aparelho pode aceitar ou recusar. O aceite confirma o pedido e a execução é informada localmente. Cancelar retira o pedido pendente e não interrompe uma tarefa já iniciada.
+
+A biblioteca Web agrupa automaticamente até 150 fotos escolhidas por semelhança de rostos. A primeira análise carrega modelos locais do site. Use somente com consentimento. Dê nomes a grupos para buscá-los. As sugestões podem errar. Limpar sessão remove nomes, grupos e arquivos da página. Os arquivos originais permanecem no aparelho.
+
+O cofre Web mantém o formato DGV1 por senha e oferece DGH1 com um autenticador de plataforma WebAuthn PRF. O formato DGH1 depende da credencial e do domínio usado na criação. Preserve o original e teste a reabertura antes de confiar na cópia. Não há recuperação se perder a credencial. O Windows Hello depende da disponibilidade de PRF no navegador e autenticador.
+
+O acesso ao Telegram em telegram.html usa um cliente independente em memória. Use as credenciais de aplicativo de my.telegram.org e aprove o QR pelo celular. Consulte as Mensagens Salvas em páginas e baixe individualmente anexos de até 64 MiB. O cliente não interpreta o catálogo DiskGram criptografado. Antes de fechar, encerre a sessão e confirme no Telegram em Dispositivos.
+
+Para compilar os módulos Web, use Node 24 em web-tools, execute npm ci --ignore-scripts e node build.mjs. Sirva website por HTTPS ou localhost. Os módulos gerados e suas licenças ficam em website/modules. O fluxo Pages executa esses passos a cada publicação.

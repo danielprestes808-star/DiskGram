@@ -1,0 +1,15 @@
+﻿<!doctype html><html lang="pt-BR"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' wss://*.web.telegram.org; base-uri 'none'; form-action 'none'">
+<title>Mensagens Salvas · DiskGram</title><link rel="stylesheet" href="web.css">
+<header><a href="web.html">← DiskGram Web</a><button id="exit" hidden>Encerrar sessão</button></header>
+<main><p class="eyebrow">TELEGRAM · ACESSO DIRETO</p><h1>Mensagens Salvas</h1>
+<p>Esta sessão em memória permite baixar anexos de até 64 MiB. Não abre o catálogo criptografado do DiskGram. Encerre a sessão antes de sair. Se a janela fechar, confira Dispositivos no Telegram.</p>
+<section id="login"><p>Use o API ID e o API hash do seu aplicativo registrado em my.telegram.org. Nunca compartilhe o QR.</p>
+<div class="tools"><input id="app" inputmode="numeric" placeholder="API ID" aria-label="API ID" autocomplete="off">
+<input id="hash" type="password" placeholder="API hash" aria-label="API hash" autocomplete="off">
+<button class="primary" id="start" disabled>Gerar QR</button></div></section>
+<output id="state" role="status">Carregando cliente…</output><canvas id="qr" hidden></canvas>
+<div id="second" hidden><input type="password" id="secret" aria-label="Senha de duas etapas" autocomplete="off"><button id="verify">Confirmar</button></div>
+<section hidden id="history"><div id="list"></div><button id="more">Ver anteriores</button></section>
+<script type="module" src="modules/account.js"></script></main></html>
