@@ -25,6 +25,11 @@ internal object VlcFrameGrabber {
         return null
     }
 
+    fun seekPreview(mrl: String, second: Long): BufferedImage? {
+        if (second < 0 || !mrl.startsWith("file:/") || !VlcPlayback.available) return null
+        return grabAt(mrl, mediaOptions(second.toDouble()), LOCAL_TIMEOUT_SECONDS)
+    }
+
     fun grabStream(url: String): BufferedImage? {
         if (!VlcPlayback.available) return null
         return grabAt(url, mediaOptions(0.0) + STREAM_OPTIONS, STREAM_TIMEOUT_SECONDS)

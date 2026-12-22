@@ -62,3 +62,9 @@ Use as categorias, a pesquisa e a ordenação para localizar arquivos. Anterior 
 Em Dispositivos, confira as pastas de backup e as falhas sem registro de arquivo. Quando o vínculo original se perde, a tentativa individual fica indisponível. Antes de confirmar uma nova varredura, confira as pastas ativas. A operação pode enviar todos os arquivos pendentes permitidos nessas pastas. Arquivos ausentes precisam ser recuperados na origem.
 
 O limite de velocidade da unidade também vale para leituras e gravações pelo servidor WebDAV. As operações simultâneas compartilham esse limite.
+
+## Atualização 6.5
+
+Em Explorador, Preparar acesso sob demanda preenche uma pasta nativa e habilita atalho e montagem automática no formulário. O download integral permanece desligado nesse modo. Confira o caminho da pasta, a letra e os vínculos existentes antes de salvar.
+
+Quando uma atualização portátil com reinício termina com código de erro nos primeiros 12 segundos da nova execução, o atualizador restaura os componentes anteriores e tenta abrir a versão anterior. Uma saída normal ou abertura lenta não aciona a reversão. O MSI usa a recuperação do Windows Installer. A reversão portátil não desfaz mudanças no banco de dados.

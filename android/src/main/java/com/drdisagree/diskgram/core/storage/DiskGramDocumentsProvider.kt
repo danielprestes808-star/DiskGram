@@ -75,6 +75,13 @@ class DiskGramDocumentsProvider : DocumentsProvider(), KoinComponent {
         }
     }
 
+    override fun findDocumentPath(parentDocumentId: String?, childDocumentId: String): DocumentsContract.Path {
+        val ancestors = verify(childDocumentId).asReversed() + childDocumentId
+        val start = if (parentDocumentId == null) 0 else ancestors.indexOf(parentDocumentId)
+        if (start < 0) missing()
+        return DocumentsContract.Path(if (parentDocumentId == null) ROOT_ID else null, ancestors.drop(start))
+    }
+
     override fun isChildDocument(parentDocumentId: String, documentId: String): Boolean =
         runCatching { parentDocumentId in verify(documentId) }.getOrDefault(false)
 

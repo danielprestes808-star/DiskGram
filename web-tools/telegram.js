@@ -1,5 +1,7 @@
 ﻿import {TelegramClient,MemoryStorage,FileLocation} from '@mtcute/web'
 import QR from 'qrcode'
+import {drivePanel} from './drive.mjs'
+let lockDrive
 const el=id=>document.getElementById(id),say=s=>el('state').textContent=s
 let client,offset,authorized=false,ending=false
 const abort=new AbortController()
@@ -10,7 +12,7 @@ function wipe(){
 }
 async function finish(){
  if(ending)return
- ending=true;abort.abort();wipe();el('list').replaceChildren();el('history').hidden=true
+ ending=true;lockDrive?.();abort.abort();wipe();el('list').replaceChildren();el('history').hidden=true
  say('Encerrando…')
  let revoked=false
  try{if(authorized){await Promise.race([client.logOut(),new Promise((_,fail)=>setTimeout(fail,8000))]);revoked=true}}catch{}
@@ -20,7 +22,7 @@ async function finish(){
  else say('Sessão local encerrada. Verifique as sessões em Dispositivos no Telegram. Recarregue para entrar novamente.')
 }
 el('exit').onclick=finish
-window.addEventListener('pagehide',()=>{wipe();if(client){abort.abort();client.destroy().catch(()=>{});el('list').replaceChildren()}})
+window.addEventListener('pagehide',()=>{lockDrive?.();wipe();if(client){abort.abort();client.destroy().catch(()=>{});el('list').replaceChildren()}})
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 async function load(){
  el('more').disabled=true
@@ -70,6 +72,6 @@ el('start').onclick=async()=>{
    abort.signal.addEventListener('abort',()=>reject(),{once:true})
   })})
   authorized=true;wipe()
-  if(!ending){el('history').hidden=false;await load()}
+  if(!ending){lockDrive=drivePanel(client);el('history').hidden=false;await load()}
  }catch{if(!ending)await finish()}
 }

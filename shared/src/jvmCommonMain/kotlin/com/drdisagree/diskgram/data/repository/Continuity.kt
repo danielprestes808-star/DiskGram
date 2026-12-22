@@ -87,7 +87,7 @@ internal data class ContinuitySnapshot(
 data class Peer(val id: String, val label: String, val updated: Long, val sources: Int? = null, val alias: String = "", val note: String? = null,
     val paired: Boolean = false, val pendingLink: Boolean = false, val requested: Long? = null, val reply: String = "", val catalogRequested: Boolean = false, val nearby: NearbyOffer? = null)
 data class ConnectState(val drive: Long? = null, val enabled: Boolean = false, val busy: Boolean = false,
-    val message: String = "", val peers: List<Peer> = emptyList(), val lastSync: Long = 0, val library: Boolean = false, val localId: String = "", val alias: String = "", val code: String = "", val expires: Long = 0)
+    val message: String = "", val peers: List<Peer> = emptyList(), val lastSync: Long = 0, val library: Boolean = false, val localId: String = "", val alias: String = "", val code: String = "", val expires: Long = 0, val backgroundActivity: Boolean = false, val followDevice: String = "")
 
 class Continuity(
     private val client: TelegramClient, private val catalog: ChannelCatalog,
@@ -185,7 +185,7 @@ class Continuity(
         }
     }
 
-    suspend fun sync(drive: Long, enable: Boolean? = null, library: Boolean? = null, rename: String? = null, send: DeviceNote? = null, link: LinkAction? = null, announce: Boolean = false) = withContext(Dispatchers.IO) {
+    suspend fun sync(drive: Long, enable: Boolean? = null, library: Boolean? = null, rename: String? = null, send: DeviceNote? = null, link: LinkAction? = null, announce: Boolean = false, backgroundActivity: Boolean? = null, followDevice: String? = null) = withContext(Dispatchers.IO) {
         mutex.withLock {
             if (settings.preferences.first().storageChatId != drive) return@withLock
             current.update { if (it.drive == drive) it.copy(busy = true) else ConnectState(drive, busy = true) }
@@ -195,7 +195,14 @@ class Continuity(
                 val libraryKey = booleanPreferencesKey("connect_library_$scope")
                 if (library != null || enable == false) store.edit { it[libraryKey] = library == true && enable != false }
                 if (enable != null) store.edit { it[flag] = enable }
+                val followKey = stringPreferencesKey("connect_layout_source_$scope")
+                if (enable == false || library == false || followDevice == "") store.edit { it.remove(followKey) }
+                val presenceKey = booleanPreferencesKey("connect_presence_$scope")
+                if (backgroundActivity != null || enable == false) store.edit {
+                    it[presenceKey] = backgroundActivity == true && enable != false
+                }
                 val config = store.data.first()
+                val presence = config[presenceKey] == true
                 if (config[flag] != true) {
                     cache.clear()
                     outgoing.set(null)
@@ -260,7 +267,7 @@ class Continuity(
                     snapshots.flatMap { it.library?.channels.orEmpty().take(2000) }.toSet().take(2000).toSet()) else 0
                 val selections = channels.selected(drive).filter { it.enabled }
                 val allowed = selections.map { it.id }
-                val portable = if (share) {
+                var portable = if (share) {
                     val options = channels.options(drive).first()
                     val ids = selections.filter { it.topicIds.isEmpty() }.filter { it.group == com.drdisagree.diskgram.core.telegram.SourceGroup.CHANNEL ||
                         it.group == com.drdisagree.diskgram.core.telegram.SourceGroup.SUPERGROUP }.map { it.id }.sorted().take(2000)
@@ -291,6 +298,39 @@ class Continuity(
                 val previous = config[linksKey]?.let { codec.decodeFromString<LinkRecord>(it) } ?: LinkRecord()
                 val remoteLinks = snapshots.associate { it.device to it.links }
                 val links = pairing.advance(scope, device, previous, remoteLinks, link, now)
+                var follow = config[followKey].orEmpty()
+                if (!followDevice.isNullOrBlank()) {
+                    require(share && links.proofs[followDevice] != null &&
+                        links.proofs[followDevice] == remoteLinks[followDevice]?.proofs?.get(device))
+                    store.edit { it[followKey] = followDevice }
+                    follow = followDevice
+                }
+                if (follow.isNotEmpty() && (!share || links.proofs[follow] == null ||
+                    (follow in remoteLinks && links.proofs[follow] != remoteLinks[follow]?.proofs?.get(device)))) {
+                    store.edit { it.remove(followKey) }
+                    follow = ""
+                }
+                if (follow.isNotEmpty() && portable != null) {
+                    val layout = snapshots.firstOrNull { it.device == follow }?.library
+                    if (layout != null) {
+                        check(scope == "channel_backups_${client.getCurrentUser().id}_$drive")
+                        val prefs = settings.preferences.first()
+                        check(prefs.storageChatId == drive)
+                        if (prefs != prefs.withPortableSettings(layout.preferences)) {
+                            settings.update { if (it.storageChatId == drive) it.withPortableSettings(layout.preferences) else it }
+                        }
+                        val options = channels.options(drive).first()
+                        val desired = options.copy(columns = layout.columns.coerceIn(1, 8),
+                            grouping = layout.grouping.takeIf { it in listOf("Dia","Mês","Ano","Sem grupos") } ?: options.grouping,
+                            pinned = layout.pinned.intersect(allowed.toSet()))
+                        if (options != desired) channels.configure(drive) { old ->
+                            old.copy(columns = desired.columns, grouping = desired.grouping, pinned = desired.pinned)
+                        }
+                        portable = portable.copy(columns = desired.columns, grouping = desired.grouping,
+                            pinned = desired.pinned.intersect(portable.channels.toSet()).sorted(),
+                            preferences = settings.preferences.first().portableSettings())
+                    }
+                }
                 val nearby = outgoing.get()?.takeIf { it.drive == drive && it.sender == device }?.file?.takeIf {
                     val proof = links.proofs[it.target]
                     proof != null && proof == remoteLinks[it.target]?.proofs?.get(device) && it.validFor(it.target, now)
@@ -308,7 +348,8 @@ class Continuity(
                     ?: client.getDocument(drive, saved)
                 val pulse = longPreferencesKey("connect_pulse_$scope")
                 val last = config[pulse] ?: 0L
-                val refresh = announce && links.proofs.isNotEmpty() && (last > now || now - last >= 60_000L)
+                val refresh = (announce || presence) && links.proofs.isNotEmpty() &&
+                    (last > now || now - last >= if (announce) 60_000L else 600_000L)
                 if (own == null || config[hashKey] != digest || refresh) {
                     check(settings.preferences.first().storageChatId == drive && scope == "channel_backups_${client.getCurrentUser().id}_$drive")
                     val encrypted = crypto.encryptBytes(key, codec.encodeToString(data.copy(updated = now)).toByteArray())
@@ -361,7 +402,7 @@ class Continuity(
                         recovered > 0 -> "$recovered fontes recuperadas para indexação"
                         share -> "Biblioteca e histórico sincronizados"
                         else -> "Histórico sincronizado"
-                    }, devices, now, share, device, alias, offer?.code.orEmpty(), offer?.expires ?: 0L)
+                    }, devices, now, share, device, alias, offer?.code.orEmpty(), offer?.expires ?: 0L, presence, follow)
             } catch (e: CancellationException) { throw e }
             catch (_: InvalidInvite) { current.update { it.copy(message = "Código inválido ou expirado. Confira a unidade e gere outro código.") } }
             catch (_: Exception) { current.update { it.copy(message = "Falha ao sincronizar. Confira a conexão e a chave da unidade.") } }

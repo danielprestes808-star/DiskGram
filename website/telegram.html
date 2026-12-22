@@ -1,15 +1,21 @@
 ﻿<!doctype html><html lang="pt-BR"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' wss://*.web.telegram.org; base-uri 'none'; form-action 'none'">
-<title>Mensagens Salvas · DiskGram</title><link rel="stylesheet" href="web.css">
+<title>Minhas unidades · DiskGram</title><link rel="stylesheet" href="web.css">
 <header><a href="web.html">← DiskGram Web</a><button id="exit" hidden>Encerrar sessão</button></header>
-<main><p class="eyebrow">TELEGRAM · ACESSO DIRETO</p><h1>Mensagens Salvas</h1>
-<p>Esta sessão em memória permite baixar anexos de até 64 MiB. Não abre o catálogo criptografado do DiskGram. Encerre a sessão antes de sair. Se a janela fechar, confira Dispositivos no Telegram.</p>
+<main><p class="eyebrow">TELEGRAM · ACESSO DIRETO</p><h1>Minhas unidades</h1>
+<p>A sessão e a chave ficam na memória desta aba. Consulte suas unidades e baixe arquivos. Encerre a sessão antes de sair. Se a janela fechar, confira Dispositivos no Telegram.</p>
 <section id="login"><p>Use o API ID e o API hash do seu aplicativo registrado em my.telegram.org. Nunca compartilhe o QR.</p>
 <div class="tools"><input id="app" inputmode="numeric" placeholder="API ID" aria-label="API ID" autocomplete="off">
 <input id="hash" type="password" placeholder="API hash" aria-label="API hash" autocomplete="off">
 <button class="primary" id="start" disabled>Gerar QR</button></div></section>
 <output id="state" role="status">Carregando cliente…</output><canvas id="qr" hidden></canvas>
 <div id="second" hidden><input type="password" id="secret" aria-label="Senha de duas etapas" autocomplete="off"><button id="verify">Confirmar</button></div>
-<section hidden id="history"><div id="list"></div><button id="more">Ver anteriores</button></section>
+<section hidden id="drive"><h2>Catálogo do DiskGram</h2>
+<p>Escolha a conversa usada como unidade. Para abrir arquivos protegidos, use a senha do backup de chave. A leitura consulta o histórico inteiro. Os arquivos só são baixados ao selecionar um resultado.</p>
+<div class="tools"><button id="showDrives">Buscar unidades</button><select aria-label="Unidade" id="drives"><option>Busque uma unidade</option></select>
+<input id="passphrase" type="password" placeholder="Senha de recuperação" aria-label="Senha de recuperação" autocomplete="off">
+<button id="openDrive" class="primary">Abrir catálogo</button><button id="lockDrive">Bloquear e limpar</button></div>
+<output id="progress" role="status"></output><div id="searchDrive" hidden><input type="search" id="query" aria-label="Buscar no catálogo" placeholder="Arquivo ou pasta"><p id="total"></p><div class="tools" id="results"></div></div></section>
+<section hidden id="history"><h2>Mensagens Salvas · até 64 MiB</h2><div id="list"></div><button id="more">Ver anteriores</button></section>
 <script type="module" src="modules/account.js"></script></main></html>

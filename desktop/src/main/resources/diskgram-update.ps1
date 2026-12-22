@@ -26,6 +26,7 @@ if ($restart) {
     [IO.File]::WriteAllText($Signal, 'ready')
 }
 if ($AppPid -gt 0) { Get-Process -Id $AppPid -ErrorAction SilentlyContinue | Wait-Process }
+$script:launchedPortable = $false
 function Install-DiskGramUpdate {
     if ((Get-FileHash -LiteralPath $Package -Algorithm SHA256).Hash -ne $Digest) { throw 'Invalid update digest' }
     if ([IO.Path]::GetExtension($Package) -eq '.msi') {
@@ -57,6 +58,17 @@ function Install-DiskGramUpdate {
             Move-Item -LiteralPath (Join-Path $payload $name) -Destination (Join-Path $root $name)
             $installed += $name
         }
+        if ($restart) {
+            $launch = @{ FilePath = $Launcher; WorkingDirectory = $root; PassThru = $true }
+            if ($ProfileName -ne '.') { $launch.ArgumentList = "--dg-profile=$ProfileName" }
+            $child = Start-Process @launch
+            $script:launchedPortable = $true
+            # Roll back only a confirmed early crash, never a slow or normally closed window.
+            if ($child.WaitForExit(12000) -and $child.ExitCode -ne 0) {
+                $script:launchedPortable = $false
+                throw "Portable startup failed with exit code $($child.ExitCode)"
+            }
+        }
     } catch {
         $failure = $_
         foreach ($name in $installed) { Move-Item -LiteralPath (Join-Path $root $name) -Destination (Join-Path $stage $name) }
@@ -76,7 +88,7 @@ try {
     if ($restart) { [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'failed-restart'), 'failed') }
     throw
 } finally {
-    if ($restart -and (Test-Path -LiteralPath $Launcher -PathType Leaf)) {
+    if ($restart -and !$script:launchedPortable -and (Test-Path -LiteralPath $Launcher -PathType Leaf)) {
         $launch = @{ FilePath = $Launcher; WorkingDirectory = $root }
         if ($ProfileName -ne '.') { $launch.ArgumentList = "--dg-profile=$ProfileName" }
         Start-Process @launch

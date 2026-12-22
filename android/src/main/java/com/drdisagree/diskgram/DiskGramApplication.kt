@@ -87,7 +87,15 @@ class DiskGramApplication : Application(), SingletonImageLoader.Factory {
             }
         }
         applicationScope.launch {
-            channelBackups.hasSelections.collect { com.drdisagree.diskgram.core.transfer.ChannelBackupWorker.schedule(this@DiskGramApplication, it) }
+            combine(channelBackups.hasSelections, continuity.state) { channels, linked ->
+                when {
+                    channels -> true
+                    linked.busy || linked.drive == null -> null
+                    else -> linked.enabled && linked.backgroundActivity
+                }
+            }.distinctUntilChanged().collect { enabled ->
+                if (enabled != null) com.drdisagree.diskgram.core.transfer.ChannelBackupWorker.schedule(this@DiskGramApplication, enabled)
+            }
         }
         com.drdisagree.diskgram.core.transfer.OfflineRefreshWorker.schedule(this)
         appNotifications.createChannels()

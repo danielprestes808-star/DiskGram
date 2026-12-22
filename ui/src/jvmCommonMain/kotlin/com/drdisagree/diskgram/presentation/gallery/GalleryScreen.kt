@@ -851,6 +851,7 @@ fun GalleryScreen(
                                 }
                             },
                             actions = {
+                                if (state.albumTitle == null) PhotoReview()
                                 val showSort = state.isAlbumView || state.tab != GalleryTab.ALBUMS
                                 val showRefresh = !LocalPlatformCapabilities.current.supportsPullToRefresh
                                 if (showRefresh || showSort) {

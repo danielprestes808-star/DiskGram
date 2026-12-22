@@ -95,6 +95,8 @@ import java.awt.Toolkit
 import java.awt.image.BufferedImage
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import kotlinx.coroutines.flow.collectLatest
 import org.jetbrains.compose.resources.stringResource
 import uk.co.caprica.vlcj.media.TrackType
 import uk.co.caprica.vlcj.player.base.MediaPlayer
@@ -267,6 +269,11 @@ fun DesktopMediaPlayer(
     }
     val playerKeys = LocalPlayerKeys.current
     val scenes = remember(mrl) { linkedMapOf<Long, ImageBitmap>() }
+    var loopStart by remember(mrl) { mutableLongStateOf(-1L) }
+    var loopEnd by remember(mrl) { mutableLongStateOf(-1L) }
+    LaunchedEffect(timeMs, playing, loopEnd) {
+        if (playing && loopStart >= 0 && loopEnd > loopStart && timeMs >= loopEnd) player.controls().setTime(loopStart)
+    }
     val bucket = timeMs / 5000L
     LaunchedEffect(bucket, playing) {
         if (playing && !isAudio && bucket !in scenes) {
@@ -435,6 +442,14 @@ fun DesktopMediaPlayer(
                 isAudio = isAudio,
                 playing = playing,
                 finished = finished,
+                previewSource = mrl,
+                loopStart = loopStart,
+                loopEnd = loopEnd,
+                changeLoop = { a, b ->
+                    loopStart = a
+                    loopEnd = b
+                    if (a >= 0 && b > a) player.controls().setTime(a)
+                },
                 scenes = scenes,
                 timeMs = timeMs,
                 durationMs = durationMs,
@@ -478,6 +493,8 @@ private fun PlayerControlsBar(
     isAudio: Boolean,
     playing: Boolean,
     finished: Boolean,
+    previewSource: String,
+    loopStart: Long, loopEnd: Long, changeLoop: (Long, Long) -> Unit,
     scenes: Map<Long, ImageBitmap>,
     timeMs: Long,
     durationMs: Long,
@@ -500,6 +517,20 @@ private fun PlayerControlsBar(
     var showAudioMenu by remember { mutableStateOf(false) }
     var showSubtitleMenu by remember { mutableStateOf(false) }
     var scrubTarget by remember { mutableStateOf<Float?>(null) }
+    var fetched by remember(previewSource) { mutableStateOf<Pair<Long, ImageBitmap>?>(null) }
+    LaunchedEffect(previewSource, isAudio) {
+        if (!isAudio && previewSource.startsWith("file:/")) {
+            androidx.compose.runtime.snapshotFlow { scrubTarget?.toLong()?.div(1000L) }.collectLatest { second ->
+                if (second != null && scenes[second / 5L] == null) {
+                    delay(220)
+                    val image = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching { VlcFrameGrabber.seekPreview(previewSource, second)?.toComposeImageBitmap() }.getOrNull()
+                    }
+                    if (image != null) fetched = second to image
+                }
+            }
+        }
+    }
     val fullscreen = LocalFullscreenController.current
     val trackWord = stringResource(Res.string.player_track)
     val audioTracks = remember(player, trackTick) { player.audioTracks(trackWord) }
@@ -513,7 +544,8 @@ private fun PlayerControlsBar(
             .padding(horizontal = 12.dp, vertical = 4.dp)
     ) {
         scrubTarget?.let { target ->
-            scenes[target.toLong() / 5000L]?.let { thumbnail ->
+            val scene = scenes[target.toLong() / 5000L] ?: fetched?.takeIf { it.first == target.toLong() / 1000L }?.second
+            scene?.let { thumbnail ->
                 Image(thumbnail, "Prévia da cena", Modifier.align(Alignment.CenterHorizontally).size(160.dp, 90.dp))
             }
         }
@@ -603,6 +635,15 @@ private fun PlayerControlsBar(
                     expanded = showRateMenu,
                     onDismissRequest = { showRateMenu = false }
                 ) {
+                    DropdownMenuItem(text = { Text("Marcar A · " + Formatters.duration(timeMs)) },
+                        onClick = { changeLoop(timeMs, -1L); showRateMenu = false })
+                    if (loopStart >= 0) {
+                        DropdownMenuItem(text = { Text("Repetir de " + Formatters.duration(loopStart) + " até aqui") },
+                            enabled = timeMs > loopStart + 500,
+                            onClick = { changeLoop(loopStart, timeMs); showRateMenu = false })
+                        DropdownMenuItem(text = { Text(if (loopEnd > 0) "Parar repetição A–B" else "Limpar marcação") },
+                            onClick = { changeLoop(-1L, -1L); showRateMenu = false })
+                    }
                     listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f).forEach { value ->
                         DropdownMenuItem(
                             text = { Text("${value}x") },

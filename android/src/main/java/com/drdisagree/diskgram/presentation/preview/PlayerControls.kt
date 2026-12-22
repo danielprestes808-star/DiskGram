@@ -139,6 +139,14 @@ fun PlayerControls(
     var position by remember(player) { mutableLongStateOf(player.currentPosition.coerceAtLeast(0)) }
     var scrubTarget by remember(player) { mutableStateOf<Float?>(null) }
     var pendingSeek by remember(player) { mutableStateOf<Long?>(null) }
+    var loopStart by remember(player) { mutableLongStateOf(-1L) }
+    var loopEnd by remember(player) { mutableLongStateOf(-1L) }
+    LaunchedEffect(player, loopStart, loopEnd) {
+        while (loopEnd > loopStart && loopStart >= 0) {
+            if (player.isPlaying && player.currentPosition >= loopEnd) player.seekTo(loopStart)
+            kotlinx.coroutines.delay(150)
+        }
+    }
     var speed by session::speed
     var muted by remember(player) { mutableStateOf(player.volume == 0f) }
     var repeatOne by remember(player) {
@@ -500,6 +508,22 @@ fun PlayerControls(
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp)
                 )
+                Row {
+                    androidx.compose.material3.TextButton({
+                        loopStart = player.currentPosition.coerceAtLeast(0)
+                        loopEnd = -1L
+                        showSpeeds = false
+                    }) { Text(if (loopStart < 0) "Marcar A" else "A · " + Formatters.duration(loopStart)) }
+                    androidx.compose.material3.TextButton({
+                        val end = player.currentPosition
+                        if (end > loopStart + 500) {
+                            loopEnd = end
+                            player.seekTo(loopStart)
+                            showSpeeds = false
+                        }
+                    }, enabled = loopStart >= 0 && position > loopStart + 500) { Text("Repetir até B") }
+                    androidx.compose.material3.TextButton({ loopStart = -1L; loopEnd = -1L }, enabled = loopStart >= 0) { Text("Limpar") }
+                }
                 SPEEDS.forEach { option ->
                     Row(
                         modifier = Modifier

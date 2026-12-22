@@ -48,4 +48,8 @@ main>.tools:first-of-type{margin:22px 0 28px}
 #groups input{width:100%;min-width:0}
 button:disabled{opacity:.6;cursor:wait}
 #list button{min-height:64px}
+#results{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr))}
+#results button{overflow-wrap:anywhere;text-align:left}
+#drives{max-width:100%}
+#progress{min-height:1.4em}
 #list button:focus-visible,.direct:focus-visible{outline:3px solid #63e9ce}

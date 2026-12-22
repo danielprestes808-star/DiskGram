@@ -42,6 +42,22 @@ for ($i=0; $i -lt 50 -and !(Test-Path -LiteralPath $receipt); $i++) { Start-Slee
 if ((Get-Content $receipt) -ne 'OK --dg-profile=work') { throw 'Profile not restored' }
 if (!(Test-Path -LiteralPath $signal)) { throw 'Helper did not signal readiness' }
 Write-Output 'PASS portable, invalid digest, deferred exit, restart, profile'
+# Simulate a startup failure with an isolated launcher and verify restoration.
+$bad = Join-Path $testRoot 'bad/DiskGram'
+New-Item -ItemType Directory -Path "$bad/app","$bad/runtime" -Force | Out-Null
+Set-Content "$bad/app/version.txt" 'broken'
+Set-Content "$bad/runtime/version.txt" 'broken'
+Add-Type -OutputAssembly "$bad/DiskGram.exe" -OutputType WindowsApplication -TypeDefinition 'class BrokenStub { static int Main() { return 13; } }'
+$badPackage = Join-Path $testRoot 'DiskGram-9.1-portable.zip'
+Compress-Archive -LiteralPath $bad -DestinationPath $badPackage
+try {
+    & $scriptFile Restart $launcher $badPackage (Get-FileHash -LiteralPath $badPackage).Hash 2147483647 '.' $signal
+    throw 'Early crash not detected'
+} catch {
+    if ($_.Exception.Message -ne 'Portable startup failed with exit code 13') { throw }
+}
+if ((Get-Content "$root/app/version.txt") -ne $payload) { throw 'Portable rollback failed' }
+Write-Output 'PASS portable rollback after startup failure'
 # Check the Windows Installer arguments and failure handling without installing a real MSI.
 $msi = Join-Path $testRoot 'DiskGram-9.0.msi'
 Set-Content -LiteralPath $msi -Value 'fixture'

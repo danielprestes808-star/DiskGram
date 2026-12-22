@@ -183,6 +183,8 @@ fun DesktopPreviewScreen(
     }.collectAsState(initial = pagedFile)
     val file = liveFile?.takeIf { it.id == pagedFile?.id } ?: pagedFile
     val infoTarget by viewModel.infoTarget.collectAsState()
+    var inspect by remember(file?.id) { mutableStateOf(false) }
+    if (inspect) file?.localPath?.let { WindowsPhotoInsights(it) { inspect = false } }
     var showOverflow by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<DriveFile?>(null) }
     var trashTarget by remember { mutableStateOf<DriveFile?>(null) }
@@ -241,6 +243,10 @@ fun DesktopPreviewScreen(
                 },
                 actions = {
                     file?.let { currentFile ->
+                        if (currentFile.category == FileCategory.IMAGE && currentFile.localPath != null &&
+                            System.getProperty("os.name").startsWith("Windows")) {
+                            androidx.compose.material3.TextButton({ inspect = true }) { Text("Analisar") }
+                        }
                         IconButton(onClick = { viewModel.showInfo(currentFile) }) {
                             Icon(
                                 Icons.Filled.Info,

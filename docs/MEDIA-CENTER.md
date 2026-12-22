@@ -144,3 +144,15 @@ Em Dispositivos, ative o Connect na mesma unidade e pareie os dois aparelhos. Ab
 No remetente, escolha Enviar arquivo ao lado do aparelho. O convite vale por cinco minutos. O destinatário confere nome e tamanho antes de aceitar. Mantenha as janelas abertas até a confirmação. Fechar a janela cancela a transferência local. O convite usa o registro criptografado do Connect no Telegram, portanto é necessária internet para negociar o envio. O conteúdo é transmitido pela rede local e gravado no armazenamento do aplicativo na unidade de destino.
 
 As cópias recebidas permanecem locais. Toque no nome para compartilhar no Android ou abrir a pasta no computador. Excluir remove apenas a cópia recebida. Arquivos homônimos ficam separados. Salve cópias importantes fora do aplicativo antes de remover o perfil ou desinstalar.
+
+## DiskGram 6.5 · Catálogo e aparelhos
+
+No DiskGram Web, a página Telegram agora inclui Minhas unidades. Entre pelo QR, busque a conversa da unidade e, se houver criptografia, use a senha criada para o backup da chave. O catálogo é somente leitura. A consulta percorre o histórico, o que pode demorar em unidades grandes. A sessão lê os registros td1 e tde1 e o estado de pastas TDFS, incluindo arquivos divididos em partes. Arquivos ocultos ou na lixeira não aparecem. Use Bloquear e limpar para fechar a consulta. Encerre a sessão do Telegram ao sair. Arquivos já salvos no computador permanecem nele.
+
+O salvamento direto requer um navegador com seletor de destino compatível. Nos demais, o limite de download é de 64 MiB. Conversas indexadas apenas na galeria de canais não fazem parte da unidade. A senha não é enviada ao Telegram. A chave é usada durante a sessão da aba.
+
+Em Dispositivos, ative o compartilhamento de biblioteca nos dois aparelhos pareados para seguir os ajustes de um deles. A escolha é opcional e local. Evite configurar dois aparelhos para seguir um ao outro. Os parâmetros compartilhados excluem permissões, pastas e segurança. A presença em segundo plano é opcional e periódica. No Android, depende do sistema, conexão e nível de bateria. Use Notificações e atividade para filtrar o histórico e consultar pedidos.
+
+Na Galeria, Comparar avalia até 150 imagens escolhidas manualmente, agrupando imagens com proporções e cores parecidas. Revise as sugestões. Nenhuma exclusão ocorre. No Windows, a ação Analisar da foto local usa OCR e detecção de rostos disponíveis no sistema. Isso não identifica a pessoa. Os álbuns por pessoa continuam na Web.
+
+Nos players Android e desktop, abra o menu de velocidade e marque A. Avance pelo menos meio segundo e indique o final B. Limpe a marcação para sair da repetição. No desktop, mantenha o controle de posição sobre um ponto do vídeo local para solicitar uma prévia ao VLC. Nos fluxos remotos, a prévia depende das cenas já exibidas.

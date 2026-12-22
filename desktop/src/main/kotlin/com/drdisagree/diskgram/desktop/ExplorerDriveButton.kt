@@ -92,6 +92,15 @@ internal fun ExplorerDriveButton(drive: WindowsExplorerDrive) {
                         FilterChip(page == i, { page = i }, { Text(title) })
                     }
                 }
+                if (page == 0 && edit) {
+                    OutlinedButton({
+                        val root = draft.root.ifBlank { File(System.getProperty("user.home"), "DiskGram").absolutePath }
+                        draft = draft.copy(nativeFolder = true, root = root, continuous = false,
+                            shortcut = true, cacheGB = if (draft.cacheGB == 0) 5 else draft.cacheGB)
+                        auto = true
+                    }) { Text("Preparar acesso sob demanda") }
+                    Text("Preenche a pasta nativa, o atalho e a montagem automática. Confira o caminho e os vínculos antes de salvar.", style = MaterialTheme.typography.bodySmall)
+                }
                 if (state.mounted) Text("Desmonte para alterar a configuração.", style = MaterialTheme.typography.bodySmall)
                 key(page) {
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),

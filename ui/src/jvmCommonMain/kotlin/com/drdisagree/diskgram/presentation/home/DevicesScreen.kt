@@ -143,6 +143,13 @@ internal fun DevicesScreen(navigate: (Route) -> Unit) {
                                         Text(if (linked.peers.any { it.nearby != null }) "Receber arquivo na rede local" else "Transferir pela rede local")
                                     }
                                 }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Atividade em segundo plano", Modifier.weight(1f))
+                                    Switch(checked = linked.backgroundActivity, enabled = !linked.busy, onCheckedChange = { active ->
+                                        scope.launch { connect.sync(drive.chatId, backgroundActivity = active) }
+                                    })
+                                }
+                                Text("Atualiza o registro dos aparelhos pareados periodicamente. O sistema pode adiar as consultas para economizar bateria.", style = MaterialTheme.typography.bodySmall)
                                 DeviceIdentity(linked, connect, drive.chatId, scope)
                                 LinkPanel(linked, connect, drive.chatId, scope, channels)
                                 linked.peers.forEach { peer ->
@@ -161,6 +168,17 @@ internal fun DevicesScreen(navigate: (Route) -> Unit) {
                                                 "Aparência, ordenação, idiomas do player e fixados restaurados." else "Atualize e tente novamente."
                                         }
                                     }) { Text("Restaurar aparência e player de ${peer.id.take(6)} · ${peer.sources} fontes") }
+                                }
+                                if (linked.library) {
+                                    Text("Seguir um aparelho substitui automaticamente a aparência, a ordenação, os idiomas do player e os canais fixados deste aparelho. Não muda pastas de backup.", style = MaterialTheme.typography.bodySmall)
+                                    linked.peers.filter { it.paired && it.sources != null && it.id != linked.followDevice }.forEach { peer ->
+                                        TextButton({ scope.launch { connect.sync(drive.chatId, followDevice = peer.id) } }, enabled = !linked.busy) {
+                                            Text("Seguir ajustes de " + peer.alias.ifBlank { peer.id.take(6) })
+                                        }
+                                    }
+                                    if (linked.followDevice.isNotEmpty()) TextButton({
+                                        scope.launch { connect.sync(drive.chatId, followDevice = "") }
+                                    }, enabled = !linked.busy) { Text("Parar de seguir " + linked.followDevice.take(6)) }
                                 }
                                 TextButton({ scope.launch { connect.sync(drive.chatId) } }, enabled = !linked.busy) {
                                     Text("Sincronizar agora")
@@ -309,7 +327,10 @@ private fun SessionsPanel() {
 @Composable
 private fun ActivityJournal(drive: Long, openTransfers: () -> Unit) {
     var show by remember { mutableStateOf(false) }
-    OutlinedButton({ show = true }) { Text("Histórico de atividade") }
+    val connect by koinInject<Continuity>().state.collectAsStateWithLifecycle()
+    val peers = connect.peers.filter { connect.drive == drive && it.paired }
+    val pending = peers.count { it.requested != null || it.nearby != null }
+    OutlinedButton({ show = true }) { Text(if (pending > 0) "Notificações · $pending pedidos" else "Notificações e atividade") }
     if (!show) return
     val channels = koinInject<ChannelBackups>()
     val transfers = koinInject<TransferRepository>()
@@ -328,12 +349,20 @@ private fun ActivityJournal(drive: Long, openTransfers: () -> Unit) {
         }.collectAsState(emptyList())
         events.addAll(tasks.map { Triple(it.updatedAt, "$label · " + it.displayName, section == TransferSection.FAILED) })
     }
-    val visible = events.filter { !failedOnly || it.third }.sortedByDescending { it.first }
+    peers.forEach { peer ->
+        val name = peer.alias.ifBlank { peer.id.take(6) }
+        if (peer.requested != null) events.add(Triple(peer.requested ?: peer.updated, "$name · pedido de atualização", false))
+        if (peer.nearby != null) events.add(Triple(peer.updated, "$name · convite de transferência", false))
+        if (peer.note != null) events.add(Triple(peer.updated, "$name · recado no Connect", false))
+    }
+    var search by remember { mutableStateOf("") }
+    val visible = events.filter { it.second.contains(search.trim(), ignoreCase = true) }.filter { !failedOnly || it.third }.sortedByDescending { it.first }
     val date = remember { java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.getDefault()) }
-    AlertDialog(onDismissRequest = { show = false }, title = { Text("Histórico de atividade") },
+    AlertDialog(onDismissRequest = { show = false }, title = { Text("Notificações e atividade") },
         text = {
             Column {
-                Text("Canais desta unidade e transferências recentes do perfil.")
+                Text("Connect, canais desta unidade e transferências recentes do perfil.", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(search, { search = it }, label = { Text("Filtrar atividade") }, singleLine = true)
                 FilterChip(failedOnly, { failedOnly = !failedOnly }, { Text("Só falhas") })
                 if (unavailable) Text("Parte do histórico está indisponível.")
                 if (visible.isEmpty()) Text("Nenhum evento encontrado.")
