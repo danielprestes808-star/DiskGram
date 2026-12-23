@@ -674,7 +674,10 @@ fun FilesScreen(
                             TopAppBar(
                                 colors = liftedTopAppBarColors(lifted),
                                 title = {
-                                    GlassToolbarTitle { Text(stringResource(Res.string.files)) }
+                                    GlassToolbarTitle {
+                                        Text(if (state.folderId == null) stringResource(Res.string.files) else state.folderName.resolve(),
+                                            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                    }
                                 },
                                 navigationIcon = {
                                     onBack?.let {

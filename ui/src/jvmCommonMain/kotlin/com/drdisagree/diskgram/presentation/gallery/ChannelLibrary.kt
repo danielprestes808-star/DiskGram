@@ -43,16 +43,16 @@ private val shelves = mapOf(Shelf.ALL to "Todos", Shelf.FAVORITES to "Favoritos"
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, onArrivals: (() -> Unit)? = null, home: () -> Unit, service: ChannelBackups = koinInject(),
+internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, onArrivals: (() -> Unit)? = null, home: () -> Unit, embedded: Boolean = false, service: ChannelBackups = koinInject(),
     settings: SettingsRepository = koinInject()) {
     val prefs by settings.preferences.collectAsStateWithLifecycle(UserPreferences())
     val status by service.status.collectAsStateWithLifecycle()
     val revision by service.revision.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom = LocalBottomBarInset.current)) {
+    Column(if (embedded) Modifier.fillMaxSize() else Modifier.fillMaxSize().safeDrawingPadding().padding(bottom = LocalBottomBarInset.current)) {
         val drive = prefs.storageChatId
         if (drive == null) {
-            MediaOriginSelector(GalleryOrigin.CHANNELS, onArrivals, home, select)
+            if (!embedded) MediaOriginSelector(GalleryOrigin.CHANNELS, onArrivals, home, select)
             Text("Escolha uma unidade para carregar o perfil de sincronização.")
             return@Column
         }
@@ -159,13 +159,13 @@ internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, onArrivals: (() -> 
                         Box(Modifier.weight(1f)) {
                             TextButton({ menu = true }) {
                                 Text("Catálogo", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Icon(Icons.Filled.ArrowDropDown, "Trocar origem")
+                                Icon(Icons.Filled.ArrowDropDown, if (embedded) "Opções do catálogo" else "Trocar origem")
                             }
                             DropdownMenu(menu, { menu = false }) {
-                                DropdownMenuItem({ Text("Início da Galeria") }, { menu = false; home() })
+                                if (!embedded) DropdownMenuItem({ Text("Início da Galeria") }, { menu = false; home() })
                                 DropdownMenuItem({ Text("Álbuns por canal") }, { menu = false; albums = true })
                                 if (onArrivals != null) DropdownMenuItem({ Text("Novidades") }, { menu = false; onArrivals() })
-                                MediaSourceItems { menu = false; select(it) }
+                                if (!embedded) MediaSourceItems { menu = false; select(it) }
                                 HorizontalDivider()
                                 DropdownMenuItem({ Text("Atualizar canais") },
                                     { menu = false; service.syncNow(drive) }, enabled = !status.busy && sources.any { it.enabled })

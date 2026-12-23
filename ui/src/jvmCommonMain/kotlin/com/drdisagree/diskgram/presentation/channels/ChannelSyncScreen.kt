@@ -37,32 +37,49 @@ import java.util.Date
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChannelSyncScreen(
-    logsOnly: Boolean, onSync: () -> Unit, onLogs: () -> Unit, onChannels: () -> Unit,
+    logsOnly: Boolean, onSync: () -> Unit, onChannels: () -> Unit,
     onArrivals: (() -> Unit)? = null,
     settings: SettingsRepository = koinInject(), channels: ChannelRepository = koinInject()
 ) {
     val prefs by settings.preferences.collectAsStateWithLifecycle(UserPreferences())
     val drives by remember(channels) { channels.observeChannels() }.collectAsStateWithLifecycle(emptyList())
     val drive = prefs.storageChatId
+    var page by rememberSaveable(drive, logsOnly) { mutableIntStateOf(if (logsOnly) 2 else 1) }
     GlassScaffold(topBar = {
         TopAppBar(title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 BrandMark(Modifier.size(32.dp))
                 Text(if (logsOnly) "Logs de sincronização" else "Canais", style = MaterialTheme.typography.headlineSmall)
             }
-        }, actions = { com.drdisagree.diskgram.presentation.settings.SettingsShortcut() })
+        }, actions = {
+            if (onArrivals != null) TextButton(onClick = onArrivals) { Text("Novidades") }
+            com.drdisagree.diskgram.presentation.settings.SettingsShortcut()
+        })
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(bottom = LocalBottomBarInset.current)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Perfil: ${drives.firstOrNull { it.chatId == drive }?.displayName ?: "nenhuma unidade"}", Modifier.weight(1f))
-                if (onArrivals != null) TextButton(onClick = onArrivals) { Text("Novidades") }
-                TextButton(onClick = onChannels) { Text("Unidades") }
+            PrimaryTabRow(selectedTabIndex = page) {
+                listOf("Biblioteca", "Gerenciar", "Atividade").forEachIndexed { i, label ->
+                    Tab(selected = page == i, onClick = {
+                        if (logsOnly && i == 1) onSync() else page = i
+                    }, text = { Text(label) })
+                }
             }
-            ChannelSyncTabs(logsOnly, onSync, onLogs)
+            if (drive == null || page == 1) {
+                TextButton(onClick = onChannels, modifier = Modifier.fillMaxWidth()) {
+                    Text(drives.firstOrNull { it.chatId == drive }?.displayName ?: "Escolher unidade",
+                        Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text("Trocar unidade")
+                }
+            }
             if (drive == null) {
-                Text("Escolha uma unidade de armazenamento para sincronizar seus canais.", Modifier.padding(24.dp))
+                Text("Escolha uma unidade para sincronizar seus canais.", Modifier.padding(24.dp))
             } else key(drive) {
-                if (logsOnly) ChannelSyncLogsPanel(drive) else ChannelSyncPanel(drive)
+                when (page) {
+                    0 -> com.drdisagree.diskgram.presentation.gallery.ChannelLibrary(
+                        select = {}, home = {}, embedded = true)
+                    1 -> ChannelSyncPanel(drive)
+                    else -> ChannelSyncLogsPanel(drive)
+                }
             }
         }
     }
@@ -85,6 +102,8 @@ internal fun ChannelSyncPanel(drive: Long, backups: ChannelBackups = koinInject(
     var loading by remember(drive) { mutableStateOf(true) }
     var saving by remember(drive) { mutableStateOf(false) }
     var error by remember(drive) { mutableStateOf("") }
+    var advanced by rememberSaveable(drive) { mutableStateOf(false) }
+    var sourceMenu by remember { mutableStateOf(false) }
     var reload by remember(drive) { mutableIntStateOf(0) }
     val subscriptions by remember(drive, backups, reload) {
         backups.observeSelected(drive).catch { error = it.message ?: "Falha ao carregar seleção" }
@@ -216,15 +235,19 @@ internal fun ChannelSyncPanel(drive: Long, backups: ChannelBackups = koinInject(
                         style = MaterialTheme.typography.titleMedium,
                         color = if (selected.isEmpty()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.tertiary
                     )
-                    Text("${selected.size} canal(is) selecionado(s)", style = MaterialTheme.typography.bodyMedium)
+                    Text(if (selected.size == 1) "1 canal selecionado" else "${selected.size} canais selecionados", style = MaterialTheme.typography.bodyMedium)
                     if (status.drive == drive) {
                         if (status.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                         if (status.text.isNotBlank()) Text(if (status.failed) "Sincronização incompleta. Consulte os logs." else status.text, maxLines = 2, color = if (status.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                        Text("${status.copied} indexada(s) · ${status.existing} já existente(s) · ${status.restricted} restrita(s)")
+                        Text("No índice · ${status.copied} novas · ${status.existing} existentes · ${status.restricted} restritas", style = MaterialTheme.typography.bodySmall)
                     } else if (status.busy) Text("Outra unidade está sendo sincronizada. Aguarde a conclusão.")
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { backups.syncNow(drive) }, enabled = !status.busy && !loading && !saving && selected.isNotEmpty()) { Text("Sincronizar agora") }
+                        if (!status.busy) Button(onClick = { backups.syncNow(drive) }, enabled = !status.busy && !loading && !saving && selected.isNotEmpty()) { Text("Sincronizar agora") }
                         if (status.busy && status.drive == drive) OutlinedButton(onClick = { backups.stop(drive) }) { Text("Parar") }
+                        TextButton({ advanced = !advanced }) { Text(if (advanced) "Menos opções" else "Mais opções") }
+                    }
+                    if (advanced) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = {
                             scope.launch {
                                 try { backups.reset(drive); error = "" }
@@ -237,21 +260,28 @@ internal fun ChannelSyncPanel(drive: Long, backups: ChannelBackups = koinInject(
                         }
                         OutlinedButton(onClick = { reload++ }, enabled = !loading && !saving) { Text("Atualizar canais") }
                     }
-                    Text("A galeria salva apenas metadados e miniaturas. Os arquivos ficam no Telegram.", style = MaterialTheme.typography.bodySmall)
+                    Text("O catálogo guarda miniaturas. As mídias ficam no Telegram até serem copiadas para a unidade.", style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }
         if (error.isNotEmpty()) item { Text(error, color = MaterialTheme.colorScheme.error) }
         item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                item { FilterChip(group == null, { group = null }, { Text("Todas") }) }
-                items(SourceGroup.entries.toList()) { option ->
-                    FilterChip(group == option, { group = option }, { Text(option.label) })
+            OutlinedTextField(query, { query = it }, label = { Text("Buscar canal por nome ou ID") },
+                singleLine = true, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box {
+                    OutlinedButton({ sourceMenu = true }) { Text((group?.label ?: "Todas as fontes") + " ▾") }
+                    DropdownMenu(sourceMenu, { sourceMenu = false }) {
+                        DropdownMenuItem({ Text("Todas as fontes") }, { group = null; sourceMenu = false })
+                        SourceGroup.entries.forEach { option ->
+                            DropdownMenuItem({ Text(option.label) }, { group = option; sourceMenu = false })
+                        }
+                    }
                 }
-            }
-            OutlinedTextField(query, { query = it }, label = { Text("Buscar canal por nome ou ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            TextButton(onClick = { save(targets, !allSelected) }, enabled = canEdit && targets.isNotEmpty()) {
-                Text(if (allSelected) "Desmarcar visíveis" else "Selecionar visíveis")
+                TextButton(onClick = { save(targets, !allSelected) }, enabled = canEdit && targets.isNotEmpty()) {
+                    Text(if (allSelected) "Desmarcar visíveis" else "Selecionar visíveis")
+                }
             }
             if (loading || saving) LinearProgressIndicator(Modifier.fillMaxWidth())
         }

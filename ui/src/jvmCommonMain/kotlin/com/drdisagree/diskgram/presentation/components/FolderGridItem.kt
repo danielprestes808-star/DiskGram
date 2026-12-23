@@ -63,10 +63,10 @@ fun FolderGridItem(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(1f),
+                .aspectRatio(1.55f),
             contentAlignment = Alignment.Center
         ) {
-            AuroraFolder(Modifier.size(56.dp))
+            AuroraFolder(Modifier.size(44.dp))
             if (!folder.isHidden && !folder.isArchived) {
                 com.drdisagree.diskgram.presentation.gallery.FolderCover(folder.id)
             }
@@ -87,7 +87,7 @@ fun FolderGridItem(
                 Text(
                     text = folder.name,
                     style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
@@ -116,7 +116,7 @@ fun FolderGridItem(
                 text = folder.contentsLabel(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }

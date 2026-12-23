@@ -93,6 +93,7 @@ fun AppNavHost(
         composable<Route.Home> {
             UnderBottomBar {
                 HomeScreen(
+                    onSearch = { navController.navigateOnce(Route.Search) },
                     onSettings = { navController.navigateOnce(Route.Settings) },
                     onArrivals = { navController.navigateOnce(Route.Arrivals) },
                     onOpenFile = { id, sequence ->
@@ -253,7 +254,6 @@ fun AppNavHost(
                     logsOnly = false,
                     onArrivals = { navController.navigateOnce(Route.Arrivals) },
                     onSync = {},
-                    onLogs = { navController.navigateOnce(Route.SyncLogs) },
                     onChannels = { navController.navigateOnce(Route.Channels) }
                 )
             }
@@ -266,7 +266,6 @@ fun AppNavHost(
                         if (!navController.popBackStack(Route.ChannelSync, inclusive = false))
                             navController.navigateOnce(Route.ChannelSync)
                     },
-                    onLogs = {},
                     onChannels = { navController.navigateOnce(Route.Channels) }
                 )
             }

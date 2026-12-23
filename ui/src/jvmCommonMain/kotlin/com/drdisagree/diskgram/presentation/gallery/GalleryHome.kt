@@ -1,6 +1,8 @@
 package com.drdisagree.diskgram.presentation.gallery
 
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
@@ -84,6 +86,10 @@ internal fun GalleryHome(select: (GalleryOrigin) -> Unit, arrivals: (() -> Unit)
             }.collectAsStateWithLifecycle(null) }
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (mode != "Recentes") TextButton({ back() }) { Text("Voltar") }
+                if (mode == "Recentes") {
+                    com.drdisagree.diskgram.presentation.BrandMark(Modifier.size(30.dp))
+                    Spacer(Modifier.width(10.dp))
+                }
                 Text(if (mode == "Recentes") "Galeria" else mode, Modifier.weight(1f),
                     style = MaterialTheme.typography.headlineSmall)
                 com.drdisagree.diskgram.presentation.settings.SettingsShortcut()
@@ -94,23 +100,53 @@ internal fun GalleryHome(select: (GalleryOrigin) -> Unit, arrivals: (() -> Unit)
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (mode == "Recentes") {
                         item {
-                            Text("Coleções", style = MaterialTheme.typography.titleMedium)
-                            GalleryOrigin.entries.chunked(2).forEach { pair ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    pair.forEach { source ->
-                                        FilledTonalButton({ select(source) }, Modifier.weight(1f)) { Text(source.title) }
+                            var organize by remember { mutableStateOf(false) }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Coleções", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                                Box {
+                                    FilledTonalButton({ organize = true }) {
+                                        Icon(Icons.Filled.Tune, null, Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Organizar")
+                                    }
+                                    DropdownMenu(organize, { organize = false }) {
+                                        for (label in listOf("Dia","Mês","Ano","Aparelhos","Backup","Duplicatas")) {
+                                            if (label == "Aparelhos") HorizontalDivider()
+                                            DropdownMenuItem({ Text(label) }, { organize = false; mode = label })
+                                        }
                                     }
                                 }
                             }
-                            Text("Organizar por", style = MaterialTheme.typography.titleMedium)
-                            listOf(listOf("Dia","Mês","Ano"), listOf("Aparelhos","Backup","Duplicatas")).forEach { row ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    row.forEach { label ->
-                                        OutlinedButton({ mode = label }, Modifier.weight(1f),
-                                            contentPadding = PaddingValues(4.dp)) { Text(label) }
+                            Spacer(Modifier.height(8.dp))
+                            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                val columns = if (maxWidth >= 800.dp) 5 else if (maxWidth < 290.dp) 1 else 2
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    GalleryOrigin.entries.chunked(columns).forEach { pair ->
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            pair.forEach { source ->
+                                                val channel = source == GalleryOrigin.CHANNELS || source == GalleryOrigin.SAVED_CHANNELS
+                                                val icon = when (source) {
+                                                    GalleryOrigin.ALL -> Icons.Filled.PhotoLibrary
+                                                    GalleryOrigin.PHONE -> Icons.Filled.PhoneAndroid
+                                                    GalleryOrigin.COMPUTER -> Icons.Filled.Computer
+                                                    GalleryOrigin.SAVED_CHANNELS -> Icons.Filled.CloudDone
+                                                    GalleryOrigin.CHANNELS -> Icons.Filled.Collections
+                                                }
+                                                Surface(onClick = { select(source) }, modifier = Modifier.weight(1f),
+                                                    shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+                                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                        Icon(icon, null, tint = if (channel) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary)
+                                                        Text(source.title, style = MaterialTheme.typography.titleSmall)
+                                                        if (source == GalleryOrigin.CHANNELS) Text("Disponíveis no Telegram",
+                                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
+                            Spacer(Modifier.height(12.dp))
                         }
                     }
                     val data = groups

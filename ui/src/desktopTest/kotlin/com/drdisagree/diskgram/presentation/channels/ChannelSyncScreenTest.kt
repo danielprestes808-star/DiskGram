@@ -63,6 +63,17 @@ class ChannelSyncScreenTest {
         rule.onNodeWithText("Canal indisponível").assertIsDisplayed()
     }
 
+    @Test fun maintenanceToolsAreOptionalAndSourceFilterIsAccessible() {
+        rule.setContent { MaterialTheme { ChannelSyncPanel(10, backups) } }
+        rule.onNodeWithText("Reindexar").assertDoesNotExist()
+        rule.onNodeWithText("Mais opções").performScrollTo().performClick()
+        rule.onNodeWithText("Reindexar").assertExists()
+        rule.onNodeWithText("Menos opções").performClick()
+        rule.onNodeWithText("Todas as fontes ▾").performScrollTo().performClick()
+        rule.onNodeWithText("Supergrupos").performClick()
+        rule.onNodeWithText("Supergrupos ▾").assertExists()
+    }
+
     @Test fun failedBulkSelectionDisplaysErrorInsteadOfPretendingItSaved() {
         failWrites = true
         rule.setContent { MaterialTheme { ChannelSyncPanel(10, backups) } }
@@ -70,7 +81,7 @@ class ChannelSyncScreenTest {
         rule.onNodeWithText("Selecionar visíveis").performScrollTo().performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithText("Não foi possível salvar a seleção.").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Não foi possível salvar a seleção.").assertExists()
-        rule.onNodeWithText("0 canal(is) selecionado(s)").assertExists()
+        rule.onNodeWithText("0 canais selecionados").assertExists()
         rule.onNodeWithText("Sincronizar agora").assertIsNotEnabled()
     }
 }

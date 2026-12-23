@@ -537,9 +537,9 @@ private fun OnboardingPage(
             .padding(horizontal = PAGE_PADDING, vertical = PAGE_VERTICAL_PADDING)
     ) {
         HeroShape(icon = icon, iconPainter = iconPainter)
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(16.dp))
         StepTitle(title = title, description = description)
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(18.dp))
         content()
     }
 }
@@ -549,16 +549,16 @@ private fun OnboardingPage(
 private fun HeroShape(icon: ImageVector?, iconPainter: Painter?) {
     Box(
         modifier = Modifier
-            .size(96.dp)
-            .clip(MaterialShapes.Cookie9Sided.toShape())
-            .background(
-                color = MaterialTheme.colorScheme.primaryContainer,
-                shape = MaterialShapes.Cookie9Sided.toShape()
-            ),
+            .size(72.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(
+                MaterialTheme.colorScheme.primaryContainer,
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            ))),
         contentAlignment = Alignment.Center
     ) {
         when {
-            iconPainter != null -> com.drdisagree.diskgram.presentation.BrandMark(Modifier.size(76.dp))
+            iconPainter != null -> com.drdisagree.diskgram.presentation.BrandMark(Modifier.size(54.dp))
 
             icon != null -> Icon(
                 imageVector = icon,
@@ -580,7 +580,7 @@ private fun StepTitle(title: String, description: String) {
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.displaySmallEmphasized,
+            style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(Modifier.height(12.dp))

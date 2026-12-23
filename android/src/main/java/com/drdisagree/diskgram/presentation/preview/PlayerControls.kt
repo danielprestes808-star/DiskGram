@@ -508,7 +508,8 @@ fun PlayerControls(
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp)
                 )
-                Row {
+                FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     androidx.compose.material3.TextButton({
                         loopStart = player.currentPosition.coerceAtLeast(0)
                         loopEnd = -1L
@@ -524,27 +525,17 @@ fun PlayerControls(
                     }, enabled = loopStart >= 0 && position > loopStart + 500) { Text("Repetir até B") }
                     androidx.compose.material3.TextButton({ loopStart = -1L; loopEnd = -1L }, enabled = loopStart >= 0) { Text("Limpar") }
                 }
-                SPEEDS.forEach { option ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(
-                                selected = speed == option,
-                                role = Role.RadioButton,
-                                onClick = {
-                                    speed = option
-                                    player.setPlaybackSpeed(option)
-                                    onInteraction()
-                                }
-                            )
-                            .padding(horizontal = 24.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(selected = speed == option, onClick = null)
-                        Text(
-                            text = speedLabel(option),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 16.dp)
+                FlowRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SPEEDS.forEach { option ->
+                        androidx.compose.material3.FilterChip(
+                            selected = speed == option,
+                            onClick = {
+                                speed = option
+                                player.setPlaybackSpeed(option)
+                                onInteraction()
+                            },
+                            label = { Text(speedLabel(option)) }
                         )
                     }
                 }

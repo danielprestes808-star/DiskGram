@@ -49,7 +49,7 @@ enum class TopLevelDestination(
         Icons.AutoMirrored.Outlined.InsertDriveFile,
         Icons.AutoMirrored.Filled.InsertDriveFile
     ),
-    DEVICES(Route.Devices, Res.string.nav_devices, Icons.Outlined.Devices, Icons.Filled.Devices),
+    DEVICES(Route.Devices, Res.string.nav_devices, Icons.Outlined.CloudQueue, Icons.Filled.CloudQueue),
     GALLERY(Route.Gallery, Res.string.nav_gallery, Icons.Outlined.Photo, Icons.Filled.Photo),
     UNIT(Route.Home, Res.string.nav_unit, Icons.Outlined.Home, Icons.Filled.Home),
     SYNC(

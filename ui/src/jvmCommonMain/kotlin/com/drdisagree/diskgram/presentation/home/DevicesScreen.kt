@@ -8,6 +8,8 @@ import com.drdisagree.diskgram.domain.model.TransferSection
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,14 +75,14 @@ internal fun DevicesScreen(navigate: (Route) -> Unit) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 BrandMark(Modifier.size(32.dp))
-                Text("Dispositivos", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall)
+                Text("Nuvem", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall)
                 com.drdisagree.diskgram.presentation.settings.SettingsShortcut()
             }
         }
         item {
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Este dispositivo · $connection", style = MaterialTheme.typography.labelLarge)
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(connection, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
                     Text(drive?.displayName ?: "Selecione uma unidade", style = MaterialTheme.typography.titleLarge)
                     if (drive != null) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -96,14 +98,16 @@ internal fun DevicesScreen(navigate: (Route) -> Unit) {
                             }
                         }
                         Text(if (state.autoBackupEnabled) "Backup automático ativo" else "Backup automático desativado")
-                        state.lastBackupAt?.let { Text("Último backup em " + DateFormat.getDateTimeInstance().format(Date(it))) }
+                        state.lastBackupAt?.let { Text("Último backup · " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)), style = MaterialTheme.typography.bodySmall) }
                     }
-                    Button({ navigate(Route.Channels) }) { Text("Gerenciar unidades") }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton({ navigate(Route.Channels) }) { Text("Unidades") }
                     val handler = androidx.compose.ui.platform.LocalUriHandler.current
                     TextButton({
                         runCatching { handler.openUri("https://danielprestes808-star.github.io/DiskGram/web.html") }
                             .onFailure { result = "Não foi possível abrir o navegador." }
-                    }) { Text("DiskGram Web · Cofre, pessoas e Telegram") }
+                    }) { Text("DiskGram Web") }
+                    }
                     if (drive != null) LocalExplorerDriveControls.current()
                 }
             }
@@ -194,9 +198,13 @@ internal fun DevicesScreen(navigate: (Route) -> Unit) {
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Saúde do DiskGram", style = MaterialTheme.typography.titleLarge)
-                        CoveragePanel(drive.chatId, sync)
-                        RecoveryPanel(drive, navigate)
+                        var details by androidx.compose.runtime.saveable.rememberSaveable(drive.chatId) { mutableStateOf(false) }
+                        Text("Diagnóstico", style = MaterialTheme.typography.titleLarge)
+                        TextButton({ details = !details }) { Text(if (details) "Ocultar detalhes" else "Ver cobertura e recuperação") }
+                        if (details) {
+                            CoveragePanel(drive.chatId, sync)
+                            RecoveryPanel(drive, navigate)
+                        }
                         Text(if (syncing || channelStatus.busy) "Sincronização em andamento" else "Sem sincronização em andamento")
                         Text("${state.localOnlyCount} apenas locais · ${drive.lockedFiles} bloqueados")
                         if (channelStatus.failed && channelStatus.drive == drive.chatId) Text(channelStatus.text,
@@ -325,12 +333,16 @@ private fun SessionsPanel() {
 }
 
 @Composable
-private fun ActivityJournal(drive: Long, openTransfers: () -> Unit) {
+internal fun ActivityJournal(drive: Long, compact: Boolean = false, openTransfers: () -> Unit) {
     var show by remember { mutableStateOf(false) }
     val connect by koinInject<Continuity>().state.collectAsStateWithLifecycle()
     val peers = connect.peers.filter { connect.drive == drive && it.paired }
     val pending = peers.count { it.requested != null || it.nearby != null }
-    OutlinedButton({ show = true }) { Text(if (pending > 0) "Notificações · $pending pedidos" else "Notificações e atividade") }
+    if (compact) IconButton({ show = true }) {
+        BadgedBox(badge = { if (pending > 0) Badge { Text(pending.toString()) } }) {
+            Icon(Icons.Filled.Notifications, "Notificações e atividade")
+        }
+    } else OutlinedButton({ show = true }) { Text(if (pending > 0) "Notificações · $pending pedidos" else "Notificações e atividade") }
     if (!show) return
     val channels = koinInject<ChannelBackups>()
     val transfers = koinInject<TransferRepository>()

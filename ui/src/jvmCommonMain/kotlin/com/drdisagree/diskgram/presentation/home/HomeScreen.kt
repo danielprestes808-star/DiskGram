@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
@@ -178,6 +179,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeScreen(
+    onSearch: () -> Unit,
     onSettings: () -> Unit,
     onArrivals: () -> Unit,
     onOpenFile: (String, PreviewSequence) -> Unit,
@@ -251,7 +253,12 @@ fun HomeScreen(
         snackbarHost = { BottomBarSnackbarHost(snackbarHostState) },
         topBar = {
             LargeFlexibleTopAppBar(
-                title = { Text(stringResource(Res.string.app_name)) },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        com.drdisagree.diskgram.presentation.BrandMark(Modifier.size(28.dp))
+                        Text(stringResource(Res.string.app_name), maxLines = 1)
+                    }
+                },
                 subtitle = {
                     AnimatedVisibility(
                         visible = status != null,
@@ -270,6 +277,11 @@ fun HomeScreen(
                     lastConnectionStatus = status ?: lastConnectionStatus
                 },
                 actions = {
+                    state.activeChannel?.let { unit ->
+                        androidx.compose.runtime.key(unit.chatId) {
+                            ActivityJournal(unit.chatId, compact = true, openTransfers = onOpenTransfers)
+                        }
+                    }
                     IconButton(onClick = onSettings) {
                         Icon(Icons.Filled.Settings, contentDescription = "Ajustes")
                     }
@@ -330,6 +342,28 @@ fun HomeScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                item(key = "quick-access") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.material3.Surface(onClick = onSearch, modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Icon(Icons.Filled.Search, null, tint = MaterialTheme.colorScheme.primary)
+                                Text("Pesquisar arquivos e pastas", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onOpenTransfers, Modifier.weight(1f)) {
+                                Text(when {
+                                    state.failedCount > 0 -> "Revisar falhas (" + state.failedCount + ")"
+                                    state.pendingCount > 0 -> "Na fila (" + state.pendingCount + ")"
+                                    else -> "Transferências"
+                                }, color = if (state.failedCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                            }
+                            TextButton(onArrivals, Modifier.weight(1f)) { Text("Novidades") }
+                        }
+                    }
+                }
                 if (state.showRecentSection) item(key = "arrivals") {
                     com.drdisagree.diskgram.presentation.gallery.Arrivals(onOpenFile, more = onArrivals)
                 }
@@ -939,7 +973,9 @@ private fun StorageCard(slices: List<StorageSlice>, modifier: Modifier = Modifie
             Spacer(Modifier.height(16.dp))
             StorageBar(slices = slices, totalBytes = totalBytes)
             Spacer(Modifier.height(16.dp))
-            StorageLegend(slices = slices, totalBytes = totalBytes)
+            var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+            TextButton({ expanded = !expanded }) { Text(if (expanded) "Ocultar detalhes" else "Ver espaço por tipo") }
+            if (expanded) StorageLegend(slices = slices, totalBytes = totalBytes)
         }
     }
 }
