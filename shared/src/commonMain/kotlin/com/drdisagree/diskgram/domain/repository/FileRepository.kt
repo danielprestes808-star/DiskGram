@@ -43,6 +43,8 @@ interface FileRepository {
     fun memories(drive: Long, monthDay: String, yearStart: Long): Flow<List<DriveFile>> =
         kotlinx.coroutines.flow.flowOf(emptyList())
 
+    fun galleryIndex(drive: Long, recent: Boolean = false): Flow<List<GalleryRecord>> = kotlinx.coroutines.flow.flowOf(emptyList())
+
     fun observeArrivals(drive: Long, limit: Int): Flow<List<DriveFile>> =
         kotlinx.coroutines.flow.flowOf(emptyList())
 
@@ -163,3 +165,8 @@ interface FileRepository {
 
     fun needsLocalCopyConsent(): Boolean
 }
+
+data class GalleryRecord(
+    val id: String, val origin: String, val backupState: String, val createdAt: Long,
+    val addedAt: Long, val contentHash: String?, val sizeBytes: Long
+)

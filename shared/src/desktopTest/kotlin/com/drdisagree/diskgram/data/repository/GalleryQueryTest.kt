@@ -93,6 +93,11 @@ class GalleryQueryTest {
         files.upsert(photo("hidden", taken).copy(origin = FileOrigin.PHONE, isHidden = true))
         files.upsert(photo("trashed", taken).copy(origin = FileOrigin.PHONE, trashedAt = taken))
         val media = listOf(FileCategory.IMAGE, FileCategory.VIDEO, FileCategory.AUDIO)
+        files.upsert(photo("archived", taken).copy(isArchived = true, backupState = BackupState.BACKED_UP))
+        files.upsert(photo("phone", taken).copy(origin = FileOrigin.PHONE, backupState = BackupState.BACKED_UP))
+        assertEquals(listOf("phone"), files.galleryIndex(TEST_CHAT, recent = true).first().map { it.id })
+        assertEquals(setOf("phone", "computer", "unknown", "channel-audio"),
+            files.galleryIndex(TEST_CHAT).first().map { it.id }.toSet())
         for ((origin, expected) in listOf(null to setOf("phone", "computer", "unknown"),
             FileOrigin.PHONE to setOf("phone"), FileOrigin.COMPUTER to setOf("computer"),
             FileOrigin.SYNC_CHANNEL to setOf("channel-audio"))) {
@@ -159,4 +164,15 @@ class GalleryQueryTest {
         modifiedAt = takenAt,
         addedAt = takenAt
     )
+    @Test fun installationTagsAreStableAndScopedToDrive() {
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+        try {
+            val a = mediaFileId(dir, 1)
+            val b = mediaFileId(dir, 1)
+            org.junit.Assert.assertNotEquals(a, b)
+            assertEquals(8, java.util.UUID.fromString(a).version())
+            assertEquals(a.takeLast(8), b.takeLast(8))
+            org.junit.Assert.assertNotEquals(a.takeLast(8), mediaFileId(dir, 2).takeLast(8))
+        } finally { dir.deleteRecursively() }
+    }
 }

@@ -43,7 +43,7 @@ private val shelves = mapOf(Shelf.ALL to "Todos", Shelf.FAVORITES to "Favoritos"
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, onArrivals: (() -> Unit)? = null, service: ChannelBackups = koinInject(),
+internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, onArrivals: (() -> Unit)? = null, home: () -> Unit, service: ChannelBackups = koinInject(),
     settings: SettingsRepository = koinInject()) {
     val prefs by settings.preferences.collectAsStateWithLifecycle(UserPreferences())
     val status by service.status.collectAsStateWithLifecycle()
@@ -52,7 +52,7 @@ internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, onArrivals: (() -> 
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom = LocalBottomBarInset.current)) {
         val drive = prefs.storageChatId
         if (drive == null) {
-            MediaOriginSelector(GalleryOrigin.CHANNELS, onArrivals, select)
+            MediaOriginSelector(GalleryOrigin.CHANNELS, onArrivals, home, select)
             Text("Escolha uma unidade para carregar o perfil de sincronização.")
             return@Column
         }
@@ -132,6 +132,7 @@ internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, onArrivals: (() -> 
                 Cinema(service, drive, channel, group, options.blur, names, revision, status.busy) { theater = false }
             } else {
                 var searching by remember { mutableStateOf(false) }
+                var albums by remember { mutableStateOf(false) }
                 var menu by remember { mutableStateOf(false) }
                 var panel by remember { mutableStateOf(false) }
                 val kinds = mapOf("" to "Tudo", ChannelKind.IMAGE to "Fotos", ChannelKind.VIDEO to "Vídeos",
@@ -161,6 +162,8 @@ internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, onArrivals: (() -> 
                                 Icon(Icons.Filled.ArrowDropDown, "Trocar origem")
                             }
                             DropdownMenu(menu, { menu = false }) {
+                                DropdownMenuItem({ Text("Início da Galeria") }, { menu = false; home() })
+                                DropdownMenuItem({ Text("Álbuns por canal") }, { menu = false; albums = true })
                                 if (onArrivals != null) DropdownMenuItem({ Text("Novidades") }, { menu = false; onArrivals() })
                                 MediaSourceItems { menu = false; select(it) }
                                 HorizontalDivider()
@@ -239,6 +242,47 @@ internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, onArrivals: (() -> 
                         }
                     }
                 }
+                if (!searching && channel == null && sources.any { it.enabled }) {
+                    TextButton({ albums = true }, Modifier.padding(horizontal = 8.dp)) {
+                        Icon(Icons.Filled.Collections, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Álbuns por canal")
+                    }
+                }
+                if (albums) AlertDialog(onDismissRequest = { albums = false },
+                    title = { Text("Álbuns por canal") }, confirmButton = {
+                        TextButton({ albums = false }) { Text("Fechar") }
+                    }, text = {
+                        LazyColumn(Modifier.heightIn(max = 480.dp)) {
+                            SourceGroup.entries.forEach { type ->
+                                val list = sources.filter { it.enabled && it.group == type }.sortedBy { it.title }
+                                if (list.isNotEmpty()) {
+                                    item { Text(type.label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
+                                    items(list, key = { it.id }) { source ->
+                                        val cover by produceState<ChannelEntry?>(null, drive, source.id, options.blur) {
+                                            if (!options.blur) try {
+                                                value = service.entries(drive, source.id, "", "", 0,
+                                                    MediaFilter(arrivalLimit = 6)).firstOrNull { it.thumb != null }
+                                            } catch (e: CancellationException) { throw e }
+                                            catch (_: Exception) { value = null }
+                                        }
+                                        ListItem(modifier = Modifier.clickable {
+                                            clearFilters()
+                                            group = type
+                                            channel = source.id
+                                            albums = false
+                                        }, headlineContent = { Text(source.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                                            leadingContent = {
+                                                if (!options.blur && cover?.thumb != null)
+                                                    AsyncImage(cover?.thumb, null, Modifier.size(52.dp), contentScale = ContentScale.Crop)
+                                                else Icon(Icons.Filled.Collections, "Álbum")
+                                            })
+                                    }
+                                }
+                            }
+                            if (sources.none { it.enabled }) item { Text("Nenhum canal selecionado.") }
+                        }
+                    })
                 if (showFilters) LibraryFilters(filter, options, { filter = it }, { configure(it) }) { showFilters = false }
                 if (pin) PinDialog(service, drive, { pin = false }) {
                     pin = false

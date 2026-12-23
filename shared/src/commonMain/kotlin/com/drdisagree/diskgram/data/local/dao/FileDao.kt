@@ -20,6 +20,12 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface FileDao {
+    @Query("""SELECT id,origin,backupState,createdAt,addedAt,contentHash,sizeBytes FROM files
+        WHERE chatId=:drive AND trashedAt IS NULL AND isHidden=0 AND isArchived=0
+        AND category IN ('IMAGE','VIDEO','AUDIO') AND (:recent=0 OR backupState='BACKED_UP')
+        ORDER BY addedAt DESC,id LIMIT CASE WHEN :recent=1 THEN 30 ELSE -1 END""")
+    fun galleryIndex(drive: Long, recent: Boolean = false): Flow<List<com.drdisagree.diskgram.domain.repository.GalleryRecord>>
+
     @Query("""SELECT origin, SUM(CASE WHEN category='IMAGE' THEN 1 ELSE 0 END) AS photos,
         SUM(CASE WHEN category='VIDEO' THEN 1 ELSE 0 END) AS videos,
         SUM(CASE WHEN category='AUDIO' THEN 1 ELSE 0 END) AS audio

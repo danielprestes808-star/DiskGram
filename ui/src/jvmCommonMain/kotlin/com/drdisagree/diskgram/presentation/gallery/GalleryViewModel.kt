@@ -90,7 +90,7 @@ class GalleryViewModel(
     }.getOrNull()
 
     private val albumFolderId: String? = route?.folderId
-    private val isAlbumView: Boolean = route != null
+    val isAlbumView: Boolean = route != null
 
     private val origin = savedStateHandle.getStateFlow("mediaOrigin",
         GalleryOrigin.entries.firstOrNull { it.origin?.name == route?.origin } ?: GalleryOrigin.ALL)

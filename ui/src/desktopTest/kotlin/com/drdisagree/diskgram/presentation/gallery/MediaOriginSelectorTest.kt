@@ -34,4 +34,15 @@ class MediaOriginSelectorTest {
             current = next
         }
     }
+    @Test fun collectionsSeparateCopiesDevicesDatesAndFailures() {
+        val a = com.drdisagree.diskgram.domain.repository.GalleryRecord(
+            "00000000-0000-8000-8000-00d612345678", "PHONE", "BACKED_UP", 1000, 1000, "hash", 25)
+        val b = a.copy(id = "legacy", createdAt = 90000000000L, backupState = "FAILED")
+        val list = listOf(a, b, a.copy(id = "other", sizeBytes = 1), b.copy(id = "missing", contentHash = null))
+        org.junit.Assert.assertEquals(listOf(a,b), galleryGroups(list, "Duplicatas").values.single())
+        org.junit.Assert.assertEquals(2, galleryGroups(list, "Recentes").values.single().size)
+        org.junit.Assert.assertEquals(2, galleryGroups(list, "Backup")["Erro"]?.size)
+        org.junit.Assert.assertEquals(2, galleryGroups(list, "Aparelhos").size)
+        for (mode in listOf("Ano","Mês","Dia")) org.junit.Assert.assertEquals(2, galleryGroups(list, mode).size)
+    }
 }

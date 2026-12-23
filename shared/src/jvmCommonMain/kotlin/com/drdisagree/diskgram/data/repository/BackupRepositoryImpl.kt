@@ -312,7 +312,7 @@ class BackupRepositoryImpl(
         val media = mediaMetadataExtractor.extract(source, mime)
         val now = System.currentTimeMillis()
         val entity = FileEntity(
-            id = UUID.randomUUID().toString(),
+            id = mediaFileId(storagePaths.filesDir, chatId),
             chatId = chatId,
             folderId = folderId,
             name = fileDao.freeNameIn(folderId, source.name),
@@ -418,4 +418,18 @@ class BackupRepositoryImpl(
         private const val TAG = "BackupRepository"
         private const val ENQUEUE_BATCH = 500
     }
+}
+
+// UUIDv8 keeps the existing manifest format. A random per-drive installation tag
+// travels with the file without publishing a machine name or hardware identifier.
+@Synchronized
+internal fun mediaFileId(root: java.io.File, drive: Long?): String {
+    val random = UUID.randomUUID().toString()
+    if (drive == null) return random
+    val tag = runCatching {
+        val marker = java.io.File(root, "gallery-source-" + drive)
+        if (!marker.exists()) marker.writeText(UUID.randomUUID().toString().take(8))
+        marker.readText().takeIf { it.matches(Regex("[0-9a-f]{8}")) }
+    }.getOrNull() ?: return random
+    return random.replaceRange(14, 15, "8").replaceRange(26, 36, "d6" + tag)
 }

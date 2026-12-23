@@ -190,6 +190,8 @@ class FileRepositoryImpl(
     override fun memories(drive: Long, monthDay: String, yearStart: Long): Flow<List<DriveFile>> =
         fileDao.memories(drive, monthDay, yearStart).map { list -> list.map { it.toDomain() } }
 
+    override fun galleryIndex(drive: Long, recent: Boolean) = fileDao.galleryIndex(drive, recent)
+
     override fun observeArrivals(drive: Long, limit: Int): Flow<List<DriveFile>> =
         fileDao.observeArrivals(drive, limit).map { rows -> rows.map { it.toDomain() } }
 
@@ -610,9 +612,10 @@ class FileRepositoryImpl(
         val mime = MimeTypes.fromFileName(name)
         val now = System.currentTimeMillis()
         val capturedAt = mediaMetadataExtractor.extract(source, mime).capturedAt
+        val drive = activeChannel.id()
         val entity = FileEntity(
-            id = UUID.randomUUID().toString(),
-            chatId = activeChannel.id(),
+            id = mediaFileId(storagePaths.filesDir, drive),
+            chatId = drive,
             folderId = folderId,
             name = name,
             sizeBytes = source.length(),

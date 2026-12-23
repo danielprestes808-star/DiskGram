@@ -207,7 +207,7 @@ private fun DayHeaderRow(dayStartMillis: Long, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun MediaOriginSelector(selected: GalleryOrigin, onArrivals: (() -> Unit)? = null, onSelect: (GalleryOrigin) -> Unit) {
+internal fun MediaOriginSelector(selected: GalleryOrigin, onArrivals: (() -> Unit)? = null, home: (() -> Unit)? = null, onSelect: (GalleryOrigin) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
@@ -217,6 +217,7 @@ internal fun MediaOriginSelector(selected: GalleryOrigin, onArrivals: (() -> Uni
                 Icon(Icons.Filled.ArrowDropDown, "Trocar origem")
             }
             DropdownMenu(expanded, { expanded = false }) {
+                if (home != null) DropdownMenuItem({ Text("Início da Galeria") }, { expanded = false; home() })
                 MediaSourceItems { expanded = false; onSelect(it) }
             }
         }
@@ -443,8 +444,14 @@ fun GalleryScreen(
     viewModel: GalleryViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var home by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(!viewModel.isAlbumView) }
+    if (home) {
+        GalleryHome({ viewModel.setOrigin(it); home = false }, onArrivals, onOpenFile, onOpenDrives)
+        return
+    }
+    AppBackHandler(enabled = !viewModel.isAlbumView && !state.selectionMode) { home = true }
     if (state.origin == GalleryOrigin.CHANNELS) {
-        ChannelLibrary(viewModel::setOrigin, onArrivals)
+        ChannelLibrary(viewModel::setOrigin, onArrivals, { home = true })
         return
     }
     val media = viewModel.pagedMedia.collectAsLazyPagingItems()
@@ -903,7 +910,7 @@ fun GalleryScreen(
                                 exit = shrinkVertically() + fadeOut()
                             ) {
                                 Column {
-                                    MediaOriginSelector(state.origin, onArrivals, viewModel::setOrigin)
+                                    MediaOriginSelector(state.origin, onArrivals, { home = true }, viewModel::setOrigin)
                                     GalleryTabSelector(
                                         selected = state.tab,
                                         onSelect = viewModel::setTab
@@ -1169,7 +1176,7 @@ fun GalleryScreen(
                                                 file = file,
                                                 sourceLabel = stringResource(GalleryOrigin.entries
                                                     .firstOrNull { it.origin == file.origin }?.labelRes
-                                                    ?: Res.string.files_origin_unknown),
+                                                    ?: Res.string.files_origin_unknown) + " · " + backupLabel(file.backupState.name),
                                                 selected = file.id in state.selection,
                                                 checked = file.id in state.selection && ticks,
                                                 selectionMode = state.selectionMode,
@@ -1256,7 +1263,7 @@ fun GalleryScreen(
                                                 file = file,
                                                 sourceLabel = stringResource(GalleryOrigin.entries
                                                     .firstOrNull { it.origin == file.origin }?.labelRes
-                                                    ?: Res.string.files_origin_unknown),
+                                                    ?: Res.string.files_origin_unknown) + " · " + backupLabel(file.backupState.name),
                                                 selected = file.id in state.selection,
                                                 checked = file.id in state.selection && ticks,
                                                 compact = true,
