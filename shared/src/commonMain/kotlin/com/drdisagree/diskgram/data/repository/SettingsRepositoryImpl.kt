@@ -1,6 +1,7 @@
 package com.drdisagree.diskgram.data.repository
 
 import androidx.datastore.core.DataStore
+import com.drdisagree.diskgram.domain.model.changedSettings
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import com.drdisagree.diskgram.core.crypto.CredentialCipher
@@ -25,8 +26,15 @@ class SettingsRepositoryImpl(
 
     override suspend fun update(transform: (UserPreferences) -> UserPreferences) {
         dataStore.edit { mutable ->
-            val updated = transform(mutable.toUserPreferences())
+            val before = mutable.toUserPreferences()
+            val updated = transform(before)
+            val changed = before.changedSettings(updated)
             mutable.write(updated)
+            if (changed.isNotEmpty()) {
+                mutable[PreferenceKeys.SETTINGS_HISTORY] =
+                    (changed + before.settingsHistory.lines()).filter { it.isNotBlank() }
+                        .distinct().take(12).joinToString("\n")
+            }
         }
     }
 
@@ -112,6 +120,8 @@ class SettingsRepositoryImpl(
             themeColor = this[PreferenceKeys.THEME_COLOR]
                 ?.let { runCatching { enumValueOf<ThemeColor>(it) }.getOrNull() }
                 ?: ThemeColor.BLUE.takeIf { this[PreferenceKeys.DYNAMIC_COLOR] == false },
+            settingsPins = this[PreferenceKeys.SETTINGS_PINS].orEmpty(),
+            settingsHistory = this[PreferenceKeys.SETTINGS_HISTORY].orEmpty(),
             startTab = this[PreferenceKeys.START_TAB] ?: defaults.startTab,
             galleryFirst = this[PreferenceKeys.GALLERY_FIRST] ?: defaults.galleryFirst,
             themeStyle = enumOrDefault(this[PreferenceKeys.THEME_STYLE], defaults.themeStyle),
@@ -219,6 +229,7 @@ class SettingsRepositoryImpl(
             remove(PreferenceKeys.THEME_COLOR)
         }
         remove(PreferenceKeys.DYNAMIC_COLOR)
+        this[PreferenceKeys.SETTINGS_PINS] = prefs.settingsPins
         this[PreferenceKeys.START_TAB] = prefs.startTab
         this[PreferenceKeys.GALLERY_FIRST] = prefs.galleryFirst
         this[PreferenceKeys.THEME_STYLE] = prefs.themeStyle.name

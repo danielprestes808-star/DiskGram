@@ -43,12 +43,13 @@ class ExplorerWebDavTest {
         val sample = File(dir,"movie.mp4").apply { writeText("abcdefghijkl") }
         val chat = BackupChannel(31, "Origem", false)
         val account = -System.nanoTime()
+        var checks = 0
         val client = object : TelegramClient by unused() {
             override val authState = MutableStateFlow<TelegramAuthState>(TelegramAuthState.Ready)
             override suspend fun getCurrentUser() = TelegramUser(account,"test","",null,"",false)
             override suspend fun conversationChoices() = listOf(chat)
             override suspend fun backupChannels() = listOf(chat)
-            override suspend fun permitsExplorer(chatId: Long) = true
+            override suspend fun permitsExplorer(chatId: Long): Boolean { checks++; return true }
             override suspend fun channelMediaPage(source: Long, cursor: Long) =
                 RemoteDocumentPage(listOf(RemoteDocument(31, 9, "remote", "unique", sample.name, "video/mp4",12,"",1)),0)
         }
@@ -92,12 +93,14 @@ class ExplorerWebDavTest {
             library.select(chat,true)
             assertTrue(backups.run(-1))
             dav.start()
+            val before = checks
             val root = request("","PROPFIND","Depth","1")
             assertEquals(207,root.statusCode())
             assertTrue(root.body().contains("Conversas do Telegram"))
             val data = request("movie.mp4","GET","Range","bytes=3-6")
             assertEquals(206,data.statusCode()); assertEquals("defg",data.body())
             val snapshot = dav.snapshot(false)
+            assertEquals(before, checks)
             assertEquals(1, snapshot.size)
             val endpoint = dav.projectionUrl.removePrefix(URI(dav.url).path)
             assertEquals("defg", request(endpoint + snapshot.single().key, "GET", "Range", "bytes=3-6").body())
@@ -130,6 +133,8 @@ class ExplorerWebDavTest {
             }
             val origin = "Conversas%20do%20Telegram/Por%20conversa/Origem%20(31)/V%C3%ADdeos/"
             assertTrue(request(origin,"PROPFIND","Depth","1").body().contains("movie.mp4"))
+            assertTrue(checks > before)
+            assertEquals(200, request(origin+"31_9%20-%20movie.mp4","HEAD").statusCode())
             assertEquals(403,request(origin+"31_9%20-%20movie.mp4","DELETE").statusCode())
             assertEquals(403,request("Conversas%20do%20Telegram/Por%20tipo/V%C3%ADdeos/","DELETE").statusCode())
             dav.readOnly = true

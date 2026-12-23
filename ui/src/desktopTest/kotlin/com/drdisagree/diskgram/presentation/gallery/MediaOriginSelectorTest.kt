@@ -45,4 +45,12 @@ class MediaOriginSelectorTest {
         org.junit.Assert.assertEquals(2, galleryGroups(list, "Aparelhos").size)
         for (mode in listOf("Ano","Mês","Dia")) org.junit.Assert.assertEquals(2, galleryGroups(list, mode).size)
     }
+    @Test fun settingsSearchAndResetPreserveSecurityAndBackupSelection() {
+        val prefs = com.drdisagree.diskgram.domain.model.UserPreferences(autoBackupEnabled = true,
+            backupWifiOnly = true, appLockEnabled = true, backupIntervalHours = 12, backupFolders = setOf("pictures"))
+        val result = com.drdisagree.diskgram.presentation.settings.resetCategory(
+            com.drdisagree.diskgram.presentation.settings.SettingsSectionType.BACKUP, prefs)
+        org.junit.Assert.assertEquals(prefs.copy(backupIntervalHours = 24), result)
+        org.junit.Assert.assertTrue(com.drdisagree.diskgram.presentation.settings.settingsMatch("wifi automatico", "Automático Wi-Fi"))
+    }
 }

@@ -245,6 +245,25 @@ fun SettingsSectionScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    var reset by remember { mutableStateOf(false) }
+    val resetDescription = when (section) {
+        SettingsSectionType.BACKUP -> "intervalo, tamanho máximo e estrutura de pastas"
+        SettingsSectionType.STORAGE -> "limite de cache"
+        SettingsSectionType.APPEARANCE -> "tema, cores, densidade, telas iniciais e grades"
+        SettingsSectionType.PLAYBACK -> "reprodução em segundo plano e streaming"
+        SettingsSectionType.NOTIFICATIONS -> "avisos de backup e falhas"
+        SettingsSectionType.ADVANCED -> "tentativas e transferências simultâneas"
+        else -> null
+    }
+    if (reset && resetDescription != null) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { reset = false },
+        title = { Text("Restaurar padrões?") },
+        text = { Text("Voltar aos valores originais de " + resetDescription + ". Seus arquivos serão mantidos.") },
+        dismissButton = { androidx.compose.material3.TextButton({ reset = false }) { Text("Cancelar") } },
+        confirmButton = { androidx.compose.material3.TextButton({
+            reset = false
+            viewModel.update { resetCategory(section, it) }
+        }) { Text("Restaurar") } })
     var confirmLogout by remember { mutableStateOf(false) }
     var confirmClearCache by remember { mutableStateOf(false) }
 
@@ -335,6 +354,9 @@ fun SettingsSectionScreen(
                     )
                     SettingsSectionType.ABOUT -> AboutSection(state, viewModel)
                 }
+                if (resetDescription != null) androidx.compose.material3.TextButton(
+                    { reset = true }, Modifier.padding(16.dp)
+                ) { Text("Restaurar padrões desta seção") }
                 Spacer(Modifier.height(24.dp + padding.calculateBottomPadding()))
             }
             VerticalScrollbar(scrollState, PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()))
@@ -1446,4 +1468,22 @@ private fun ChannelCriteria() {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
+}
+
+internal fun resetCategory(section: SettingsSectionType, p: com.drdisagree.diskgram.domain.model.UserPreferences): com.drdisagree.diskgram.domain.model.UserPreferences {
+    val d = com.drdisagree.diskgram.domain.model.UserPreferences()
+    return when (section) {
+        SettingsSectionType.BACKUP -> p.copy(backupIntervalHours = d.backupIntervalHours,
+            backupMaxFileSizeMb = d.backupMaxFileSizeMb, keepFolderStructure = d.keepFolderStructure)
+        SettingsSectionType.STORAGE -> p.copy(maxCacheSizeMb = d.maxCacheSizeMb)
+        SettingsSectionType.APPEARANCE -> p.copy(theme = d.theme, themeColor = d.themeColor,
+            themeStyle = d.themeStyle, galleryFirst = d.galleryFirst, startTab = d.startTab,
+            liquidGlass = d.liquidGlass, gridSize = d.gridSize, viewMode = d.viewMode,
+            galleryViewMode = d.galleryViewMode, albumGridSize = d.albumGridSize,
+            galleryGridSize = d.galleryGridSize, layoutDensity = d.layoutDensity)
+        SettingsSectionType.PLAYBACK -> p.copy(backgroundPlayback = d.backgroundPlayback, streamBeforeDownload = d.streamBeforeDownload)
+        SettingsSectionType.NOTIFICATIONS -> p.copy(backupNotifications = d.backupNotifications, failureNotifications = d.failureNotifications)
+        SettingsSectionType.ADVANCED -> p.copy(transferRetryCount = d.transferRetryCount, transferConcurrency = d.transferConcurrency)
+        else -> p
+    }
 }

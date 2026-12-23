@@ -11,6 +11,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import androidx.navigation.NavDestination.Companion.hasRoute
 import com.drdisagree.diskgram.resources.Res
 import com.drdisagree.diskgram.resources.album_not_in_folder
 import com.drdisagree.diskgram.presentation.channels.ChannelsScreen
@@ -275,7 +276,16 @@ fun AppNavHost(
         }
         composable<Route.Settings> {
             UnderBottomBar {
+                val from = navController.previousBackStackEntry?.destination
                 SettingsScreen(
+                    suggested = when {
+                        from?.hasRoute<Route.Files>() == true -> SettingsSectionType.STORAGE
+                        from?.hasRoute<Route.Gallery>() == true -> SettingsSectionType.APPEARANCE
+                        from?.hasRoute<Route.ChannelSync>() == true -> SettingsSectionType.BACKUP
+                        from?.hasRoute<Route.Devices>() == true -> SettingsSectionType.SECURITY
+                        else -> null
+                    },
+                    navigate = { navController.navigateOnce(it) },
                     onBack = { navController.popBackStackOnce() },
                     onOpenSection = { section ->
                         navController.navigateOnce(Route.SettingsSection(section.name))

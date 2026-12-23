@@ -119,6 +119,7 @@ import com.drdisagree.diskgram.presentation.navigation.AppNavHost
 import com.drdisagree.diskgram.presentation.navigation.BottomBarHeight
 import com.drdisagree.diskgram.presentation.navigation.LocalBottomBarHeight
 import com.drdisagree.diskgram.presentation.navigation.Route
+import com.drdisagree.diskgram.presentation.navigation.navigateOnce
 import com.drdisagree.diskgram.presentation.navigation.TopLevelDestination
 import com.drdisagree.diskgram.presentation.platform.LocalAppVersion
 import com.drdisagree.diskgram.presentation.platform.LocalPlatformCapabilities
@@ -507,6 +508,7 @@ private fun MainScaffold(
         ) {
             val navBackdrop = if (LocalLiquidGlass.current) rememberGlassBackdrop() else null
             CompositionLocalProvider(
+                com.drdisagree.diskgram.presentation.settings.LocalSettingsShortcut provides { navController.navigateOnce(Route.Settings) },
                 com.drdisagree.diskgram.presentation.gallery.LocalFolderTabs provides tabs,
                 LocalBottomBarHeight provides if (showRail) 0.dp else BottomBarHeight
             ) {
@@ -692,7 +694,7 @@ private fun DesktopSidebar(
             }
             Spacer(Modifier.height(16.dp))
             destinations
-                .filter { it == TopLevelDestination.LOG || it == TopLevelDestination.OPTIONS }
+                .filter { it == TopLevelDestination.LOG }
                 .forEach { destination ->
                     SidebarDestinationItem(
                         destination = destination,
@@ -701,6 +703,11 @@ private fun DesktopSidebar(
                     )
                     Spacer(Modifier.height(4.dp))
                 }
+        }
+        if (TopLevelDestination.OPTIONS in destinations) {
+            SidebarDestinationItem(TopLevelDestination.OPTIONS,
+                selected = selectedDestination.belongsTo(TopLevelDestination.OPTIONS, rail = true),
+                onClick = { onNavigate(TopLevelDestination.OPTIONS) })
         }
         Text(
             text = stringResource(Res.string.desktop_sidebar_footer),

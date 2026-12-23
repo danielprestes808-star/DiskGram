@@ -32,8 +32,8 @@ internal class ExplorerIndex(val titles: Map<Long, String>, entries: List<Channe
         folders.getOrPut(parent) { linkedSetOf() }.add(name)
         return if (parent.isEmpty()) name else "$parent/$name"
     }
-    private fun add(path: String, item: ChannelEntry) {
-        val name = "${item.chat}_${item.message} - " + FileNameUtils.sanitize(item.name).takeLast(160).trimEnd(' ', '.')
+    private fun displayName(item: ChannelEntry) = "${item.chat}_${item.message} - " + FileNameUtils.sanitize(item.name).takeLast(160).trimEnd(' ', '.')
+    private fun add(path: String, name: String, item: ChannelEntry) {
         files.getOrPut(path) { linkedMapOf() }[name] = item
     }
     init {
@@ -41,6 +41,7 @@ internal class ExplorerIndex(val titles: Map<Long, String>, entries: List<Channe
             folder(folder("", "Por conversa"), FileNameUtils.sanitize(title).take(90) + " ($id)")
         }
         items.forEachIndexed { index, entry ->
+            val name = displayName(entry)
             val type = when (entry.kind) {
                 ChannelKind.IMAGE -> "Fotos"
                 ChannelKind.VIDEO -> "Vídeos"
@@ -49,13 +50,13 @@ internal class ExplorerIndex(val titles: Map<Long, String>, entries: List<Channe
                 else -> if (FileCategory.fromMimeType(entry.mime) == FileCategory.ARCHIVE) "Compactados" else "Documentos"
             }
             val date = Instant.ofEpochSecond(entry.date).atZone(ZoneOffset.UTC)
-            add(folder(byChat.getValue(entry.chat), type), entry)
-            add(folder(folder("", "Por tipo"), type), entry)
-            add(folder(folder(folder("", "Por data"), date.year.toString()), date.monthValue.toString().padStart(2, '0')), entry)
-            if (entry.favorite) add(folder("", "Favoritos"), entry)
-            if (index < 200) add(folder("", "Recentes"), entry)
-            if (entry.played == 0L) add(folder("", "Sem reprodução"), entry)
-            if (entry.album.isNotBlank()) add(folder(folder("", "Álbuns"), FileNameUtils.sanitize(entry.album).trimEnd(' ', '.').ifEmpty { "_" }), entry)
+            add(folder(byChat.getValue(entry.chat), type), name, entry)
+            add(folder(folder("", "Por tipo"), type), name, entry)
+            add(folder(folder(folder("", "Por data"), date.year.toString()), date.monthValue.toString().padStart(2, '0')), name, entry)
+            if (entry.favorite) add(folder("", "Favoritos"), name, entry)
+            if (index < 200) add(folder("", "Recentes"), name, entry)
+            if (entry.played == 0L) add(folder("", "Sem reprodução"), name, entry)
+            if (entry.album.isNotBlank()) add(folder(folder("", "Álbuns"), FileNameUtils.sanitize(entry.album).trimEnd(' ', '.').ifEmpty { "_" }), name, entry)
         }
     }
 }
@@ -83,6 +84,11 @@ internal class ExplorerConversations(
         prefs.flush()
         invalidated = true
     }
+
+    // Root enumeration must never wait on the media index mutex or Telegram.
+    // Only the virtual folder name is exposed here. Contents still require index().
+    suspend fun hasSources(): Boolean =
+        selected().isNotEmpty() || (filter.gallery && service.selected(drive).any { it.enabled })
 
     suspend fun index(): ExplorerIndex = mutex.withLock {
         val now = System.nanoTime()

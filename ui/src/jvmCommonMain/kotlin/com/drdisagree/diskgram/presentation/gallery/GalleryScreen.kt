@@ -868,6 +868,7 @@ fun GalleryScreen(
                                 }
                             },
                             actions = {
+                                if (state.albumTitle == null) com.drdisagree.diskgram.presentation.settings.SettingsShortcut()
                                 if (state.albumTitle == null) PhotoReview()
                                 val showSort = state.isAlbumView || state.tab != GalleryTab.ALBUMS
                                 val showRefresh = !LocalPlatformCapabilities.current.supportsPullToRefresh

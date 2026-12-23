@@ -106,7 +106,7 @@ internal class ExplorerWebDav(
         val entries = files.observeFiles(FileQuerySpec(folderId = node.id, filterByFolder = true)).first()
         val regular = folders.map { Node(it.id, node.id, it.name, it.modifiedAt) } +
             entries.map { Node(it.id, node.id, it.name, it.modifiedAt, it) }
-        if (node != root || conversations.index().titles.isEmpty()) return regular
+        if (node != root || !conversations.hasSources()) return regular
         val label = com.drdisagree.diskgram.core.files.FileNameUtils.uniqueName("Conversas do Telegram") { candidate -> regular.any { it.name.equals(candidate, true) } }
         return regular + Node(null, null, label, 0, library = true)
     }
@@ -142,7 +142,26 @@ internal class ExplorerWebDav(
 
     private suspend fun find(parts: List<String>): Node? {
         var node = root
-        for (part in parts) node = children(node).firstOrNull { it.name.equals(part, true) } ?: return null
+        for (part in parts) {
+            if (node.file != null) return null
+            if (!node.library) {
+                node = children(node).firstOrNull { it.name.equals(part, true) } ?: return null
+                continue
+            }
+            // Metadata probes for a single file must not materialize all its siblings.
+            val view = conversations.index()
+            val dir = view.folders[node.branch]?.firstOrNull { it.equals(part, true) }
+            if (dir != null) {
+                node = Node(null, null, dir, 0, library = true,
+                    branch = if (node.branch.isEmpty()) dir else node.branch + "/" + dir)
+            } else {
+                val entries = view.files[node.branch] ?: return null
+                val key = if (part in entries) part else entries.keys.firstOrNull { it.equals(part, true) } ?: return null
+                val entry = entries.getValue(key)
+                val file = entry.file()
+                node = Node(file.id, null, key, file.modifiedAt, file, library = true, entry = entry)
+            }
+        }
         return node
     }
 

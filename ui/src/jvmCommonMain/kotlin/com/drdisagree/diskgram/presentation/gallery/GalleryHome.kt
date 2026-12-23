@@ -86,6 +86,7 @@ internal fun GalleryHome(select: (GalleryOrigin) -> Unit, arrivals: (() -> Unit)
                 if (mode != "Recentes") TextButton({ back() }) { Text("Voltar") }
                 Text(if (mode == "Recentes") "Galeria" else mode, Modifier.weight(1f),
                     style = MaterialTheme.typography.headlineSmall)
+                com.drdisagree.diskgram.presentation.settings.SettingsShortcut()
                 if (arrivals != null) TextButton(arrivals) { Text("Novidades") }
             }
             key(mode, section) {

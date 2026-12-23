@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 
 object PreferenceKeys {
+    val SETTINGS_PINS = stringSetPreferencesKey("settings_pins")
+    val SETTINGS_HISTORY = stringPreferencesKey("settings_history")
     val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
     val STORAGE_CHAT_ID = longPreferencesKey("storage_chat_id")
     val API_ID_ENCRYPTED = stringPreferencesKey("api_id_enc")

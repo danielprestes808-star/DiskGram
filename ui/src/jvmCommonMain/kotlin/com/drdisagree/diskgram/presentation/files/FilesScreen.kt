@@ -291,7 +291,7 @@ fun FilesScreen(
     var showMerge by remember(state.folderId) { mutableStateOf(false) }
     var showCreateFolder by remember { mutableStateOf(false) }
     var showOriginMenu by remember { mutableStateOf(false) }
-    var showMediaSourceMenu by remember { mutableStateOf(false) }
+    var showFileActions by remember { mutableStateOf(false) }
     val mediaSource by viewModel.mediaSource.collectAsStateWithLifecycle()
     var showBackupDialog by remember { mutableStateOf(false) }
     val settingsRepository = koinInject<SettingsRepository>()
@@ -695,6 +695,7 @@ fun FilesScreen(
                                                 refreshing = refreshing,
                                                 onRefresh = viewModel::refresh
                                             )
+                                            com.drdisagree.diskgram.presentation.settings.SettingsShortcut()
                                             IconButton(onClick = onOpenSearch) {
                                                 Icon(
                                                     Icons.Filled.Search,
@@ -735,94 +736,35 @@ fun FilesScreen(
                                                         }
                                                     }
                                                 }
-                                                // â”€â”€ Selector de origem de mÃ­dia â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-                                                Box {
-                                                    IconButton(onClick = { showMediaSourceMenu = true }) {
-                                                        Icon(
-                                                            Icons.Filled.PhotoLibrary,
-                                                            contentDescription = when (mediaSource) {
-                                                                null -> stringResource(Res.string.files_media_all)
-                                                                AppMediaSource.GALLERY -> stringResource(Res.string.files_media_gallery)
-                                                                AppMediaSource.PC -> stringResource(Res.string.files_media_pc)
-                                                                AppMediaSource.CHANNELS -> stringResource(Res.string.files_media_channels)
-                                                            },
-                                                            tint = if (mediaSource == null) {
-                                                                MaterialTheme.colorScheme.onSurface
-                                                            } else {
-                                                                MaterialTheme.colorScheme.primary
-                                                            }
-                                                        )
-                                                        if (mediaSource != null) {
-                                                            Icon(
-                                                                imageVector = Icons.Filled.ExpandMore,
-                                                                contentDescription = null,
-                                                                tint = MaterialTheme.colorScheme.onSurface,
-                                                                modifier = Modifier.size(16.dp)
-                                                            )
-                                                            Text(
-                                                                text = stringResource(
-                                                                    when (mediaSource) {
-                                                                        AppMediaSource.GALLERY -> Res.string.files_media_gallery
-                                                                        AppMediaSource.PC -> Res.string.files_media_pc
-                                                                        AppMediaSource.CHANNELS -> Res.string.files_media_channels
-                                                                        null -> Res.string.files_media_all
-                                                                    }
-                                                                ),
-                                                                style = MaterialTheme.typography.bodySmall,
-                                                                color = MaterialTheme.colorScheme.primary,
-                                                                modifier = Modifier.padding(start = 4.dp)
-                                                            )
-                                                        }
-                                                    }
-                                                    GlassDropdownMenu(
-                                                        expanded = showMediaSourceMenu,
-                                                        onDismissRequest = { showMediaSourceMenu = false }
-                                                    ) {
-                                                        FocusRingHost {
-                                                            DropdownMenuItem(
-                                                                text = { Text(stringResource(Res.string.files_media_all)) },
-                                                                onClick = {
-                                                                    showMediaSourceMenu = false
-                                                                    viewModel.setMediaSource(null)
-                                                                }
-                                                            )
-                                                            DropdownMenuItem(
-                                                                text = { Text(stringResource(Res.string.files_media_gallery)) },
-                                                                onClick = {
-                                                                    showMediaSourceMenu = false
-                                                                    viewModel.setMediaSource(AppMediaSource.GALLERY)
-                                                                }
-                                                            )
-                                                            DropdownMenuItem(
-                                                                text = { Text(stringResource(Res.string.files_media_pc)) },
-                                                                onClick = {
-                                                                    showMediaSourceMenu = false
-                                                                    viewModel.setMediaSource(AppMediaSource.PC)
-                                                                }
-                                                            )
-                                                            DropdownMenuItem(
-                                                                text = { Text(stringResource(Res.string.files_media_channels)) },
-                                                                onClick = {
-                                                                    showMediaSourceMenu = false
-                                                                    viewModel.setMediaSource(AppMediaSource.CHANNELS)
-                                                                }
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                            IconButton(onClick = { showCreateFolder = true }) {
-                                                Icon(
-                                                    Icons.Filled.CreateNewFolder,
-                                                    contentDescription = stringResource(Res.string.files_new_folder)
-                                                )
                                             }
                                             Box {
-                                                IconButton(onClick = { showSortMenu = true }) {
-                                                    Icon(
-                                                        Icons.AutoMirrored.Filled.Sort,
-                                                        contentDescription = stringResource(Res.string.files_sort)
-                                                    )
+                                                IconButton(onClick = { showFileActions = true }) {
+                                                    Icon(Icons.Filled.MoreVert, "Mais ações de arquivos")
+                                                }
+                                                GlassDropdownMenu(expanded = showFileActions,
+                                                    onDismissRequest = { showFileActions = false }) {
+                                                    FocusRingHost {
+                                                        DropdownMenuItem(text = { Text(stringResource(Res.string.files_sort)) },
+                                                            onClick = { showFileActions = false; showSortMenu = true })
+                                                        DropdownMenuItem(text = { Text(stringResource(Res.string.files_new_folder)) },
+                                                            onClick = { showFileActions = false; showCreateFolder = true })
+                                                        if (storageChatId != null) DropdownMenuItem(text = { Text("Backup de canais") },
+                                                            onClick = { showFileActions = false; showBackupDialog = true })
+                                                        androidx.compose.material3.HorizontalDivider()
+                                                        for ((source, label) in listOf(
+                                                            null to Res.string.files_media_all,
+                                                            AppMediaSource.GALLERY to Res.string.files_media_gallery,
+                                                            AppMediaSource.PC to Res.string.files_media_pc,
+                                                            AppMediaSource.CHANNELS to Res.string.files_media_channels
+                                                        )) {
+                                                            DropdownMenuItem(text = {
+                                                                Text((if (source == mediaSource && (source != null || state.originFilter == null)) "✓ " else "") + stringResource(label))
+                                                            }, onClick = {
+                                                                showFileActions = false
+                                                                viewModel.setMediaSource(source)
+                                                            })
+                                                        }
+                                                    }
                                                 }
                                                 SortMenu(
                                                     expanded = showSortMenu,
@@ -834,15 +776,7 @@ fun FilesScreen(
                                                         viewModel.setSort(field, direction)
                                                     }
                                                 )
-                                                if (storageChatId != null) {
-                                                    IconButton(onClick = { showBackupDialog = true }) {
-                                                        Icon(
-                                                            Icons.Filled.CloudSync,
-                                                            contentDescription = "Backup de canais",
-                                                            tint = MaterialTheme.colorScheme.primary
-                                                        )
-                                                    }
-                                                }
+
                                             }
                                         }
                                     }

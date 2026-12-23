@@ -73,8 +73,8 @@ internal fun DevicesScreen(navigate: (Route) -> Unit) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 BrandMark(Modifier.size(32.dp))
-                Text("Dispositivos", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-                TextButton({ navigate(Route.Settings) }) { Text("Ajustes") }
+                Text("Dispositivos", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall)
+                com.drdisagree.diskgram.presentation.settings.SettingsShortcut()
             }
         }
         item {

@@ -50,7 +50,7 @@ fun ChannelSyncScreen(
                 BrandMark(Modifier.size(32.dp))
                 Text(if (logsOnly) "Logs de sincronização" else "Canais", style = MaterialTheme.typography.headlineSmall)
             }
-        })
+        }, actions = { com.drdisagree.diskgram.presentation.settings.SettingsShortcut() })
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(bottom = LocalBottomBarInset.current)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
