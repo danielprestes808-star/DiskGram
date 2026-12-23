@@ -34,14 +34,19 @@ class MediaSweepWorker(
         if (prefs.instantBackupEnabled) mediaTriggerScheduler.schedule()
 
         val started = telegramAuthRepository.startFromStoredCredentials()
-        if (started is AppResult.Failure || started.getOrNull() != true) return Result.success()
+        if (started is AppResult.Failure || started.getOrNull() != true) return Result.retry()
 
         val ready = withTimeoutOrNull(AUTH_TIMEOUT_MS.milliseconds) {
             telegramAuthRepository.authState.first { it == TelegramAuthState.Ready }
         } != null
         if (!ready) return Result.retry()
 
-        backupRepository.startBackup(BackupTrigger.AUTOMATIC)
+        val scan = backupRepository.startBackup(BackupTrigger.AUTOMATIC)
+        if (scan is AppResult.Failure) {
+            SafeLog.w(TAG, "Scan unavailable, deferring backup")
+            return if (scan.error == com.drdisagree.diskgram.core.common.AppError.BackupAlreadyRunning ||
+                runAttemptCount < 3) Result.retry() else Result.failure()
+        }
         SafeLog.d(TAG, "Hourly backup sweep finished")
         return Result.success()
     }

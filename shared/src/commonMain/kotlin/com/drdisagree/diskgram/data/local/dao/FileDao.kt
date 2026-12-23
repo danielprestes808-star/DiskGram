@@ -572,7 +572,7 @@ interface FileDao {
                        AND c.trashedAt IS NULL
                        AND c.chatId IS :chatId
                        AND (:origin IS NULL OR c.origin = :origin)
-                       AND c.origin != 'SYNC_CHANNEL' AND c.category IN ('IMAGE', 'VIDEO', 'AUDIO')
+                       AND (:origin = 'SYNC_CHANNEL' OR c.origin != 'SYNC_CHANNEL') AND c.category IN ('IMAGE', 'VIDEO', 'AUDIO')
                        AND (:showHidden = 1 OR c.isHidden = 0)
                        AND (:showArchived = 1 OR c.isArchived = 0)
                      ORDER BY c.modifiedAt DESC LIMIT 1) AS coverFileId
@@ -580,7 +580,7 @@ interface FileDao {
            LEFT JOIN folders fo ON fo.id = f.folderId
            WHERE f.trashedAt IS NULL AND f.chatId IS :chatId
              AND (:origin IS NULL OR f.origin = :origin)
-             AND f.origin != 'SYNC_CHANNEL' AND f.category IN ('IMAGE', 'VIDEO', 'AUDIO')
+             AND (:origin = 'SYNC_CHANNEL' OR f.origin != 'SYNC_CHANNEL') AND f.category IN ('IMAGE', 'VIDEO', 'AUDIO')
              AND (:showHidden = 1 OR f.isHidden = 0)
              AND (:showArchived = 1 OR f.isArchived = 0)
            GROUP BY f.folderId

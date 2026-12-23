@@ -157,14 +157,12 @@ internal fun ChannelLibrary(select: (GalleryOrigin) -> Unit, onArrivals: (() -> 
                     } else {
                         Box(Modifier.weight(1f)) {
                             TextButton({ menu = true }) {
-                                Text("Canais", style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("Catálogo", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Icon(Icons.Filled.ArrowDropDown, "Trocar origem")
                             }
                             DropdownMenu(menu, { menu = false }) {
                                 if (onArrivals != null) DropdownMenuItem({ Text("Novidades") }, { menu = false; onArrivals() })
-                                GalleryOrigin.entries.forEach { source ->
-                                    DropdownMenuItem({ Text(stringResource(source.labelRes)) }, { menu = false; select(source) })
-                                }
+                                MediaSourceItems { menu = false; select(it) }
                                 HorizontalDivider()
                                 DropdownMenuItem({ Text("Atualizar canais") },
                                     { menu = false; service.syncNow(drive) }, enabled = !status.busy && sources.any { it.enabled })

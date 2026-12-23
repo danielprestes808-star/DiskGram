@@ -36,7 +36,8 @@ class MediaStoreWatcher(
             pending?.cancel()
             pending = scope.launch {
                 delay(SETTLE_MS)
-                scanIfEnabled()
+                // A later notification can cancel the debounce, never the scan itself.
+                scope.launch { scanIfEnabled() }
             }
         }
     }

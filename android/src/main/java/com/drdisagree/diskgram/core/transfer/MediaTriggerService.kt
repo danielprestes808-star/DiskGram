@@ -22,7 +22,7 @@ class MediaTriggerService : JobService() {
 
         WorkManager.getInstance(applicationContext).enqueueUniqueWork(
             MediaWatchWorker.UNIQUE_NAME,
-            ExistingWorkPolicy.REPLACE,
+            ExistingWorkPolicy.APPEND_OR_REPLACE,
             OneTimeWorkRequestBuilder<MediaWatchWorker>().build()
         )
         return false

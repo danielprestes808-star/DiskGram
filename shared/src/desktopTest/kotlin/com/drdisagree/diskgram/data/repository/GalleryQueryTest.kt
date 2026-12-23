@@ -95,8 +95,8 @@ class GalleryQueryTest {
         val media = listOf(FileCategory.IMAGE, FileCategory.VIDEO, FileCategory.AUDIO)
         for ((origin, expected) in listOf(null to setOf("phone", "computer", "unknown"),
             FileOrigin.PHONE to setOf("phone"), FileOrigin.COMPUTER to setOf("computer"),
-            FileOrigin.SYNC_CHANNEL to emptySet())) {
-            val spec = spec(SortDirection.DESCENDING).copy(categories = media, origin = origin, personalMedia = true)
+            FileOrigin.SYNC_CHANNEL to setOf("channel-audio"))) {
+            val spec = spec(SortDirection.DESCENDING).copy(categories = media, origin = origin, personalMedia = origin != FileOrigin.SYNC_CHANNEL)
             val page = files.galleryPagingSource(FileQueryBuilder.buildGallery(spec)).load(
                 PagingSource.LoadParams.Refresh(key = null, loadSize = 50, placeholdersEnabled = true)
             ) as PagingSource.LoadResult.Page

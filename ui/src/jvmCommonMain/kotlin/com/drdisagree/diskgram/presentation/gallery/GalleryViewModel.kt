@@ -119,7 +119,7 @@ class GalleryViewModel(
             folderId = albumFolderId,
             filterByFolder = isAlbumView,
             origin = currentOrigin.origin,
-            personalMedia = true,
+            personalMedia = currentOrigin != GalleryOrigin.SAVED_CHANNELS,
             categories = when (currentTab) {
                 GalleryTab.PHOTOS -> listOf(FileCategory.IMAGE)
                 GalleryTab.VIDEOS -> listOf(FileCategory.VIDEO)
@@ -144,7 +144,7 @@ class GalleryViewModel(
             folderId = albumFolderId,
             filterByFolder = isAlbumView,
             origin = currentOrigin.origin,
-            personalMedia = true,
+            personalMedia = currentOrigin != GalleryOrigin.SAVED_CHANNELS,
             categories = when (current) {
                 GalleryTab.PHOTOS -> listOf(FileCategory.IMAGE)
                 GalleryTab.VIDEOS -> listOf(FileCategory.VIDEO)
@@ -257,6 +257,7 @@ class GalleryViewModel(
 
     fun setOrigin(value: GalleryOrigin) {
         clearSelection()
+        if (value != origin.value) tab.update { GalleryTab.ALL }
         savedState["mediaOrigin"] = value
     }
 

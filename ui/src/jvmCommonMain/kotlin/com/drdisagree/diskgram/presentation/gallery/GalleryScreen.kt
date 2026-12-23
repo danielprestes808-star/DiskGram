@@ -51,6 +51,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -207,23 +208,32 @@ private fun DayHeaderRow(dayStartMillis: Long, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun MediaOriginSelector(selected: GalleryOrigin, onArrivals: (() -> Unit)? = null, onSelect: (GalleryOrigin) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        if (onArrivals != null) {
-            androidx.compose.material3.AssistChip(onClick = onArrivals, label = { Text("Novidades") }, shape = CircleShape)
+    var expanded by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            androidx.compose.material3.TextButton({ expanded = true }) {
+                Text(selected.title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false))
+                Icon(Icons.Filled.ArrowDropDown, "Trocar origem")
+            }
+            DropdownMenu(expanded, { expanded = false }) {
+                MediaSourceItems { expanded = false; onSelect(it) }
+            }
         }
-        GalleryOrigin.entries.forEach { origin ->
-            FilterChip(selected = selected == origin, onClick = { onSelect(origin) },
-                shape = CircleShape,
-                colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
-                ),
-                label = { Text(stringResource(origin.labelRes)) })
-        }
+        if (onArrivals != null) androidx.compose.material3.TextButton(onArrivals) { Text("Novidades") }
+    }
+}
+
+@Composable
+internal fun MediaSourceItems(select: (GalleryOrigin) -> Unit) {
+    GalleryOrigin.entries.forEach { source ->
+        if (source == GalleryOrigin.SAVED_CHANNELS) androidx.compose.material3.HorizontalDivider()
+        DropdownMenuItem(text = { Text(when (source) {
+            GalleryOrigin.ALL -> "Pessoais · todas as origens"
+            GalleryOrigin.SAVED_CHANNELS -> "Canais · cópias na unidade"
+            GalleryOrigin.CHANNELS -> "Canais · catálogo do Telegram"
+            else -> source.title
+        }) }, onClick = { select(source) })
     }
 }
 
